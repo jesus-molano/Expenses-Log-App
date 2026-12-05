@@ -12,7 +12,9 @@ persistencia y servicios externos para que cada cambio tenga un lugar claro.
 - `src/features/*`: funcionalidad por dominio de producto. `expenses` contiene
   dashboard, timeline, formularios, swipe y DnD; `plan` contiene la pantalla de
   dinero; `settings` contiene preferencias, auth y notificaciones; `auth`
-  contiene login.
+  contiene login; `bank` contiene los movimientos de las notificaciones del
+  banco (`BankEventsProvider`, "Por revisar" y el aviso de la cuenta de
+  recibos).
 - `src/components/ui`: componentes base del design system. Son genericos,
   reutilizables y no deben conocer reglas de negocio.
 - `src/domain`: tipos y logica pura compartida. No depende de React, DOM, Next
@@ -55,7 +57,8 @@ persistencia y servicios externos para que cada cambio tenga un lugar claro.
 ## Server/client boundaries
 
 El `RootLayout` es la shell global: carga fuentes, metadata PWA, `ThemeApplier`,
-`PwaRegister` y `ExpenseStoreProvider`. Las paginas son finas y delegan la UI a
+`PwaRegister`, `ExpenseStoreProvider` y, dentro, `BankEventsProvider` (lee y
+aplica los movimientos del banco en cualquier pantalla). Las paginas son finas y delegan la UI a
 features.
 
 Los componentes con estado interactivo usan `"use client"`. La logica pura,

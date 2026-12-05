@@ -361,6 +361,19 @@ Endpoints principales:
 - `/api/push/daily-reminders`: endpoint llamado por cron para recordatorios.
 - `/api/account`: borra el usuario autenticado; las filas dependientes se
   eliminan mediante claves foraneas `ON DELETE CASCADE`.
+- `/api/bank-notifications`: entrada de MacroDroid (ver "Notificaciones del
+  banco"). Autentica con el token personal, no con la sesion.
+- `/api/bank-notifications/token`: con la sesion del usuario. `GET` dice si
+  hay token, cuando se uso por ultimo y los ajustes del aviso (nunca el token
+  ni su hash); `POST` crea o rota el token y lo devuelve en claro una sola
+  vez; `PATCH` cambia `alertsEnabled` y `alertThreshold` (0-10000); `DELETE`
+  lo revoca. Sin Supabase responde 503 `AUTH_NOT_CONFIGURED` y Ajustes explica
+  que hace falta iniciar sesion.
+- `/api/bank-notifications/events`: con la sesion del usuario (la RLS solo deja
+  ver los propios). `GET` devuelve los movimientos de los ultimos 60 dias (200
+  como mucho); `PATCH` cambia `status` o `accountId` de uno, opcionalmente
+  solo si sigue en `fromStatuses` (409 si no): asi dos dispositivos no aplican
+  el mismo movimiento dos veces.
 
 ## AI y rate limit
 
@@ -595,6 +608,51 @@ sitio borrando las que llevan mas tiempo sin renovarse.
   migracion tambien pone `failure_count` a 0; si el RPC no existe (PGRST202),
   el upsert que olvida los fallos.
 
+## Notificaciones del banco (MacroDroid)
+
+Una PWA no lee notificaciones de otras apps: MacroDroid, en el movil, reenvia
+las de BBVA y Sabadell con una "Peticion HTTP". Guia de usuario:
+[macrodroid.md](./macrodroid.md).
+
+`POST /api/bank-notifications`:
+
+- Auth: solo `Authorization: Bearer <token>` (nunca en la query). Se busca el
+  SHA-256 del token con la service role; sin cabecera, con un token mal formado
+  o con uno que no existe responde igual, 401 `UNAUTHORIZED`. No se registran
+  ni el token ni el cuerpo: los logs solo llevan nombre, codigo y mensaje del
+  error (`describeError`).
+- Cuerpo JSON `{ app?, package?, title?, text, postedAt?, dryRun? }` validado
+  con zod: cada texto hasta 1000 caracteres (400 si no) y el cuerpo entero
+  hasta 4 KB (413, por `Content-Length` o leyendo el cuerpo).
+- `dryRun: true` ("Probar" de Ajustes): lee la notificacion y devuelve lo leido
+  sin guardar nada ni contar como ultimo aviso.
+- Lectura (`parseBankNotification`, pura): los codigos y avisos de seguridad y
+  la publicidad responden 200 `{ ignored: true, reason }` sin guardar nada.
+- Limite: 60 movimientos guardados por usuario y hora (429).
+- Guardado: upsert por `(user_id, dedupe_key)`; si ya estaba, 200
+  `{ duplicate: true }` (MacroDroid puede disparar dos veces). Si el store del
+  usuario no asigna el movimiento a ninguna cuenta, queda `needs_review`.
+  Actualiza `last_used_at` y borra los movimientos del usuario de mas de 180
+  dias.
+- Aviso `bank_alert`: solo para cargos de una cuenta de recibos, con el aviso
+  activado y que no casen con un recibo pendiente (ese ya estaba en lo
+  pendiente). Lee el store con la service role saneado como el cron
+  (`toReminderStore`), estima el saldo con las mismas funciones que la app
+  (`summarizeAccounts`, `billsCoverage`) y, si saldo menos pendiente queda por
+  debajo del margen, envia un push localizado (idioma del store) que abre
+  `/accounts`, con TTL de 6 h. Se reclama en `push_reminder_deliveries` con
+  `kind = 'bank_alert'` y la clave del movimiento: como mucho un aviso por
+  movimiento. Un fallo del aviso nunca hace fallar la entrada: responde 200
+  `{ stored: true }`. Lo pendiente no cuenta los recibos que otro cargo aun sin
+  aplicar en la app ya pago.
+
+Privacidad: solo se guarda lo leido (importe, tipo, sentido, comercio de 60
+caracteres como mucho, ultimos 4 digitos, saldo si lo dice y una descripcion
+corta hecha con esos campos), nunca el texto original; los OTP no se guardan;
+retencion de 180 dias. La app lee los movimientos con su sesion y los cachea
+en el dispositivo (`expense-bank-events-v1`), que se borra al salir borrando
+los datos del dispositivo.
+
 ## Migraciones de Supabase
 
 Se aplican en el SQL Editor del proyecto (o con `supabase db push`) en orden de
@@ -619,6 +677,24 @@ cada guardado.
 en produccion): `failure_count`, `last_failure_at` y `last_success_at` en
 `push_subscriptions`, y `claim_push_subscription` redefinida para que tambien
 ponga `failure_count` a 0. Va despues de la de F0c-2 porque redefine su RPC.
+
+`20261205120000_bank_notifications.sql` (notificaciones del banco, solo
+aditiva e idempotente; se aplica a mano en el SQL Editor):
+
+- `bank_ingest_tokens`: un token por usuario (`token_hash` es el SHA-256 en
+  hexadecimal), `created_at`, `last_used_at`, `alert_threshold` (0-10000) y
+  `alerts_enabled`. RLS: el usuario lee (sin el hash, por permisos de columna)
+  y borra su fila; crear, rotar y cambiar el aviso solo lo hace el servidor con
+  la service role.
+- `bank_events`: lo leido de cada notificacion (`bank`, `kind`, `direction`,
+  `amount`, `merchant`, `card_last4`, `reported_balance`, `occurred_at`,
+  `status`, `summary`, `account_id`), unico por `(user_id, dedupe_key)` e
+  indice `(user_id, occurred_at desc)`. RLS: el usuario lee, borra y solo
+  cambia `status` y `account_id` de los suyos.
+
+Sin aplicarla, la app sigue igual: las rutas responden 500 al no encontrar las
+tablas y Ajustes dice que no se pudo comprobar. Para comprobarla: activar en
+Ajustes, pulsar "Probar" y mandar un aviso real desde MacroDroid.
 
 ## Variables de entorno
 
@@ -652,4 +728,7 @@ No documentar valores reales de `.env.local`. Mantener ejemplos en
 - No llamar AI externa para usuarios anonimos.
 - Mantener `/api` fuera del proxy matcher salvo razon explicita.
 - No exponer service role key ni secrets al cliente.
+- El token de las notificaciones del banco solo se guarda como hash, se
+  muestra una vez y nunca se registra; tampoco el cuerpo de las
+  notificaciones. Los codigos y avisos de seguridad no se guardan.
 - Mantener RLS en Supabase para datos de usuario.
