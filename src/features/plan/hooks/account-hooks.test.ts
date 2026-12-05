@@ -96,7 +96,12 @@ describe("useAccountEditor", () => {
     act(() => result.current.setName("Revolut"));
     act(() => result.current.setRole("savings"));
     act(() => result.current.submit(submitEvent));
-    expect(onAdd).toHaveBeenCalledWith({ name: "Revolut", role: "savings" });
+    expect(onAdd).toHaveBeenCalledWith({
+      name: "Revolut",
+      role: "savings",
+      bankSource: null,
+      cardLast4: null,
+    });
     expect(result.current.open).toBe(false);
   });
 
@@ -108,7 +113,29 @@ describe("useAccountEditor", () => {
     expect(result.current.editing?.account.id).toBe("primary");
     act(() => result.current.setName("Sabadell"));
     act(() => result.current.submit(submitEvent));
-    expect(onUpdate).toHaveBeenCalledWith("primary", { name: "Sabadell", role: "bills" });
+    expect(onUpdate).toHaveBeenCalledWith("primary", {
+      name: "Sabadell",
+      role: "bills",
+      bankSource: null,
+      cardLast4: null,
+    });
+  });
+
+  it("links an account to a bank and its card digits", () => {
+    const { result, onUpdate } = setup();
+
+    act(() => result.current.openEdit("primary"));
+    expect(result.current).toMatchObject({ bankSource: "none", cardLast4: "" });
+    act(() => result.current.setBankSource("sabadell"));
+    act(() => result.current.setCardLast4("12a345"));
+    expect(result.current.cardLast4).toBe("1234");
+    act(() => result.current.submit(submitEvent));
+    expect(onUpdate).toHaveBeenCalledWith("primary", {
+      name: "",
+      role: "bills",
+      bankSource: "sabadell",
+      cardLast4: "1234",
+    });
   });
 
   it("asks before deleting and closes everything after", () => {

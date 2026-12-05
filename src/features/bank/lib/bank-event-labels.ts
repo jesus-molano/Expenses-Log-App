@@ -76,3 +76,13 @@ export function bankSourceOptions(language: AppLanguage) {
 export function bankIgnoreReasonLabel(reason: BankNotificationIgnoreReason, language: AppLanguage) {
   return t(REASON_KEYS[reason], language);
 }
+
+// "Compra · MERCADONA": la descripción sin el importe, para listas que lo
+// enseñan aparte con su signo.
+export function bankEventTitle(
+  event: Pick<BankEvent, "kind" | "merchant">,
+  language: AppLanguage,
+) {
+  const kind = t(`bank.kinds.${event.kind}`, language);
+  return event.merchant ? `${kind} · ${event.merchant}` : kind;
+}

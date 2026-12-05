@@ -9,6 +9,9 @@ import {
 import { zonedDateParts } from "./calendar";
 import type { BankSource } from "./types";
 
+// Margen máximo (en euros) del aviso de la cuenta de recibos.
+export const BANK_ALERT_THRESHOLD_MAX = 10_000;
+
 // Movimiento leído de una notificación del banco (tabla `bank_events`). No
 // vive en el store: lo escribe el servidor y la app lo lee y marca su estado.
 export type BankEvent = {

@@ -1,15 +1,9 @@
 import { listBalanceAccounts } from "@/domain/balance-accounts";
-import {
-  bankEventLocalDate,
-  resolveBankEventAccount,
-  type BankEvent,
-} from "@/domain/bank-events";
-import { matchableOccurrences, matchBankEventToOccurrence } from "@/domain/bank-matching";
+import { resolveBankEventAccount, type BankEvent } from "@/domain/bank-events";
 import { periodRange } from "@/domain/budget-cycle";
 import { activeBudgetMonth } from "@/domain/budget-month";
-import { formatCurrency, zonedDateParts } from "@/domain/calendar";
-import { resolveReminderPreferences } from "@/domain/reminder-schedule";
-import type { AppLanguage, ExpenseOccurrence, ExpenseStore } from "@/domain/types";
+import { formatCurrency } from "@/domain/calendar";
+import type { AppLanguage, ExpenseStore } from "@/domain/types";
 import { billsAccountLabel } from "@/features/plan/lib/accounts-headline";
 import {
   billsCoverage,
@@ -20,6 +14,7 @@ import {
 import type { PushNotificationPayload } from "@/pwa/push-payload";
 import { formatMessage } from "@/shared/i18n";
 import { bankEventSummary } from "./bank-event-labels";
+import { bankMatchingContext, matchEventToBill } from "./bank-matching-context";
 
 // Un aviso dura poco: pasadas unas horas el saldo ya habrá cambiado.
 export const BANK_ALERT_TTL_SECONDS = 6 * 60 * 60;
@@ -34,31 +29,6 @@ export type BankAlert = {
   // Saldo menos lo que queda por pagar.
   leftover: number;
 };
-
-// Contexto que usan la app y el servidor para casar movimientos con recibos:
-// zona y día del usuario, y lo que se puede pagar este mes.
-export function bankMatchingContext(store: ExpenseStore, now: Date) {
-  const timeZone = resolveReminderPreferences(store).timeZone;
-  const language = store.preferences?.language ?? "es";
-  const today = zonedDateParts(now, timeZone).date;
-  return {
-    timeZone,
-    language,
-    today,
-    occurrences: matchableOccurrences(store, today, language),
-  };
-}
-
-export function matchEventToBill(
-  event: BankEvent,
-  occurrences: ExpenseOccurrence[],
-  timeZone: string,
-) {
-  return matchBankEventToOccurrence(
-    { ...event, occurredOn: bankEventLocalDate(event, timeZone) },
-    occurrences,
-  );
-}
 
 // Si el movimiento recién guardado deja a la cuenta de recibos sin llegar a
 // lo que queda por pagar este mes (con el margen elegido), los datos del

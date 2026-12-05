@@ -7,6 +7,7 @@ import { OrphanLayerGuard } from "@/app/providers/OrphanLayerGuard";
 import { PushHeartbeat } from "@/app/providers/PushHeartbeat";
 import { PwaRegister } from "@/app/providers/PwaRegister";
 import { ThemeApplier } from "@/app/providers/ThemeApplier";
+import { BankEventsProvider } from "@/features/bank/components/BankEventsProvider";
 import { DEFAULT_THEME, THEME_COLORS } from "@/shared/theme";
 import { ExpenseStoreProvider } from "@/stores/app/use-expense-store";
 import "./globals.css";
@@ -87,7 +88,7 @@ export default function RootLayout({
         <OrphanLayerGuard />
         <ExpenseStoreProvider fallback={<AppBootShell />}>
           <AppBadgeSync />
-          {children}
+          <BankEventsProvider>{children}</BankEventsProvider>
         </ExpenseStoreProvider>
       </body>
     </html>

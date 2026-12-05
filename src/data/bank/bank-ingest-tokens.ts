@@ -7,7 +7,7 @@ export const BANK_TOKEN_BYTES = 32;
 // 32 bytes en base64url sin relleno.
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
-export const BANK_ALERT_THRESHOLD_MAX = 10_000;
+export { BANK_ALERT_THRESHOLD_MAX } from "@/domain/bank-events";
 
 export type BankIngestTokenRow = Database["public"]["Tables"]["bank_ingest_tokens"]["Row"];
 
