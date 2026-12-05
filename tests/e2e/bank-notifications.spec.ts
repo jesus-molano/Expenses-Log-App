@@ -163,6 +163,14 @@ test("activates bank notifications: shows the URL, the token once and the MacroD
   expect(testAuthorization).toBe(`Bearer ${TOKEN}`);
   expect(testBody).toMatchObject({ dryRun: true, app: "Sabadell" });
 
+  // Crear otro token deja sin valer el de MacroDroid: lo pregunta antes.
+  await sheet.getByRole("button", { name: "Crear un token nuevo" }).click();
+  const rotate = page.getByRole("alertdialog", { name: "¿Crear un token nuevo?" });
+  await expect(rotate).toBeVisible();
+  await rotate.getByRole("button", { name: "Cancelar" }).click();
+  await expect(rotate).toHaveCount(0);
+  await expect(sheet.getByText(TOKEN, { exact: true })).toBeVisible();
+
   await sheet.getByRole("button", { name: "Desactivar" }).click();
   const confirm = page.getByRole("alertdialog", { name: "¿Desactivar las notificaciones del banco?" });
   await expect(confirm).toBeVisible();

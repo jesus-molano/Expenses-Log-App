@@ -1,9 +1,14 @@
-import { listBalanceAccounts, type BalanceAccountView } from "@/domain/balance-accounts";
+import {
+  balanceCheckinsOf,
+  listBalanceAccounts,
+  type BalanceAccountView,
+} from "@/domain/balance-accounts";
 import {
   bankEventsSince,
   estimateAccountBalance,
   resolveBankEventAccount,
   type AccountBalanceEstimate,
+  type BalanceCheckpoint,
   type BankEvent,
 } from "@/domain/bank-events";
 import { periodRange, type BudgetCycle } from "@/domain/budget-cycle";
@@ -43,16 +48,26 @@ export function summarizeAccounts(
   return accounts.map((account) => {
     const entries = activeBalanceEntries(finance, account.id);
     const events = eventsByAccount.get(account.id) ?? [];
+    const checkins = balanceCheckpoints(finance, account.id, entries);
     return {
       account,
       entries,
       trend: balanceTrend(entries),
-      estimate: events.length
-        ? estimateAccountBalance({ checkins: entries, events, timeZone })
-        : null,
-      recentEvents: bankEventsSince(events, entries.at(-1)?.date ?? null, timeZone),
+      estimate: events.length ? estimateAccountBalance({ checkins, events, timeZone }) : null,
+      recentEvents: bankEventsSince(events, checkins.at(-1) ?? null, timeZone),
     };
   });
+}
+
+// Los saldos anotados con el momento en que se anotaron: un saldo anotado hoy
+// no incluye lo que se gasta después.
+function balanceCheckpoints(
+  finance: FinanceStore,
+  accountId: string,
+  entries: BalanceEntry[],
+): BalanceCheckpoint[] {
+  const checkins = balanceCheckinsOf(finance, accountId);
+  return entries.map((entry) => ({ ...entry, recordedAt: checkins[entry.date]?.updatedAt }));
 }
 
 // Movimientos de cada cuenta. Los que no se pueden asignar a ninguna no están.

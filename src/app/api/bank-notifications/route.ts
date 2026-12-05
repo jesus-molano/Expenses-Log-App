@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   BANK_EVENTS_HOURLY_LIMIT,
   countRecentBankEvents,
+  hasBankEventWithKeys,
   insertBankEvent,
   listBankEvents,
   pruneOldBankEvents,
@@ -137,7 +138,10 @@ export async function POST(request: Request) {
 
   let event: BankEvent | null;
   try {
-    event = await insertBankEvent(admin, userId, parsed, { status, accountId });
+    // La misma notificación llegada justo antes de cambiar de minuto.
+    event = (await hasBankEventWithKeys(admin, userId, parsed.nearbyDedupeKeys))
+      ? null
+      : await insertBankEvent(admin, userId, parsed, { status, accountId });
   } catch (error) {
     console.error("Could not save a bank event", describeError(error));
     return json({ code: "BANK_EVENT_SAVE_FAILED" }, 500);
@@ -183,12 +187,19 @@ function publicParse(parsed: ParsedBankEvent) {
   };
 }
 
+// MacroDroid pega el texto de la notificación tal cual dentro del JSON: si
+// trae saltos de línea (Android parte las largas), el JSON deja de ser
+// válido. Fuera de las cadenas son espacios y dentro no están permitidos, así
+// que cambiarlos por espacios no altera un JSON que ya era válido.
 function parseJson(raw: string): unknown {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
+  for (const candidate of [raw, raw.replace(/[\u0000-\u001f]+/g, " ")]) {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // Se prueba la siguiente forma.
+    }
   }
+  return null;
 }
 
 // Lee el cuerpo hasta `maxBytes`; null si es más largo (sin leer el resto).

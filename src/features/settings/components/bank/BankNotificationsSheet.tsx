@@ -35,6 +35,8 @@ export function BankNotificationsSheet({
 }) {
   const titleId = useId();
   const [confirmingRevoke, setConfirmingRevoke] = useState(false);
+  // Crear otro token deja sin valer el que tiene MacroDroid: se confirma.
+  const [confirmingRotate, setConfirmingRotate] = useState(false);
   const { state, status } = settings;
   const ready = state === "ready" && status !== null;
 
@@ -105,7 +107,9 @@ export function BankNotificationsSheet({
                         <KeyRound size={16} aria-hidden="true" />
                       )
                     }
-                    onClick={() => void settings.activate()}
+                    onClick={() =>
+                      status.active ? setConfirmingRotate(true) : void settings.activate()
+                    }
                   >
                     {t(status.active ? "bank.settings.rotate" : "bank.settings.activate", language)}
                   </Button>
@@ -167,6 +171,21 @@ export function BankNotificationsSheet({
           </div>
         </div>
       </Sheet>
+
+      {confirmingRotate ? (
+        <ConfirmActionDialog
+          icon={<RefreshCw size={18} />}
+          title={t("bank.settings.rotateTitle", language)}
+          body={t("bank.settings.rotateBody", language)}
+          cancelLabel={t("common.cancel", language)}
+          confirmLabel={t("bank.settings.rotateConfirm", language)}
+          loading={settings.busy === "activate"}
+          onCancel={() => setConfirmingRotate(false)}
+          onConfirm={() => {
+            void settings.activate().finally(() => setConfirmingRotate(false));
+          }}
+        />
+      ) : null}
 
       {confirmingRevoke ? (
         <ConfirmActionDialog

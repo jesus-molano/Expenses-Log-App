@@ -57,11 +57,15 @@ export function evaluateBankAlert({
   const { timeZone, language, today, occurrences } = bankMatchingContext(store, now);
   if (matchEventToBill(event, occurrences, timeZone)) return null;
 
-  // Recibos que otro cargo aún sin aplicar en la app ya pagó: su dinero ya
-  // salió del saldo estimado y no deben contar también como pendientes.
+  // Recibos que otro cargo ya pagó aunque el store que lee el servidor aún
+  // los tenga pendientes (la app no lo ha aplicado o no ha subido el pago):
+  // su dinero ya salió del saldo estimado y no deben contar también como
+  // pendientes.
   const settled = new Set(
     events.flatMap((other) => {
-      if (other.id === event.id || other.status !== "new") return [];
+      if (other.id === event.id || (other.status !== "new" && other.status !== "applied")) {
+        return [];
+      }
       const match = matchEventToBill(other, occurrences, timeZone);
       return match ? [match.id] : [];
     }),

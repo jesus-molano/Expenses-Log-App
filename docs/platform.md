@@ -623,14 +623,19 @@ las de BBVA y Sabadell con una "Peticion HTTP". Guia de usuario:
   error (`describeError`).
 - Cuerpo JSON `{ app?, package?, title?, text, postedAt?, dryRun? }` validado
   con zod: cada texto hasta 1000 caracteres (400 si no) y el cuerpo entero
-  hasta 4 KB (413, por `Content-Length` o leyendo el cuerpo).
+  hasta 4 KB (413, por `Content-Length` o leyendo el cuerpo). MacroDroid pega
+  el texto tal cual: si trae saltos de linea sin escapar, se leen como
+  espacios en lugar de rechazar el JSON.
 - `dryRun: true` ("Probar" de Ajustes): lee la notificacion y devuelve lo leido
   sin guardar nada ni contar como ultimo aviso.
 - Lectura (`parseBankNotification`, pura): los codigos y avisos de seguridad y
   la publicidad responden 200 `{ ignored: true, reason }` sin guardar nada.
 - Limite: 60 movimientos guardados por usuario y hora (429).
 - Guardado: upsert por `(user_id, dedupe_key)`; si ya estaba, 200
-  `{ duplicate: true }` (MacroDroid puede disparar dos veces). Si el store del
+  `{ duplicate: true }` (MacroDroid puede disparar dos veces). Sin `postedAt`
+  la clave usa el minuto de llegada, asi que tambien cuenta como duplicado la
+  clave del minuto anterior (dos disparos a ambos lados de un cambio de
+  minuto). Si el store del
   usuario no asigna el movimiento a ninguna cuenta, queda `needs_review`.
   Actualiza `last_used_at` y borra los movimientos del usuario de mas de 180
   dias.
@@ -643,12 +648,15 @@ las de BBVA y Sabadell con una "Peticion HTTP". Guia de usuario:
   `/accounts`, con TTL de 6 h. Se reclama en `push_reminder_deliveries` con
   `kind = 'bank_alert'` y la clave del movimiento: como mucho un aviso por
   movimiento. Un fallo del aviso nunca hace fallar la entrada: responde 200
-  `{ stored: true }`. Lo pendiente no cuenta los recibos que otro cargo aun sin
-  aplicar en la app ya pago.
+  `{ stored: true }`. Lo pendiente no cuenta los recibos que otro cargo (nuevo
+  o ya aplicado) casa y que el store del servidor aun tiene pendientes: su
+  dinero ya salio del saldo estimado.
 
 Privacidad: solo se guarda lo leido (importe, tipo, sentido, comercio de 60
 caracteres como mucho, ultimos 4 digitos, saldo si lo dice y una descripcion
-corta hecha con esos campos), nunca el texto original; los OTP no se guardan;
+corta hecha con esos campos), nunca el texto original; el comercio se corta en
+"en tu cuenta" y pierde los IBAN y las series de 6 cifras o mas (cuentas,
+telefonos); los OTP no se guardan;
 retencion de 180 dias. La app lee los movimientos con su sesion y los cachea
 en el dispositivo (`expense-bank-events-v1`), que se borra al salir borrando
 los datos del dispositivo.

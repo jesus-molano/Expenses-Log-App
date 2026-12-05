@@ -274,17 +274,23 @@ Casar con recibos (`matchBankEventToOccurrence`, `bank-matching.ts`): solo
 cargos (`out`) y solo recibos pendientes del mes activo o que quedaron del
 anterior (`matchableOccurrences`). Casa si el importe esta a ±1 € o ±5 % (lo
 mayor), la fecha a 5 dias o menos del cargo previsto y, ademas, el comercio
-contiene el nombre del gasto, esta contenido en el o comparten una palabra de 4
-letras o mas, o es el unico recibo con ese importe exacto en esas fechas. Con
+contiene el nombre del gasto o esta contenido en el en palabras completas
+("NETFLIX.COM" y "Netflix"), empieza una palabra con el si tiene 4 letras o
+mas ("VODAFONEONO" y "Vodafone"), comparten una palabra de 4 letras o mas, o
+es el unico recibo con ese importe exacto en esas fechas. Un trozo de palabra
+no basta: "Gas" no casa con "GASOLINERA" ni "Bar" con "BARBERIA". Con
 varios posibles gana el que tiene el nombre, luego el importe y luego la fecha
 mas cercanos. La app lo usa para pagarlo con el importe real
 (`planBankEventApplication`: un recibo solo lo paga un movimiento) y el
 servidor para no avisar de un recibo que ya se esperaba.
 
 Saldo estimado (`estimateAccountBalance`): el ultimo saldo anotado menos lo que
-salio y mas lo que entro despues de ese dia (el dia del movimiento se cuenta
-en la zona de los avisos, la misma en la app y en el servidor), sin los
-ignorados. Un movimiento con `reportedBalance` sustituye la estimacion desde
+salio y mas lo que entro despues (`isAfterCheckin`), sin los ignorados. El dia
+del movimiento se cuenta en la zona de los avisos, la misma en la app y en el
+servidor. Despues son los dias siguientes y, si el saldo se anoto ese mismo
+dia (su `updatedAt` cae en su fecha), lo de despues de anotarlo: anotar 210 €
+por la mañana y comprar por la tarde ya resta la compra. Un saldo anotado otro
+dia para una fecha pasada incluye todo ese dia. Un movimiento con `reportedBalance` sustituye la estimacion desde
 ese punto. Sin saldo anotado ni saldo del banco no hay estimacion. La cuenta
 enseña "Saldo estimado" con el ultimo saldo anotado debajo y los movimientos
 desde entonces, y la cobertura de recibos (`billsCoverage`, via

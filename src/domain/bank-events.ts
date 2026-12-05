@@ -75,6 +75,28 @@ export type BalanceEstimateBase =
   | { kind: "checkin"; amount: number; date: string }
   | { kind: "reported"; amount: number; date: string; eventId: string };
 
+// Saldo anotado de una cuenta. `recordedAt` es cuándo se anotó
+// (`updatedAt`): si fue ese mismo día, solo incluye lo de antes de ese
+// momento.
+export type BalanceCheckpoint = { date: string; amount: number; recordedAt?: string };
+
+// El movimiento pasó después del saldo anotado: un día posterior o, si el
+// saldo se anotó ese mismo día, después de anotarlo. Un saldo de un día
+// pasado (anotado más tarde) incluye todo ese día.
+export function isAfterCheckin(
+  event: Pick<BankEvent, "occurredAt">,
+  checkin: Pick<BalanceCheckpoint, "date" | "recordedAt"> | null | undefined,
+  timeZone: string,
+) {
+  if (!checkin) return true;
+  const date = bankEventLocalDate(event, timeZone);
+  if (date !== checkin.date) return date > checkin.date;
+  const recordedAt = checkin.recordedAt ? Date.parse(checkin.recordedAt) : Number.NaN;
+  if (Number.isNaN(recordedAt)) return false;
+  if (zonedDateParts(new Date(recordedAt), timeZone).date !== checkin.date) return false;
+  return Date.parse(event.occurredAt) > recordedAt;
+}
+
 export type AccountBalanceEstimate = {
   amount: number;
   // De dónde parte: el último saldo anotado o el último que dio el banco.
@@ -88,16 +110,18 @@ export type AccountBalanceEstimate = {
 };
 
 // Saldo estimado de una cuenta: el último saldo anotado menos lo que salió y
-// más lo que entró después de ese día (no los ignorados). Un movimiento que
-// trae el saldo del banco lo sustituye desde ahí. Sin saldo anotado ni saldo
-// del banco no hay estimación. `events` son solo los de esa cuenta.
+// más lo que entró después (`isAfterCheckin`: los días siguientes y, si se
+// anotó ese mismo día, lo de después de anotarlo), sin los ignorados. Un
+// movimiento que trae el saldo del banco lo sustituye desde ahí. Sin saldo
+// anotado ni saldo del banco no hay estimación. `events` son solo los de esa
+// cuenta.
 export function estimateAccountBalance({
   checkins,
   events,
   timeZone,
 }: {
   // Saldos anotados, del más antiguo al más reciente.
-  checkins: Array<{ date: string; amount: number }>;
+  checkins: BalanceCheckpoint[];
   events: BankEvent[];
   timeZone: string;
 }): AccountBalanceEstimate | null {
@@ -114,9 +138,9 @@ export function estimateAccountBalance({
     .filter((event) => event.status !== "ignored")
     .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
   for (const event of ordered) {
+    // El saldo anotado ya incluye lo de antes.
+    if (!isAfterCheckin(event, checkin, timeZone)) continue;
     const date = bankEventLocalDate(event, timeZone);
-    // El saldo anotado ya incluye lo de ese mismo día.
-    if (checkin && date <= checkin.date) continue;
     afterCheckin = true;
     if (event.reportedBalance !== null) {
       amount = event.reportedBalance;
@@ -145,11 +169,11 @@ export function estimateAccountBalance({
 // ignorados, para listarlos), del más reciente al más antiguo.
 export function bankEventsSince(
   events: BankEvent[],
-  checkinDate: string | null,
+  checkin: Pick<BalanceCheckpoint, "date" | "recordedAt"> | null,
   timeZone: string,
 ) {
   return events
-    .filter((event) => !checkinDate || bankEventLocalDate(event, timeZone) > checkinDate)
+    .filter((event) => isAfterCheckin(event, checkin, timeZone))
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 }
 

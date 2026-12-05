@@ -113,6 +113,17 @@ describe("matchBankEventToOccurrence", () => {
     );
   });
 
+  it("does not take a merchant that only starts like a short bill name", () => {
+    const withGas = matchableOccurrences(
+      { ...store, templates: [...store.templates, template("gas", "Gas", 48, 10)] },
+      TODAY,
+    );
+    expect(matchBankEventToOccurrence(out(49, "GASOLINERA REPSOL"), withGas)).toBeNull();
+    expect(matchBankEventToOccurrence(out(49, "GAS NATURAL FENOSA"), withGas)?.id).toBe(
+      "gas:2026-12-10",
+    );
+  });
+
   it("rejects amounts outside ±1 € and ±5 %", () => {
     expect(matchBankEventToOccurrence(out(64, "ENDESA"), occurrences)).toBeNull();
     expect(matchBankEventToOccurrence(out(28.4, "SEGURO", "2026-12-01"), occurrences)).toBeNull();
@@ -146,7 +157,15 @@ describe("namesMatch", () => {
     ["NETFLIX.COM", "Netflix", true],
     ["Netflix", "Netflix España", true],
     ["ENDESA ENERGIA", "Luz (Endesa)", true],
+    ["PAYPAL *NETFLIX", "Netflix", true],
+    ["VODAFONEONO", "Vodafone", true],
+    ["AGUAS DE VALENCIA", "Agua", true],
     ["MERCADONA", "Netflix", false],
+    // Un trozo de palabra corto no es el mismo nombre.
+    ["GASOLINERA REPSOL", "Gas", false],
+    ["BAR", "Barbería", false],
+    ["CARIBIAN BAR", "IBI", false],
+    ["LUZON MODA", "Luz", false],
     ["AB", "AB", false],
     [null, "Netflix", false],
   ] as const)("%s vs %s → %s", (merchant, name, expected) => {

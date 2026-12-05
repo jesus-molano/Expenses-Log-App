@@ -52,6 +52,11 @@ export type ParsedBankEvent = {
   // "needs_review" si no está claro qué es o en qué sentido va.
   status: Extract<BankEventStatus, "new" | "needs_review">;
   dedupeKey: string;
+  // Sin una hora de publicación válida la clave usa la de llegada: la misma
+  // notificación disparada dos veces puede caer a ambos lados de un cambio de
+  // minuto. Estas son las claves del minuto anterior que también cuentan como
+  // duplicado (vacío si la clave sale de `postedAt`).
+  nearbyDedupeKeys: string[];
   // Descripción corta hecha con los campos leídos; nunca el texto original.
   summary: string;
 };
@@ -165,6 +170,8 @@ export const COMMON_KIND_RULES: readonly BankKindRule[] = [
 // lleven un importe ("Código para tu compra de 12 €").
 export const SECURITY_PHRASES: readonly string[] = [
   "codigo",
+  // "Cód. de seguridad".
+  "cod",
   "clave",
   "otp",
   "contrasena",
@@ -232,7 +239,8 @@ export const MERCHANT_MAX_LENGTH = 60;
 const MAX_AMOUNT = 1_000_000;
 // Un postedAt futuro (reloj del móvil adelantado) o más antiguo que lo que se
 // guarda se sustituye por la hora de llegada.
-const MAX_FUTURE_MS = 10 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const MAX_FUTURE_MS = 10 * MINUTE_MS;
 const MAX_PAST_MS = 180 * 24 * 60 * 60 * 1000;
 
 const SUMMARY_LABELS: Record<BankEventKind, string> = {
@@ -258,9 +266,14 @@ const CARD_PATTERNS = [
 ];
 const CARD_STRIP_PATTERN =
   /(?:\s*con\s+(?:tu|la)\s+tarjeta)?\s*(?:(?:terminada|acabada|finalizada)\s+en\s+\d{4}(?!\d)|(?:\*{1,4}|[·•]{2,4})\s?\d{4}(?!\d))/giu;
-// Fin de un comercio: puntuación, "con tu tarjeta", una fecha o el saldo.
+// Fin de un comercio: puntuación, "con tu tarjeta", "en tu cuenta", una fecha
+// o el saldo.
 const MERCHANT_STOP =
-  /\s+(?:con\s+(?:tu\s+|la\s+)?tarjeta|el\s+(?:d[ií]a\s+)?\d|por\s+(?:importe|valor)|saldo|desde|mediante|a\s+las\s+\d)|\s[-–—|·]\s|[.,:](?=\s|$)|[;!?()[\]|·\n\r]/iu;
+  /\s+(?:con\s+(?:tu\s+|la\s+)?tarjeta|(?:en|a|de)\s+(?:tu|su|la)\s+cuenta|el\s+(?:d[ií]a\s+)?\d|por\s+(?:importe|valor)|saldo|desde|mediante|a\s+las\s+\d)|\s[-–—|·]\s|[.,:](?=\s|$)|[;!?()[\]|·\n\r]/iu;
+// Números de cuenta (IBAN) y cualquier serie de 6 cifras o más (cuentas,
+// teléfonos, referencias): no se guardan en el comercio.
+const ACCOUNT_NUMBER_PATTERN = /\b[A-Z]{2}\d{2}(?:[\s-]?\d){10,30}/giu;
+const LONG_NUMBER_PATTERN = /\+?\d(?:[\s.-]?\d){5,}/gu;
 const BEFORE_AMOUNT_MERCHANT =
   /(?:recibo|domiciliaci[oó]n|adeudo|n[oó]mina|ingreso|abono|transferencia|bizum)\s+(?:de|del|a)\s+(.+?)\s*(?:por(?:\s+importe(?:\s+de)?)?|de|:)?\s*$/iu;
 
@@ -309,6 +322,9 @@ export function parseBankNotification(
     occurredAt: occurredAt.toISOString(),
     status: rule.kind !== "unknown" && clearDirection ? "new" : "needs_review",
     dedupeKey: bankNotificationDedupeKey(bank, full, input.postedAt, now),
+    nearbyDedupeKeys: postedAtFromInput(input.postedAt, now)
+      ? []
+      : [bankNotificationDedupeKey(bank, full, null, new Date(now.getTime() - MINUTE_MS))],
     summary: buildBankEventSummary({ kind: rule.kind, amount: transaction.amount, merchant }),
   };
 }
@@ -352,10 +368,15 @@ export function bankNotificationDedupeKey(
 }
 
 export function resolvePostedAt(value: BankNotificationInput["postedAt"], now: Date): Date {
+  return postedAtFromInput(value, now) ?? now;
+}
+
+// La hora de publicación si es válida y razonable; null si no.
+function postedAtFromInput(value: BankNotificationInput["postedAt"], now: Date): Date | null {
   const parsed = parsePostedAt(value);
-  if (!parsed) return now;
+  if (!parsed) return null;
   const offset = parsed.getTime() - now.getTime();
-  return offset > MAX_FUTURE_MS || offset < -MAX_PAST_MS ? now : parsed;
+  return offset > MAX_FUTURE_MS || offset < -MAX_PAST_MS ? null : parsed;
 }
 
 function parsePostedAt(value: BankNotificationInput["postedAt"]): Date | null {
@@ -375,9 +396,11 @@ function clean(value: string | null | undefined) {
   return (value ?? "").replace(/\s+/gu, " ").trim();
 }
 
-// Quita las frases de publicidad y dice si había alguna.
+// Quita las frases de publicidad y dice si había alguna. "¡" y "¿" también
+// empiezan una frase: "Has pagado 30 € en ZARA, ¡fracciónala!" conserva la
+// compra.
 function withoutPromotions(text: string) {
-  const sentences = text.split(/(?<=[.!?])\s+|\n+/u);
+  const sentences = text.split(/(?<=[.!?])\s+|\n+|(?=[¡¿])/u).filter((sentence) => sentence.trim());
   const kept = sentences.filter(
     (sentence) => !PROMOTION_PHRASES.some((phrase) => hasWord(foldText(sentence), phrase)),
   );
@@ -462,6 +485,8 @@ function extractMerchant(text: string, amount: AmountMatch, kind: BankEventKind)
 function cutMerchant(value: string) {
   const stop = value.search(MERCHANT_STOP);
   const merchant = (stop === -1 ? value : value.slice(0, stop))
+    .replace(ACCOUNT_NUMBER_PATTERN, " ")
+    .replace(LONG_NUMBER_PATTERN, " ")
     .replace(/\s+/g, " ")
     .replace(/^[\s"'«]+|[\s"'».,:;-]+$/gu, "")
     .trim()

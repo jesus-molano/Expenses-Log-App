@@ -149,6 +149,26 @@ describe("billsCoverage", () => {
     expect(currentBalance(unchanged)).toEqual({ amount: 1200, date: "2026-10-20", estimated: false });
   });
 
+  it("subtracts a purchase made after the balance recorded that same morning", () => {
+    const linked: FinanceStore = {
+      ...finance,
+      balanceCheckins: {
+        "2026-10-22": { amount: 210, updatedAt: "2026-10-22T08:00:00.000Z" },
+      },
+      balanceAccounts: {
+        primary: { ...account("bills", 0, "Sabadell"), bankSource: "sabadell" },
+      },
+    };
+    const events = [
+      bankEvent({ id: "earlier", occurredAt: "2026-10-22T07:30:00.000Z", amount: 5 }),
+      bankEvent({ id: "buy", occurredAt: "2026-10-22T12:00:00.000Z", amount: 12 }),
+    ];
+    const [primary] = summarizeAccounts(linked, events, "Atlantic/Canary");
+
+    expect(currentBalance(primary)).toEqual({ amount: 198, date: "2026-10-22", estimated: true });
+    expect(primary.recentEvents.map((event) => event.id)).toEqual(["buy"]);
+  });
+
   it("adds up several bills accounts and flags the oldest balance when it predates the month", () => {
     const summaries = summarizeAccounts({
       ...finance,

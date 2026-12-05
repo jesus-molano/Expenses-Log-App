@@ -138,6 +138,30 @@ describe("estimateAccountBalance", () => {
     ).toBe(200);
   });
 
+  it("counts what happened after a balance recorded that same day", () => {
+    // Anotado el 1 a las 09:00 (Canarias): la compra de las 08:00 ya estaba en
+    // el saldo y la de las 14:00 no.
+    const today = [{ date: "2026-12-01", amount: 210, recordedAt: "2026-12-01T09:00:00Z" }];
+    const events = [
+      bankEvent({ id: "before", occurredAt: "2026-12-01T08:00:00Z", amount: 99 }),
+      bankEvent({ id: "after", occurredAt: "2026-12-01T14:00:00Z", amount: 12 }),
+    ];
+    const estimate = estimateAccountBalance({ checkins: today, events, timeZone: TZ });
+    expect(estimate).toMatchObject({ amount: 198, estimated: true, asOf: "2026-12-01" });
+    expect(estimate?.movements.map((event) => event.id)).toEqual(["after"]);
+    expect(bankEventsSince(events, today[0], TZ).map((event) => event.id)).toEqual(["after"]);
+  });
+
+  it("takes a balance recorded on a later day as the whole day's", () => {
+    const backdated = [{ date: "2026-12-01", amount: 210, recordedAt: "2026-12-03T09:00:00Z" }];
+    const events = [bankEvent({ occurredAt: "2026-12-01T14:00:00Z", amount: 12 })];
+    expect(estimateAccountBalance({ checkins: backdated, events, timeZone: TZ })).toMatchObject({
+      amount: 210,
+      estimated: false,
+    });
+    expect(bankEventsSince(events, backdated[0], TZ)).toEqual([]);
+  });
+
   it("replaces the estimate with the balance the bank reports", () => {
     const estimate = estimateAccountBalance({
       checkins,
@@ -202,7 +226,10 @@ describe("bankEventsSince", () => {
       bankEvent({ id: "a", occurredAt: "2026-12-02T10:00:00Z" }),
       bankEvent({ id: "b", occurredAt: "2026-12-03T10:00:00Z", status: "ignored" }),
     ];
-    expect(bankEventsSince(events, "2026-12-01", TZ).map((event) => event.id)).toEqual(["b", "a"]);
+    expect(bankEventsSince(events, { date: "2026-12-01" }, TZ).map((event) => event.id)).toEqual([
+      "b",
+      "a",
+    ]);
     expect(bankEventsSince(events, null, TZ)).toHaveLength(3);
   });
 

@@ -248,6 +248,7 @@ describe("parseBankNotification: ignored", () => {
     "OTP 991234 para la operación de 300 €",
     "No compartas tu contraseña con nadie",
     "Autoriza la compra de 49,99 € en la app",
+    "Compra de 12,00 € en AMAZON. Cód. seguridad: 4821",
   ])("never stores the security message %s", (text) => {
     expect(parse({ ...BBVA, text })).toEqual({ ignored: "security" });
   });
@@ -265,6 +266,13 @@ describe("parseBankNotification: ignored", () => {
     expect(
       parsed({ ...BBVA, text: "Has pagado 300,00 € en MEDIAMARKT. Fracciónala sin intereses." }),
     ).toMatchObject({ kind: "purchase", amount: 300, merchant: "MEDIAMARKT" });
+    // "¡" empieza otra frase aunque vaya detrás de una coma.
+    expect(
+      parsed({ ...BBVA, text: "Has pagado 30,00 € en ZARA, ¡fracciónala sin intereses!" }),
+    ).toMatchObject({ kind: "purchase", amount: 30, merchant: "ZARA" });
+    expect(
+      parse({ ...BBVA, text: "¡Consigue 10 € de descuento en tu próxima compra!" }),
+    ).toEqual({ ignored: "promotion" });
   });
 
   it("needs both an amount and a transaction keyword", () => {
@@ -320,6 +328,35 @@ describe("parseBankNotification: review and dedupe", () => {
     expect(resolvePostedAt("05/12/2026 09:00", NOW)).toBe(NOW);
     expect(resolvePostedAt("2027-01-01T00:00:00Z", NOW)).toBe(NOW);
     expect(resolvePostedAt(undefined, NOW)).toBe(NOW);
+  });
+
+  it("keeps account numbers and phone numbers out of the merchant", () => {
+    expect(
+      parsed({
+        ...BBVA,
+        text: "Has recibido una transferencia de 1.500,00 € de EMPRESA SA en tu cuenta ES12 3456 7890 1234",
+      }),
+    ).toMatchObject({ kind: "income", merchant: "EMPRESA SA" });
+    const transfer = parsed({
+      ...BBVA,
+      text: "Transferencia recibida de 300 € de JUAN PEREZ ES7600811234561234567890",
+    });
+    expect(transfer.merchant).toBe("JUAN PEREZ");
+    expect(transfer.summary).not.toMatch(/\d{6}/);
+    expect(
+      parsed({ ...SABADELL, text: "Has enviado un Bizum de 10 € a +34 600 123 456" }).merchant,
+    ).toBeNull();
+  });
+
+  it("also takes the previous minute's key as a duplicate when there is no postedAt", () => {
+    const input = { ...BBVA, text: "Has pagado 18,00 € en MERCADONA" };
+    const late = parsed(input);
+    const early = parseBankNotification(input, new Date(NOW.getTime() - 30_000));
+    if (isIgnoredBankNotification(early)) throw new Error("Expected a parsed event");
+    // 10:29:50 y 10:30:20: un disparo a cada lado del cambio de minuto.
+    expect(late.dedupeKey).not.toBe(early.dedupeKey);
+    expect(late.nearbyDedupeKeys).toEqual([early.dedupeKey]);
+    expect(parsed({ ...input, postedAt: "2026-12-05T10:30:00Z" }).nearbyDedupeKeys).toEqual([]);
   });
 
   it("never stores the raw text in the summary", () => {

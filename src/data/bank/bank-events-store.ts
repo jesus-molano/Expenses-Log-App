@@ -53,6 +53,22 @@ export async function countRecentBankEvents(
   return count ?? 0;
 }
 
+// Ya hay un movimiento del usuario con alguna de estas claves de duplicado.
+export async function hasBankEventWithKeys(
+  admin: AppSupabaseClient,
+  userId: UUID,
+  dedupeKeys: string[],
+) {
+  if (!dedupeKeys.length) return false;
+  const { count, error } = await admin
+    .from("bank_events")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .in("dedupe_key", dedupeKeys);
+  if (error) throw error;
+  return (count ?? 0) > 0;
+}
+
 // Guarda el movimiento si no estaba ya (misma clave de duplicado). Devuelve
 // el movimiento guardado o null si era un duplicado.
 export async function insertBankEvent(

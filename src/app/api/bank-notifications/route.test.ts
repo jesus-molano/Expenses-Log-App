@@ -236,6 +236,28 @@ describe("POST /api/bank-notifications: storing", () => {
     expect(supabase.db.bank_events).toHaveLength(1);
   });
 
+  it("answers duplicate when the second firing lands in the next minute", async () => {
+    const supabase = setup();
+    const withoutPostedAt = { ...SABADELL_PURCHASE, postedAt: undefined };
+    vi.setSystemTime(new Date("2026-12-10T11:59:59.500Z"));
+    await post(withoutPostedAt);
+    vi.setSystemTime(new Date("2026-12-10T12:00:00.400Z"));
+    const again = await post(withoutPostedAt);
+
+    expect(await again.json()).toEqual({ duplicate: true });
+    expect(supabase.db.bank_events).toHaveLength(1);
+  });
+
+  it("reads a body whose texts carry raw line breaks", async () => {
+    const supabase = setup();
+    // Lo que manda MacroDroid si pega en el JSON un texto de varias líneas.
+    const raw = `{"app":"Sabadell","title":"Compra","text":"Compra de 12,00 € en MERCADONA\ncon tu tarjeta *4321"}`;
+    const response = await post(raw);
+
+    expect(await response.json()).toEqual({ stored: true, status: "new" });
+    expect(supabase.db.bank_events[0]).toMatchObject({ amount: 12, merchant: "MERCADONA" });
+  });
+
   it("ignores one-time codes without storing anything", async () => {
     const supabase = setup();
     const response = await post({

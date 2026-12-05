@@ -89,6 +89,17 @@ describe("evaluateBankAlert", () => {
     expect(
       evaluateBankAlert({ store, event: buy, events: [power, buy], threshold: -5, now: NOW }),
     ).toBeNull();
+    // Igual si la app ya lo aplicó pero el store del servidor aún no tiene el
+    // pago.
+    const applied = { ...power, status: "applied" as const };
+    expect(
+      evaluateBankAlert({ store, event: buy, events: [applied, buy], threshold: 0, now: NOW }),
+    ).toMatchObject({ balance: 138, pending: 140 });
+    // Uno ignorado no cuenta para el saldo ni paga nada.
+    const ignored = { ...power, status: "ignored" as const };
+    expect(
+      evaluateBankAlert({ store, event: buy, events: [ignored, buy], threshold: 0, now: NOW }),
+    ).toMatchObject({ balance: 198, pending: 200 });
   });
 
   it("only warns for charges of a bills account", () => {

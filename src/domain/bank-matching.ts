@@ -4,7 +4,7 @@ import { activeBudgetMonth, selectCarryOverOccurrences } from "./budget-month";
 import type { BankEvent } from "./bank-events";
 import { daysBetween } from "./calendar";
 import { occurrencesDueBetween } from "./finance";
-import { foldText, wordsOf } from "./text";
+import { foldText, hasWord, wordsOf } from "./text";
 import type { AppLanguage, ExpenseOccurrence, ExpenseStore } from "./types";
 
 // Un cargo del banco es un recibo pendiente si el importe se parece (±1 € o
@@ -83,19 +83,29 @@ export function matchBankEventToOccurrence(
   return confident[0]?.occurrence ?? null;
 }
 
-// El comercio contiene el nombre del gasto o al revés ("NETFLIX.COM" y
-// "Netflix"), o comparten una palabra con sustancia ("ENDESA ENERGIA" y "Luz
-// Endesa").
+// El comercio contiene el nombre del gasto o al revés, en palabras completas
+// ("NETFLIX.COM" y "Netflix"), o empieza una palabra con él si tiene
+// sustancia ("VODAFONEONO" y "Vodafone"), o comparten una palabra con
+// sustancia ("ENDESA ENERGIA" y "Luz Endesa"). Un trozo de palabra no basta:
+// "Gas" no es "GASOLINERA" ni "Bar" es "BARBERIA".
 export function namesMatch(merchant: string | null, name: string) {
   if (!merchant) return false;
-  const left = foldText(merchant);
-  const right = foldText(name);
+  const left = wordsOf(foldText(merchant)).join(" ");
+  const right = wordsOf(foldText(name)).join(" ");
   if (left.length < 3 || right.length < 3) return false;
-  if (left.includes(right) || right.includes(left)) return true;
+  const [shorter, longer] = left.length <= right.length ? [left, right] : [right, left];
+  if (hasWord(longer, shorter)) return true;
+  if (shorter.length >= MIN_NAME_WORD_LENGTH && startsWord(longer, shorter)) return true;
   const merchantWords = new Set(wordsOf(left));
   return wordsOf(right).some(
     (word) => word.length >= MIN_NAME_WORD_LENGTH && merchantWords.has(word),
   );
+}
+
+// `prefix` empieza una palabra de `text` (los dos ya plegados).
+function startsWord(text: string, prefix: string) {
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}`, "u").test(text);
 }
 
 function cents(value: number) {
