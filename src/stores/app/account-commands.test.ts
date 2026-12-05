@@ -6,6 +6,7 @@ import type { ExpenseStore } from "@/domain/types";
 import {
   addBalanceAccountInStore,
   cleanAccountName,
+  cleanCardLast4,
   createBalanceAccountId,
   deleteAccountBalanceInStore,
   deleteBalanceAccountInStore,
@@ -106,6 +107,67 @@ describe("updateBalanceAccountInStore", () => {
     expect(updateBalanceAccountInStore(named, "nope", { name: "x" })).toBe(named);
     expect(updateBalanceAccountInStore(deleted, "primary", { name: "x" })).toBe(deleted);
     expect(updateBalanceAccountInStore(named, "primary", { role: "other" as never })).toBe(named);
+  });
+});
+
+describe("bank link of an account", () => {
+  it("adds an account with its bank and card", () => {
+    const store = addBalanceAccountInStore(
+      emptyStore,
+      { name: "Sabadell", role: "bills", bankSource: "sabadell", cardLast4: " 12-34 " },
+      at(t1),
+      "account-sabadell",
+    );
+    expect(store.finance.balanceAccounts?.["account-sabadell"]).toMatchObject({
+      bankSource: "sabadell",
+      cardLast4: "1234",
+    });
+  });
+
+  it("changes, keeps and clears the bank and the card", () => {
+    const added = addBalanceAccountInStore(
+      emptyStore,
+      { name: "BBVA", role: "spending", bankSource: "bbva", cardLast4: "1234" },
+      at(t1),
+      "bbva",
+    );
+    const renamed = updateBalanceAccountInStore(added, "bbva", { name: "BBVA día" }, at(t2));
+    expect(renamed.finance.balanceAccounts?.bbva).toMatchObject({
+      name: "BBVA día",
+      bankSource: "bbva",
+      cardLast4: "1234",
+    });
+
+    const cleared = updateBalanceAccountInStore(
+      renamed,
+      "bbva",
+      { bankSource: null, cardLast4: "" },
+      at("2026-10-22T10:00:00.000Z"),
+    );
+    expect(cleared.finance.balanceAccounts?.bbva).not.toHaveProperty("bankSource");
+    expect(cleared.finance.balanceAccounts?.bbva).not.toHaveProperty("cardLast4");
+    expect(cleared.finance.balanceAccounts?.bbva.updatedAt).toBe("2026-10-22T10:00:00.000Z");
+
+    // Sin cambios no hay versión nueva.
+    expect(updateBalanceAccountInStore(added, "bbva", { bankSource: "bbva", cardLast4: "1234" })).toBe(
+      added,
+    );
+    expect(listBalanceAccounts(added.finance)[0]).toMatchObject({ bankSource: "bbva", cardLast4: "1234" });
+  });
+
+  it("only keeps exactly four digits", () => {
+    expect(cleanCardLast4("1234")).toBe("1234");
+    expect(cleanCardLast4("**** 9876")).toBe("9876");
+    expect(cleanCardLast4("123")).toBeUndefined();
+    expect(cleanCardLast4("12345")).toBeUndefined();
+    expect(cleanCardLast4(null)).toBeUndefined();
+  });
+
+  it("travels with the account when merging devices", () => {
+    const base = addBalanceAccountInStore(emptyStore, { name: "S", role: "bills" }, at(t1), "s");
+    const linked = updateBalanceAccountInStore(base, "s", { bankSource: "sabadell" }, at(t2));
+    expect(mergeExpenseStores(base, linked).finance.balanceAccounts?.s.bankSource).toBe("sabadell");
+    expect(mergeExpenseStores(linked, base).finance.balanceAccounts?.s.bankSource).toBe("sabadell");
   });
 });
 

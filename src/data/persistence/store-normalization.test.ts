@@ -224,6 +224,35 @@ describe("normalizeExpenseStore", () => {
     });
   });
 
+  it("keeps the bank link of an account and drops an unreadable one", () => {
+    const at = "2026-10-20T10:00:00.000Z";
+    const store = normalizeExpenseStore({
+      schemaVersion: 3,
+      finance: {
+        balanceAccounts: {
+          sabadell: { name: "Sabadell", role: "bills", order: 0, bankSource: "sabadell", cardLast4: "1234", createdAt: at, updatedAt: at },
+          broken: { name: "x", role: "spending", order: 1, bankSource: "ing", cardLast4: "12a4", createdAt: at, updatedAt: at },
+          // Un campo de un build más nuevo se conserva.
+          future: { name: "y", role: "savings", order: 2, iban: "ES00", constructor: "x", createdAt: at, updatedAt: at },
+        },
+      },
+    });
+
+    expect(store.finance.balanceAccounts).toEqual({
+      sabadell: { name: "Sabadell", role: "bills", order: 0, bankSource: "sabadell", cardLast4: "1234", createdAt: at, updatedAt: at },
+      broken: { name: "x", role: "spending", order: 1, createdAt: at, updatedAt: at },
+      future: { name: "y", role: "savings", order: 2, iban: "ES00", createdAt: at, updatedAt: at },
+    });
+    // Los stores anteriores a la v3 no conservan nada desconocido.
+    const legacy = normalizeExpenseStore({
+      schemaVersion: 2,
+      finance: {
+        balanceAccounts: { future: { name: "y", role: "savings", iban: "ES00", updatedAt: at } },
+      },
+    });
+    expect(legacy.finance.balanceAccounts?.future).not.toHaveProperty("iban");
+  });
+
   it("keeps valid balances of other accounts and drops broken ones", () => {
     const at = "2026-10-20T10:00:00.000Z";
     const store = normalizeExpenseStore({

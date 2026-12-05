@@ -262,6 +262,10 @@ export type BalanceCheckin = {
 // del día a día. Decide con qué se compara su saldo.
 export type BalanceAccountRole = "bills" | "savings" | "spending";
 
+// Banco cuyas notificaciones (reenviadas por MacroDroid) se apuntan a una
+// cuenta. "other": cualquier otro banco.
+export type BankSource = "bbva" | "sabadell" | "other";
+
 // Cuenta bancaria cuyo saldo se anota. Borrarla guarda `deletedAt` en lugar
 // de quitar la entrada, y ese borrado gana siempre al fusionar.
 export type BalanceAccount = {
@@ -269,6 +273,11 @@ export type BalanceAccount = {
   name: string;
   role: BalanceAccountRole;
   order: number;
+  // Banco del que llegan sus notificaciones. Sin él, sus movimientos no se
+  // leen solos.
+  bankSource?: BankSource;
+  // Últimos 4 dígitos de su tarjeta: distinguen dos cuentas del mismo banco.
+  cardLast4?: string;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string;
