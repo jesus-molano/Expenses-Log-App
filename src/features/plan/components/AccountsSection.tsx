@@ -1,7 +1,9 @@
-import { Plus } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import type { AppLanguage } from "@/domain/types";
 import { t } from "@/shared/i18n";
+import { cn } from "@/shared/ui";
 import {
   accountInsight,
   type AccountSummary,
@@ -13,13 +15,18 @@ import { BillsCoverageCard } from "./BillsCoverageCard";
 import { PlanEmptyLine } from "./PlanSectionList";
 
 // Cuentas del banco: el saldo de cada una y, para las de recibos, si llega a
-// lo que queda por pagar este mes.
+// lo que queda por pagar este mes. Con las notificaciones del banco, también
+// lo que hay por revisar y un botón para traer los últimos movimientos.
 export function AccountsSection({
   language,
   monthId,
+  timeZone,
   summaries,
   coverage,
   savingsTarget,
+  bankReview,
+  refreshingBank = false,
+  onRefreshBank,
   onAdd,
   onRecord,
   onEdit,
@@ -29,9 +36,15 @@ export function AccountsSection({
   language: AppLanguage;
   // Mes activo.
   monthId: string;
+  timeZone: string;
   summaries: AccountSummary[];
   coverage: BillsCoverage | null;
   savingsTarget: number;
+  // "Por revisar": movimientos del banco sin asignar.
+  bankReview?: React.ReactNode;
+  refreshingBank?: boolean;
+  // Solo con las notificaciones del banco disponibles.
+  onRefreshBank?: () => void;
   onAdd: () => void;
   onRecord: (accountId: string) => void;
   onEdit: (accountId: string) => void;
@@ -61,8 +74,27 @@ export function AccountsSection({
             {t("insights.accounts.subtitle", language)}
           </p>
         </div>
-        {summaries.length ? addButton : null}
+        <div className="flex shrink-0 items-center gap-1">
+          {onRefreshBank ? (
+            <IconButton
+              variant="ghost"
+              size="touch"
+              onClick={onRefreshBank}
+              disabled={refreshingBank}
+              aria-label={t("bank.accounts.refresh", language)}
+            >
+              <RefreshCw
+                size={17}
+                aria-hidden="true"
+                className={cn(refreshingBank && "motion-safe:animate-spin")}
+              />
+            </IconButton>
+          ) : null}
+          {summaries.length ? addButton : null}
+        </div>
       </header>
+
+      {bankReview}
 
       {summaries.length ? (
         <>
@@ -77,6 +109,7 @@ export function AccountsSection({
                   insight={accountInsight(summary, { savingsTarget })}
                   monthId={monthId}
                   language={language}
+                  timeZone={timeZone}
                   position={index}
                   showReorder={summaries.length > 1}
                   canMoveUp={index > 0}

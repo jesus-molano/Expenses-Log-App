@@ -141,6 +141,88 @@ export type Database = {
         };
         Relationships: [];
       };
+      // Migracion 20261205120000_bank_notifications.
+      bank_ingest_tokens: {
+        Row: {
+          user_id: UUID;
+          token_hash: string;
+          created_at: string;
+          last_used_at: string | null;
+          alert_threshold: number;
+          alerts_enabled: boolean;
+        };
+        Insert: {
+          user_id: UUID;
+          token_hash: string;
+          created_at?: string;
+          last_used_at?: string | null;
+          alert_threshold?: number;
+          alerts_enabled?: boolean;
+        };
+        Update: {
+          user_id?: UUID;
+          token_hash?: string;
+          created_at?: string;
+          last_used_at?: string | null;
+          alert_threshold?: number;
+          alerts_enabled?: boolean;
+        };
+        Relationships: [];
+      };
+      bank_events: {
+        Row: {
+          id: UUID;
+          user_id: UUID;
+          dedupe_key: string;
+          bank: string;
+          kind: string;
+          direction: string;
+          amount: number;
+          merchant: string | null;
+          card_last4: string | null;
+          reported_balance: number | null;
+          occurred_at: string;
+          status: string;
+          summary: string | null;
+          account_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: UUID;
+          user_id: UUID;
+          dedupe_key: string;
+          bank: string;
+          kind: string;
+          direction: string;
+          amount: number;
+          merchant?: string | null;
+          card_last4?: string | null;
+          reported_balance?: number | null;
+          occurred_at: string;
+          status?: string;
+          summary?: string | null;
+          account_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: UUID;
+          user_id?: UUID;
+          dedupe_key?: string;
+          bank?: string;
+          kind?: string;
+          direction?: string;
+          amount?: number;
+          merchant?: string | null;
+          card_last4?: string | null;
+          reported_balance?: number | null;
+          occurred_at?: string;
+          status?: string;
+          summary?: string | null;
+          account_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {

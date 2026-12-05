@@ -52,7 +52,7 @@ export function BillsCoverageCard({
         <>
           <p className="app-money mt-1 break-words text-sm leading-relaxed text-[var(--app-text)]">
             {formatMessage(
-              "insights.accounts.bills.balance",
+              coverage.estimated ? "bank.coverage.balance" : "insights.accounts.bills.balance",
               { amount: formatCurrency(coverage.balance) },
               language,
             )}
@@ -61,6 +61,11 @@ export function BillsCoverageCard({
             {" · "}
             <BillsCoverageVerdict leftover={coverage.leftover} language={language} />
           </p>
+          {coverage.estimated ? (
+            <p className="mt-1 break-words text-xs text-[var(--app-text-muted)]">
+              {t("bank.coverage.note", language)}
+            </p>
+          ) : null}
           {uncounted > 0 ? (
             <p className="mt-1 break-words text-xs text-[var(--app-text-muted)]">
               {uncounted === 1

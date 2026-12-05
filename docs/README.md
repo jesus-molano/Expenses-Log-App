@@ -16,6 +16,8 @@ que hay que validar antes de tocar piezas sensibles.
   y accesibilidad.
 - [Plataforma](./platform.md): PWA, service worker, Supabase Auth, APIs,
   notificaciones, cron y seguridad.
+- [Notificaciones del banco con MacroDroid](./macrodroid.md): guia de
+  usuario para reenviar los avisos de BBVA y Sabadell a la app.
 - [Testing y calidad](./testing-quality.md): comandos, cobertura existente y
   checklists por tipo de cambio.
 - [Roadmap 2026-10](./roadmap.md): plan por fases (offline, cambio de mes, IA,

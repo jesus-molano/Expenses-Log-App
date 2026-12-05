@@ -25,6 +25,8 @@ import {
   PRIMARY_ACCOUNT_ID,
   isBalanceAccountId,
   isBalanceAccountRole,
+  isBankSource,
+  isCardLast4,
   parseAccountCheckinKey,
 } from "@/domain/balance-accounts";
 import type {
@@ -82,6 +84,17 @@ export const DELETED_KEYS = [
 ] as const;
 
 export const PREFERENCE_KEYS = ["theme", "language", "reminders"] as const;
+
+export const BALANCE_ACCOUNT_KEYS = [
+  "name",
+  "role",
+  "order",
+  "bankSource",
+  "cardLast4",
+  "createdAt",
+  "updatedAt",
+  "deletedAt",
+] as const;
 
 // Datos de versiones antiguas que la normalización v3 descarta a propósito.
 const RETIRED_KEYS = [
@@ -178,7 +191,10 @@ function normalizeFinanceStore(
     ...withMonthClosures(normalizeMonthClosures(finance.monthClosures)),
     ...withBudgetCycle(normalizeBudgetCycle(finance.budgetCycle)),
     ...withNonEmpty("balanceCheckins", normalizeBalanceCheckins(finance.balanceCheckins)),
-    ...withNonEmpty("balanceAccounts", normalizeBalanceAccounts(finance.balanceAccounts)),
+    ...withNonEmpty(
+      "balanceAccounts",
+      normalizeBalanceAccounts(finance.balanceAccounts, keepUnknownKeys),
+    ),
     ...withNonEmpty("accountCheckins", normalizeAccountCheckins(finance.accountCheckins)),
     ...withNonEmpty("salaryExtraPays", normalizeSalaryExtraPays(finance.salaryExtraPays)),
     ...withNonEmpty("salaryReceipts", normalizeSalaryReceipts(finance.salaryReceipts)),
@@ -234,8 +250,13 @@ function normalizeBalanceCheckin(entry: unknown): BalanceCheckin | null {
 
 // Cuentas por id. Sin papel conocido o sin hora de cambio no se pueden
 // mostrar ni fusionar: se descartan. Un nombre ilegible pasa a vacío (el
-// nombre de su papel) y un orden ilegible, a 0.
-function normalizeBalanceAccounts(value: unknown): Record<string, BalanceAccount> {
+// nombre de su papel) y un orden ilegible, a 0. El banco y los 4 dígitos de
+// la tarjeta ilegibles se quitan sin tocar el resto. En stores v3 se
+// conservan los campos que añada un build más nuevo.
+function normalizeBalanceAccounts(
+  value: unknown,
+  keepUnknownKeys: boolean,
+): Record<string, BalanceAccount> {
   return Object.fromEntries(
     Object.entries(recordOrEmpty<unknown>(value)).flatMap(([id, entry]) => {
       if (
@@ -247,6 +268,7 @@ function normalizeBalanceAccounts(value: unknown): Record<string, BalanceAccount
         return [];
       }
       const account: BalanceAccount = {
+        ...(keepUnknownKeys ? safeUnknownEntries(entry, BALANCE_ACCOUNT_KEYS) : {}),
         name:
           typeof entry.name === "string"
             ? entry.name.trim().slice(0, ACCOUNT_NAME_MAX_LENGTH)
@@ -257,9 +279,19 @@ function normalizeBalanceAccounts(value: unknown): Record<string, BalanceAccount
         createdAt: isTimestamp(entry.createdAt) ? entry.createdAt : entry.updatedAt,
         updatedAt: entry.updatedAt,
       };
+      if (isBankSource(entry.bankSource)) account.bankSource = entry.bankSource;
+      if (isCardLast4(entry.cardLast4)) account.cardLast4 = entry.cardLast4;
       if (isTimestamp(entry.deletedAt)) account.deletedAt = entry.deletedAt;
       return [[id, account]];
     }),
+  );
+}
+
+// Campos desconocidos de una entidad, sin los nombres que todo objeto ya
+// tiene ("__proto__", "constructor"…).
+function safeUnknownEntries(value: Record<string, unknown>, knownKeys: readonly string[]) {
+  return Object.fromEntries(
+    Object.entries(unknownEntries(value, knownKeys)).filter(([key]) => !(key in Object.prototype)),
   );
 }
 

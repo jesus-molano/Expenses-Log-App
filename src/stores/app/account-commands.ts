@@ -6,6 +6,7 @@ import {
   isBalanceAccountId,
   isBalanceAccountOpen,
   isBalanceAccountRole,
+  isBankSource,
   listBalanceAccounts,
   nextBalanceAccountOrder,
   parseAccountCheckinKey,
@@ -16,6 +17,7 @@ import type {
   BalanceAccount,
   BalanceAccountRole,
   BalanceCheckin,
+  BankSource,
   ExpenseStore,
 } from "@/domain/types";
 import {
@@ -27,7 +29,13 @@ import {
 export type BalanceAccountInput = {
   name: string;
   role: BalanceAccountRole;
+  // Banco cuyas notificaciones se apuntan a la cuenta; null lo quita.
+  bankSource?: BankSource | null;
+  // Últimos 4 dígitos de su tarjeta; null o un texto sin 4 cifras lo quita.
+  cardLast4?: string | null;
 };
+
+type BankLink = Pick<BalanceAccount, "bankSource" | "cardLast4">;
 
 export type AccountBalanceInput = {
   accountId: string;
@@ -39,6 +47,36 @@ export type AccountBalanceInput = {
 // se llama como su papel ("Cuenta de ahorro").
 export function cleanAccountName(name: string) {
   return name.trim().replace(/\s+/g, " ").slice(0, ACCOUNT_NAME_MAX_LENGTH);
+}
+
+// Solo las cifras; vale si son exactamente 4.
+export function cleanCardLast4(value: string | null | undefined) {
+  const digits = (value ?? "").replace(/\D/g, "");
+  return digits.length === 4 ? digits : undefined;
+}
+
+// Banco y tarjeta tras aplicar los cambios: lo que no llega se queda como
+// estaba y null lo quita.
+function nextBankLink(current: BankLink, changes: Partial<BalanceAccountInput>): BankLink {
+  const bankSource =
+    changes.bankSource === undefined
+      ? current.bankSource
+      : isBankSource(changes.bankSource)
+        ? changes.bankSource
+        : undefined;
+  const cardLast4 =
+    changes.cardLast4 === undefined ? current.cardLast4 : cleanCardLast4(changes.cardLast4);
+  return {
+    ...(bankSource ? { bankSource } : {}),
+    ...(cardLast4 ? { cardLast4 } : {}),
+  };
+}
+
+function withBankLink(account: BalanceAccount, link: BankLink): BalanceAccount {
+  const next = { ...account, ...link };
+  if (!link.bankSource) delete next.bankSource;
+  if (!link.cardLast4) delete next.cardLast4;
+  return next;
 }
 
 export function createBalanceAccountId() {
@@ -68,13 +106,14 @@ export function addBalanceAccountInStore(
     name: cleanAccountName(input.name),
     role: input.role,
     order: nextBalanceAccountOrder(store.finance),
+    ...nextBankLink({}, input),
     createdAt: stamp,
     updatedAt: stamp,
   });
 }
 
-// Cambia el nombre o el papel. La `primary` guarda aquí sus metadatos la
-// primera vez que se edita.
+// Cambia el nombre, el papel, el banco o la tarjeta. La `primary` guarda aquí
+// sus metadatos la primera vez que se edita.
 export function updateBalanceAccountInStore(
   store: ExpenseStore,
   accountId: string,
@@ -86,8 +125,20 @@ export function updateBalanceAccountInStore(
   const name = changes.name === undefined ? account.name : cleanAccountName(changes.name);
   const role =
     changes.role !== undefined && isBalanceAccountRole(changes.role) ? changes.role : account.role;
-  if (name === account.name && role === account.role) return store;
-  return withBalanceAccount(store, accountId, edited(account, { name, role }, now));
+  const link = nextBankLink(account, changes);
+  if (
+    name === account.name &&
+    role === account.role &&
+    link.bankSource === account.bankSource &&
+    link.cardLast4 === account.cardLast4
+  ) {
+    return store;
+  }
+  return withBalanceAccount(
+    store,
+    accountId,
+    withBankLink(edited(account, { name, role }, now), link),
+  );
 }
 
 // Sube (-1) o baja (+1) una cuenta un puesto. Las cuentas que cambian de

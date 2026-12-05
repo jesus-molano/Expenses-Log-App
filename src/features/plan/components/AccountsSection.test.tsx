@@ -37,6 +37,7 @@ function renderSection(
       <AccountsSection
         language="es"
         monthId="2026-10"
+        timeZone="Atlantic/Canary"
         summaries={summaries}
         coverage={billsCoverage(summaries, { pending, monthStart })}
         savingsTarget={300}

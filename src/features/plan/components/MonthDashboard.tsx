@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ActionToast } from "@/components/ui/ActionToast";
 import { defaultDateInMonth, isSalaryPromptVisible } from "@/domain/budget-month";
 import { formatCurrency, toDateOnly } from "@/domain/calendar";
+import { useBankEvents } from "@/features/bank/components/BankEventsProvider";
 import { DashboardShell } from "@/features/expenses/components/DashboardShell";
 import { MonthBar } from "@/features/expenses/components/MonthBar";
 import { SeriesAmountPromptSheet } from "@/features/expenses/components/SeriesAmountQuestion";
@@ -82,7 +83,8 @@ export function MonthDashboard() {
     language,
   });
   // Las cuentas se comparan con el mes activo.
-  const accounts = useAccountSummaries({ store, activeMonthId, cycle, language });
+  const bankEvents = useBankEvents().events;
+  const accounts = useAccountSummaries({ store, activeMonthId, cycle, language, bankEvents });
   const actionToast = useActionToast();
   // La base del plan rige desde el mes activo aunque se mire otro.
   const settingsForm = usePlanBaseSettings(activeMonthId);

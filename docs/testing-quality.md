@@ -78,6 +78,16 @@ Hay tests de:
 - Flujos e2e de copias (`tests/e2e/backup.spec.ts`): exportar JSON y CSV,
   sustituir con una copia y restaurar la anterior, combinar un CSV de Excel,
   errores de importacion y copia diaria.
+- Notificaciones del banco: lectura de avisos de BBVA y Sabadell (todos los
+  tipos, OTP y publicidad descartados, miles, signos, saldo, espacios y saltos
+  de linea), casar con recibos, saldo estimado, cuenta de cada movimiento,
+  rutas (`/api/bank-notifications` con token, 401/400/413/429, duplicados, OTP
+  sin guardar y aviso solo bajo el margen y sin recibo que case; `/token` y
+  `/events`, con un Supabase falso en memoria), el plan de aplicar movimientos,
+  el hook de movimientos y el de Ajustes. E2E (`tests/e2e/bank-notifications.spec.ts`,
+  rutas `/api/bank-notifications*` simuladas con `page.route`): activar con URL,
+  token y pasos, probar y desactivar en Ajustes; saldo estimado, movimientos,
+  "Por revisar" e ignorar o pagar un recibo en Cuentas.
 
 ## Cuando agregar tests
 

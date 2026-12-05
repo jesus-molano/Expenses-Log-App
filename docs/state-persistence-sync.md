@@ -18,7 +18,8 @@ El hook expone:
   y move series.
 - Comandos financieros: salario, objetivo de ahorro, aportacion real, ingresos,
   overrides mensuales y cerrar o reabrir un mes.
-- Cuentas: crear, editar (nombre y papel), subir o bajar, borrar
+- Cuentas: crear, editar (nombre, papel, banco de sus notificaciones y
+  ultimos 4 digitos de la tarjeta), subir o bajar, borrar
   (`addBalanceAccount`, `updateBalanceAccount`, `moveBalanceAccount`,
   `deleteBalanceAccount`) y anotar o borrar el saldo de una cuenta un dia
   (`recordAccountBalance`, `deleteAccountBalance`).
@@ -44,8 +45,9 @@ Los comandos se dividen por responsabilidad:
   "desde este mes"), pagas extra, la respuesta a "¿Has cobrado?", objetivos,
   aportaciones reales, ingresos, el ciclo del presupuesto y los saldos de la
   cuenta `primary` (`recordBalanceInStore`, `deleteBalanceCheckinInStore`).
-- `account-commands`: cuentas (crear, renombrar, cambiar de papel, reordenar y
-  borrar con tombstone, junto con sus saldos) y el saldo de cada cuenta por dia.
+- `account-commands`: cuentas (crear, renombrar, cambiar de papel o de banco,
+  reordenar y borrar con tombstone, junto con sus saldos) y el saldo de cada
+  cuenta por dia.
   Los de la `primary` pasan por `finance-commands` y se guardan en
   `balanceCheckins`.
 - `series-commands`: cambiar el importe de la serie desde ahora, programar o
@@ -210,7 +212,10 @@ La mezcla actual usa ids:
   reciente, salvo que una de las dos este borrada (`deletedAt`): el borrado gana
   siempre (`mergeAccountRecord`), como los tombstones de `deleted`. Renombrar en
   otro dispositivo una cuenta ya borrada no la devuelve. Borrar una cuenta
-  tambien marca `deletedAt` en cada uno de sus saldos.
+  tambien marca `deletedAt` en cada uno de sus saldos. `bankSource` y
+  `cardLast4` viajan dentro de la cuenta: gana la cuenta editada mas tarde,
+  como con el nombre o el papel, y las copias y la importacion los llevan con
+  ella.
 - Pagas extra (`finance.salaryExtraPays`) y respuestas a "¿Has cobrado?"
   (`finance.salaryReceipts`): por mes, la version con el `updatedAt` mas
   reciente. Deshacer un cobro marca `undone` con una version nueva en vez de
@@ -299,6 +304,18 @@ Reglas para campos nuevos:
   con passthrough fusiona `balanceAccounts` sin la regla de "el borrado gana",
   y una `primary` borrada no vuelve a mostrar los saldos que un build anterior
   anote despues en `balanceCheckins`.
+- Cuentas enlazadas con el banco (`balanceAccounts[id].bankSource` y
+  `cardLast4`, opcionales): se escriben ya, solo al elegirlos en el editor de
+  la cuenta. La normalizacion descarta un banco desconocido o una tarjeta que no
+  sean exactamente 4 cifras sin tocar el resto de la cuenta y, en stores v3,
+  conserva los campos desconocidos de cada cuenta (los de un build mas nuevo).
+  Un build anterior reconstruye la cuenta campo a campo y los descarta: si
+  ademas la edita, la cuenta vuelve a "sin notificaciones" y sus movimientos
+  nuevos quedan por revisar hasta enlazarla otra vez; no se pierden saldos ni
+  movimientos. Los movimientos del banco no estan en el store: viven en la
+  tabla `bank_events` y en una cache del dispositivo
+  (`expense-bank-events-v1`, solo de la cuenta de los datos), que se borra con
+  los datos del dispositivo.
 - Los stores anteriores a estos campos cargan igual: sin `budgetCycle` el mes
   es natural, sin `balanceCheckins` no hay cuenta migrada y sin
   `balanceAccounts` ni `accountCheckins` no hay mas cuentas. Un valor ilegible
@@ -509,5 +526,7 @@ en silencio al registrar el service worker.
   un movimiento bancario legacy de la misma ocurrencia.
 - La v3 no mantiene importador bancario, movimientos ni alias; no deben
   reintroducirse en el store o los comandos sin una decision de producto nueva.
-  Las cuentas de ahora (`balanceAccounts`) son otra cosa: solo nombre, papel y
-  saldos anotados a mano, sin movimientos.
+  Las cuentas de ahora (`balanceAccounts`) son otra cosa: nombre, papel, banco
+  y tarjeta, y saldos anotados a mano. Los movimientos que llegan de las
+  notificaciones del banco (MacroDroid) son una decision de producto nueva y no
+  entran en el store: viven en Supabase (`bank_events`).

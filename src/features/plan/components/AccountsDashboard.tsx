@@ -1,6 +1,10 @@
 "use client";
 
 import { ActionToast } from "@/components/ui/ActionToast";
+import { BankBillSheet } from "@/features/bank/components/BankBillSheet";
+import { useBankEvents } from "@/features/bank/components/BankEventsProvider";
+import { BankReviewSection } from "@/features/bank/components/BankReviewSection";
+import { useBankReview } from "@/features/bank/hooks/use-bank-review";
 import { DashboardShell } from "@/features/expenses/components/DashboardShell";
 import { useActionToast } from "@/features/expenses/hooks/use-action-toast";
 import { useScrollChrome } from "@/features/expenses/hooks/use-scroll-chrome";
@@ -32,10 +36,25 @@ export function AccountsDashboard() {
     deleteAccountBalance,
   } = useExpenseStore();
   const chrome = useScrollChrome();
-  const { language, todayDateOnly, activeMonthId, cycle } = useActiveBudgetMonth(store);
-  const accounts = useAccountSummaries({ store, activeMonthId, cycle, language });
+  const { language, today, todayDateOnly, activeMonthId, cycle } = useActiveBudgetMonth(store);
+  const bank = useBankEvents();
+  const accounts = useAccountSummaries({
+    store,
+    activeMonthId,
+    cycle,
+    language,
+    bankEvents: bank.events,
+  });
   const headline = accountsHeadline(accounts.summaries, accounts.coverage, language);
   const actionToast = useActionToast();
+  const review = useBankReview({
+    store,
+    bank,
+    language,
+    now: today,
+    showToast: actionToast.show,
+    dismissToast: actionToast.dismiss,
+  });
   const checkinForm = useBalanceCheckinForm({
     summaries: accounts.summaries,
     today: todayDateOnly,
@@ -87,9 +106,24 @@ export function AccountsDashboard() {
         <AccountsSection
           language={language}
           monthId={activeMonthId}
+          timeZone={accounts.timeZone}
           summaries={accounts.summaries}
           coverage={accounts.coverage}
           savingsTarget={accounts.savingsTarget}
+          bankReview={
+            <BankReviewSection
+              events={review.events}
+              accountOptions={review.accountOptions}
+              language={language}
+              timeZone={accounts.timeZone}
+              busyIds={review.busyIds}
+              onAssign={review.assign}
+              onBill={review.openBill}
+              onIgnore={review.ignore}
+            />
+          }
+          refreshingBank={bank.refreshing}
+          onRefreshBank={bank.availability === "available" ? () => void bank.refresh() : undefined}
           onAdd={accountEditor.openAdd}
           onRecord={checkinForm.openForm}
           onEdit={accountEditor.openEdit}
@@ -129,11 +163,25 @@ export function AccountsDashboard() {
           }
           name={accountEditor.name}
           role={accountEditor.role}
+          bankSource={accountEditor.bankSource}
+          cardLast4={accountEditor.cardLast4}
           onNameChange={accountEditor.setName}
           onRoleChange={accountEditor.setRole}
+          onBankSourceChange={accountEditor.setBankSource}
+          onCardLast4Change={accountEditor.setCardLast4}
           onClose={accountEditor.close}
           onSubmit={accountEditor.submit}
           onDelete={accountEditor.requestDelete}
+        />
+      ) : null}
+
+      {review.billEvent ? (
+        <BankBillSheet
+          event={review.billEvent}
+          occurrences={review.billOptions}
+          language={language}
+          onPick={review.pickBill}
+          onClose={review.closeBill}
         />
       ) : null}
 

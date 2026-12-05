@@ -9,9 +9,11 @@ import type {
   ExpenseTemplate,
   FinanceStore,
 } from "@/domain/types";
+import type { BankEvent } from "@/domain/bank-events";
 import {
   accountInsight,
   billsCoverage,
+  currentBalance,
   pendingInBudgetMonth,
   summarizeAccounts,
   type AccountSummary,
@@ -19,6 +21,25 @@ import {
 import { occurrencesForMonth } from "./plan-dashboard";
 
 const at = "2026-10-01T10:00:00.000Z";
+
+function bankEvent(overrides: Partial<BankEvent>): BankEvent {
+  return {
+    id: "event",
+    bank: "sabadell",
+    kind: "purchase",
+    direction: "out",
+    amount: 1,
+    merchant: null,
+    cardLast4: null,
+    reportedBalance: null,
+    occurredAt: "2026-10-22T09:00:00.000Z",
+    status: "applied",
+    summary: null,
+    accountId: null,
+    createdAt: "2026-10-22T09:00:00.000Z",
+    ...overrides,
+  };
+}
 
 function account(role: BalanceAccount["role"], order: number, name = ""): BalanceAccount {
   return { name, role, order, createdAt: at, updatedAt: at };
@@ -94,8 +115,58 @@ describe("billsCoverage", () => {
       leftover: 400,
       balanceDate: "2026-10-20",
       stale: false,
+      estimated: false,
     });
     expect(billsCoverage([primary], { pending: 1350.5, monthStart })?.leftover).toBe(-150.5);
+  });
+
+  it("uses the estimated balance when the bank reported movements after the checkin", () => {
+    const linked: FinanceStore = {
+      ...finance,
+      balanceAccounts: {
+        ...finance.balanceAccounts,
+        primary: { ...account("bills", 0, "Sabadell"), bankSource: "sabadell" },
+      },
+    };
+    const events: BankEvent[] = [
+      bankEvent({ id: "before", occurredAt: "2026-10-20T09:00:00.000Z", amount: 50 }),
+      bankEvent({ id: "buy", occurredAt: "2026-10-22T09:00:00.000Z", amount: 12 }),
+      bankEvent({ id: "other-bank", bank: "bbva", occurredAt: "2026-10-22T10:00:00.000Z", amount: 99 }),
+    ];
+    const [primary] = summarizeAccounts(linked, events, "Atlantic/Canary");
+
+    expect(primary.estimate).toMatchObject({ amount: 1188, estimated: true, asOf: "2026-10-22" });
+    expect(primary.recentEvents.map((event) => event.id)).toEqual(["buy"]);
+    expect(currentBalance(primary)).toEqual({ amount: 1188, date: "2026-10-22", estimated: true });
+    expect(billsCoverage([primary], { pending: 1200, monthStart })).toMatchObject({
+      balance: 1188,
+      leftover: -12,
+      balanceDate: "2026-10-22",
+      estimated: true,
+    });
+    // Sin movimientos después del saldo anotado, el saldo es el anotado.
+    const [unchanged] = summarizeAccounts(linked, [events[0]], "Atlantic/Canary");
+    expect(currentBalance(unchanged)).toEqual({ amount: 1200, date: "2026-10-20", estimated: false });
+  });
+
+  it("subtracts a purchase made after the balance recorded that same morning", () => {
+    const linked: FinanceStore = {
+      ...finance,
+      balanceCheckins: {
+        "2026-10-22": { amount: 210, updatedAt: "2026-10-22T08:00:00.000Z" },
+      },
+      balanceAccounts: {
+        primary: { ...account("bills", 0, "Sabadell"), bankSource: "sabadell" },
+      },
+    };
+    const events = [
+      bankEvent({ id: "earlier", occurredAt: "2026-10-22T07:30:00.000Z", amount: 5 }),
+      bankEvent({ id: "buy", occurredAt: "2026-10-22T12:00:00.000Z", amount: 12 }),
+    ];
+    const [primary] = summarizeAccounts(linked, events, "Atlantic/Canary");
+
+    expect(currentBalance(primary)).toEqual({ amount: 198, date: "2026-10-22", estimated: true });
+    expect(primary.recentEvents.map((event) => event.id)).toEqual(["buy"]);
   });
 
   it("adds up several bills accounts and flags the oldest balance when it predates the month", () => {

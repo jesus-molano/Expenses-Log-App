@@ -198,6 +198,11 @@ papel y orden:
 Lo que ensena cada papel sale de `accountInsight` y `billsCoverage`
 (`src/features/plan/lib/account-summary.ts`).
 
+Opcionalmente, una cuenta dice de que banco le llegan las notificaciones
+(`bankSource`: `bbva`, `sabadell` u `other`) y los ultimos 4 digitos de su
+tarjeta (`cardLast4`). Con ellos sus movimientos del banco se apuntan solos y
+su saldo pasa a ser estimado (ver "Movimientos del banco").
+
 Reglas:
 
 - Un saldo por cuenta y dia: anotar otro el mismo dia lo sustituye. Se admiten
@@ -226,6 +231,70 @@ legacy convierte conciliaciones explícitas en overrides pagados. Si ya existe
 un pago persistido para la misma ocurrencia, conserva su correccion manual y no
 la reemplaza con el movimiento antiguo. No conserva movimientos, alias ni
 cuentas que la app ya no usa.
+
+## Movimientos del banco
+
+Los movimientos leidos de las notificaciones del banco (MacroDroid, ver
+[macrodroid.md](./macrodroid.md)) no viven en el store: los guarda el servidor
+en `bank_events` y la app los lee con su sesion. Es una decision de producto
+nueva (el importador bancario legacy sigue retirado): solo importe, tipo,
+comercio, tarjeta y saldo leidos de cada aviso, nunca el texto.
+
+Modelo (`BankEvent`, `src/domain/bank-events.ts`):
+
+- `bank`: `bbva`, `sabadell` u `other`, por el nombre de la app o del paquete.
+- `kind`: `purchase` (compras, pagos con tarjeta, retiradas de efectivo),
+  `bizum_out`, `bizum_in`, `direct_debit` (recibo, cargo de recibo,
+  domiciliacion, adeudo), `transfer_out`, `income` (nomina, ingreso, abono,
+  transferencia recibida, devolucion) o `unknown`.
+- `direction` (`out`/`in`) y `amount` siempre positivo.
+- `merchant` (60 caracteres como mucho), `cardLast4`, `reportedBalance` (si el
+  aviso dice "saldo…") y `occurredAt`.
+- `status`: `new` (recien llegado), `needs_review` (no se sabe que es, en que
+  sentido va o a que cuenta), `applied` (ya cuenta) o `ignored`.
+- `accountId`: la cuenta a la que va; null si no se pudo asignar.
+
+Lectura (`parseBankNotification`, `src/domain/bank-notifications.ts`): pura y
+con tablas de frases por banco (`BANK_KIND_RULES`) y comunes
+(`COMMON_KIND_RULES`), de la mas concreta a la mas general ("Devolucion de una
+compra" es un ingreso). Importes en formato español ("12,00 €", "1.234,56 €",
+"-12,00 EUR", "12.00 EUR", "12 euros"); el primero que no es un saldo es el del
+movimiento y uno precedido de "saldo", "saldo disponible", "saldo actual"… es
+`reportedBalance`. Se descartan enteros los codigos y avisos de seguridad y,
+frase a frase, la publicidad; sin importe o sin palabra de movimiento no hay
+movimiento. La clave de duplicado mezcla banco, texto normalizado y minuto de
+publicacion. Las frases son supuestas: aun no hay muestras reales.
+
+Cuenta de un movimiento (`resolveBankEventAccount`): la elegida a mano; si no,
+la de esa tarjeta (`cardLast4`); si no, la unica de ese banco (`bankSource`);
+con varias, la `spending` para compras y la `bills` para recibos; si no, sin
+asignar (queda por revisar).
+
+Casar con recibos (`matchBankEventToOccurrence`, `bank-matching.ts`): solo
+cargos (`out`) y solo recibos pendientes del mes activo o que quedaron del
+anterior (`matchableOccurrences`). Casa si el importe esta a ±1 € o ±5 % (lo
+mayor), la fecha a 5 dias o menos del cargo previsto y, ademas, el comercio
+contiene el nombre del gasto o esta contenido en el en palabras completas
+("NETFLIX.COM" y "Netflix"), empieza una palabra con el si tiene 4 letras o
+mas ("VODAFONEONO" y "Vodafone"), comparten una palabra de 4 letras o mas, o
+es el unico recibo con ese importe exacto en esas fechas. Un trozo de palabra
+no basta: "Gas" no casa con "GASOLINERA" ni "Bar" con "BARBERIA". Con
+varios posibles gana el que tiene el nombre, luego el importe y luego la fecha
+mas cercanos. La app lo usa para pagarlo con el importe real
+(`planBankEventApplication`: un recibo solo lo paga un movimiento) y el
+servidor para no avisar de un recibo que ya se esperaba.
+
+Saldo estimado (`estimateAccountBalance`): el ultimo saldo anotado menos lo que
+salio y mas lo que entro despues (`isAfterCheckin`), sin los ignorados. El dia
+del movimiento se cuenta en la zona de los avisos, la misma en la app y en el
+servidor. Despues son los dias siguientes y, si el saldo se anoto ese mismo
+dia (su `updatedAt` cae en su fecha), lo de despues de anotarlo: anotar 210 €
+por la mañana y comprar por la tarde ya resta la compra. Un saldo anotado otro
+dia para una fecha pasada incluye todo ese dia. Un movimiento con `reportedBalance` sustituye la estimacion desde
+ese punto. Sin saldo anotado ni saldo del banco no hay estimacion. La cuenta
+enseña "Saldo estimado" con el ultimo saldo anotado debajo y los movimientos
+desde entonces, y la cobertura de recibos (`billsCoverage`, via
+`currentBalance`) suma el estimado de cada cuenta de recibos y lo dice.
 
 ## Mes del presupuesto
 

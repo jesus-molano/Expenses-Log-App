@@ -9,6 +9,7 @@ import { parseAppTab } from "@/shared/app-tabs";
 import { t } from "@/shared/i18n";
 import { useSettingsController } from "../hooks/use-settings-controller";
 import { SettingsDialogs } from "./SettingsDialogs";
+import { BankNotificationsRow } from "./bank/BankNotificationsRow";
 import {
   AccountRow,
   BackupRows,
@@ -56,6 +57,7 @@ export function SettingsView() {
             <AccountRow settings={settings} />
             <NotificationsRow settings={settings} />
             <RemindersRow settings={settings} />
+            <BankNotificationsRow language={settings.currentLanguage} />
             <InstallRow language={settings.currentLanguage} />
             <OfflineRow language={settings.currentLanguage} />
             <PlanBaseRow language={settings.currentLanguage} />

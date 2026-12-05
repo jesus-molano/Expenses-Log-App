@@ -3,6 +3,7 @@ import type {
   BalanceAccount,
   BalanceAccountRole,
   BalanceCheckin,
+  BankSource,
   FinanceStore,
 } from "./types";
 
@@ -16,6 +17,12 @@ export const BALANCE_ACCOUNT_ROLES = [
   "savings",
   "spending",
 ] as const satisfies readonly BalanceAccountRole[];
+
+export const BANK_SOURCES = [
+  "bbva",
+  "sabadell",
+  "other",
+] as const satisfies readonly BankSource[];
 
 export const ACCOUNT_NAME_MAX_LENGTH = 40;
 export const ACCOUNT_ID_MAX_LENGTH = 80;
@@ -35,6 +42,15 @@ const CHECKIN_KEY_PATTERN = new RegExp(
 
 export function isBalanceAccountRole(value: unknown): value is BalanceAccountRole {
   return (BALANCE_ACCOUNT_ROLES as readonly unknown[]).includes(value);
+}
+
+export function isBankSource(value: unknown): value is BankSource {
+  return (BANK_SOURCES as readonly unknown[]).includes(value);
+}
+
+// Últimos 4 dígitos de una tarjeta, tal como se guardan.
+export function isCardLast4(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}$/.test(value);
 }
 
 // Un id que coincide con una propiedad de cualquier objeto ("__proto__",
@@ -117,6 +133,8 @@ export type BalanceAccountView = {
   name: string;
   role: BalanceAccountRole;
   order: number;
+  bankSource?: BankSource;
+  cardLast4?: string;
 };
 
 // Cuentas que se muestran, en su orden. La `primary` sin metadatos solo
@@ -150,6 +168,8 @@ export function listBalanceAccounts(finance: FinanceStore): BalanceAccountView[]
       name: account.name,
       role: account.role,
       order: account.order,
+      ...(account.bankSource ? { bankSource: account.bankSource } : {}),
+      ...(account.cardLast4 ? { cardLast4: account.cardLast4 } : {}),
     }));
 }
 
