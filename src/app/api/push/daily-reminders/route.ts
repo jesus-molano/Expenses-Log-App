@@ -1,23 +1,14 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { groupDeliverablePushSubscriptions } from "@/data/push/push-endpoints";
-import {
-  recordPushFailure,
-  recordPushSuccess,
-  removePushSubscription,
-  tracksFailures,
-  type PushSubscriptionRow,
-} from "@/data/push/push-subscriptions";
+import { deliverToDevices } from "@/data/push/push-delivery";
+import type { PushSubscriptionRow } from "@/data/push/push-subscriptions";
 import {
   claimReminderDelivery,
   markReminderDelivered,
   releaseReminderDelivery,
 } from "@/data/push/reminder-deliveries";
-import {
-  configureWebPush,
-  isExpiredPushSubscription,
-  sendWebPush,
-} from "@/data/push/web-push-sender";
+import { configureWebPush } from "@/data/push/web-push-sender";
 import { createSupabaseServiceClient } from "@/data/supabase/admin-client";
 import type { AppSupabaseClient, UUID } from "@/data/supabase/database.types";
 import type { ExpenseStore } from "@/domain/types";
@@ -28,6 +19,7 @@ import {
   type ReminderNotification,
 } from "@/features/expenses/lib/reminder-notifications";
 import { toReminderStore } from "@/features/expenses/lib/reminder-store";
+import { describeError } from "@/shared/describe-error";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -68,16 +60,6 @@ function authorizeCron(request: Request) {
     timingSafeEqual(received, expected)
     ? "authorized"
     : "unauthorized";
-}
-
-// Para el log: sin datos del store ni del usuario más allá de su id.
-function describeError(error: unknown) {
-  if (error instanceof Error) return { name: error.name, message: error.message };
-  if (error && typeof error === "object") {
-    const { code, message } = error as { code?: unknown; message?: unknown };
-    return { code, message };
-  }
-  return { message: String(error) };
 }
 
 // El cron puede correr cada hora: cada usuario recibe lo del día a partir de la
@@ -295,9 +277,8 @@ async function settleClaims(
   });
 }
 
-// Envía a todos los dispositivos a la vez: uno lento (5 s como mucho) no
-// retrasa a los demás. Una suscripción caducada (404/410) se borra; otros
-// fallos se cuentan y, repetidos (MAX_PUSH_FAILURES), también la borran.
+// Envía a todos los dispositivos (`deliverToDevices`) y cuenta el resultado.
+// Un dispositivo que falla no se vuelve a intentar en esta ejecución.
 // Devuelve cuántos dispositivos aceptaron el aviso.
 async function sendToDevices(
   admin: AppSupabaseClient,
@@ -306,30 +287,20 @@ async function sendToDevices(
   now: Date,
   summary: DeliverySummary,
 ) {
-  const targets = [...devices];
-  const results = await Promise.allSettled(
-    targets.map((device) =>
-      sendWebPush(device, notification.payload, { ttlSeconds: notification.ttlSeconds }),
-    ),
-  );
+  const deliveries = await deliverToDevices(admin, [...devices], notification.payload, {
+    ttlSeconds: notification.ttlSeconds,
+    now,
+  });
   let accepted = 0;
 
-  for (const [index, result] of results.entries()) {
-    const device = targets[index];
-    if (result.status === "fulfilled") {
+  for (const { device, outcome } of deliveries) {
+    if (outcome === "accepted") {
       accepted += 1;
       summary.notificationsSent += 1;
-      await recordPushSuccess(admin, device, now);
-      if (tracksFailures(device)) device.failure_count = 0;
       continue;
     }
-
     summary.notificationsFailed += 1;
-    const removed = isExpiredPushSubscription(result.reason)
-      ? await removePushSubscription(admin, device.endpoint)
-      : (await recordPushFailure(admin, device, now)) === "removed";
-    if (removed) summary.invalidSubscriptionsRemoved += 1;
-    // En esta ejecución no se vuelve a intentar con ese dispositivo.
+    if (outcome === "removed") summary.invalidSubscriptionsRemoved += 1;
     devices.splice(devices.indexOf(device), 1);
   }
 
