@@ -33,9 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.commands.SeriesAmountScope
+import dev.jesusmolano.expenselog.core.domain.Calendar
 import dev.jesusmolano.expenselog.core.domain.Categories
 import dev.jesusmolano.expenselog.core.domain.Recurrence
 import dev.jesusmolano.expenselog.core.model.AppLanguage
+import dev.jesusmolano.expenselog.core.model.CustomRecurrenceUnit
 import dev.jesusmolano.expenselog.core.model.ExpenseCategory
 import dev.jesusmolano.expenselog.core.model.ExpenseReminderSettings
 import dev.jesusmolano.expenselog.core.model.ExpenseTemplate
@@ -48,6 +50,7 @@ import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
+import java.time.LocalDate
 
 /**
  * Ficha de la serie/gasto (`DESIGN.md`): edición campo a campo, alcance antes de cambiar precio,
@@ -76,6 +79,19 @@ fun SeriesSheet(
     var amountScope by remember(template.id) { mutableStateOf(SeriesAmountScope.CURRENT) }
     var dueDayText by remember(template.id) { mutableStateOf(template.dueDay.toString()) }
     var frequency by remember(template.id) { mutableStateOf(template.recurrence.frequency) }
+    var annualMonth by remember(template.id) {
+        mutableStateOf(
+            template.recurrence.annualMonth
+                ?: Calendar.parseDateOrNull(template.startDate)?.monthValue
+                ?: LocalDate.parse(today).monthValue,
+        )
+    }
+    var customIntervalText by remember(template.id) {
+        mutableStateOf((template.recurrence.interval ?: 2).coerceAtLeast(1).toString())
+    }
+    var customUnit by remember(template.id) {
+        mutableStateOf(template.recurrence.unit ?: CustomRecurrenceUnit.MONTH)
+    }
     var categoryId by remember(template.id) { mutableStateOf(template.categoryId) }
     var reminderEnabled by remember(template.id, globalReminderDefault) {
         mutableStateOf(template.reminder?.enabled ?: globalReminderDefault)
@@ -164,6 +180,7 @@ fun SeriesSheet(
                             RecurrenceFrequency.MONTHLY to "Mensual",
                             RecurrenceFrequency.QUARTERLY to "Trimestral",
                             RecurrenceFrequency.YEARLY to "Anual",
+                            RecurrenceFrequency.CUSTOM to "Personalizada",
                             RecurrenceFrequency.ONCE to "Puntual",
                         )
                         freqs.forEach { (freq, label) ->
@@ -179,6 +196,30 @@ fun SeriesSheet(
                         }
                     }
                 }
+            }
+
+            if (frequency == RecurrenceFrequency.YEARLY) {
+                AnnualMonthPicker(
+                    selectedMonth = annualMonth,
+                    onSelectMonth = { annualMonth = it },
+                )
+            }
+
+            if (frequency == RecurrenceFrequency.CUSTOM) {
+                CustomRecurrencePicker(
+                    intervalText = customIntervalText,
+                    onIntervalTextChange = { customIntervalText = it },
+                    unit = customUnit,
+                    onSelectUnit = { customUnit = it },
+                )
+            }
+
+            if (frequency == RecurrenceFrequency.RRULE) {
+                Text(
+                    text = "Regla avanzada (RRULE) · cambia de frecuencia si deseas sustituirla.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textMuted,
+                )
             }
 
             if (categories.isNotEmpty()) {
@@ -257,7 +298,13 @@ fun SeriesSheet(
                             amount = safeAmount,
                             dueDay = safeDay,
                             categoryId = categoryId,
-                            recurrence = prev.recurrence.copy(frequency = frequency),
+                            recurrence = buildCoherentRecurrenceRule(
+                                frequency = frequency,
+                                annualMonth = annualMonth,
+                                customInterval = customIntervalText.toIntOrNull(),
+                                customUnit = customUnit,
+                                existingRrule = prev.recurrence.rrule,
+                            ),
                             // M11: guarda siempre el ajuste explícito para que desactivar una serie anule el global.
                             reminder = ExpenseReminderSettings(enabled = reminderEnabled, daysBeforeCharge = remDays),
                             notes = notes.trim().takeIf { it.isNotEmpty() },

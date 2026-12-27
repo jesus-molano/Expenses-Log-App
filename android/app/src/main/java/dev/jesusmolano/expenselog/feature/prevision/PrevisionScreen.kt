@@ -534,7 +534,7 @@ fun PrevisionScreen(
                         Text(tpl.name, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                         Text(
                             buildString {
-                                append("Día ${tpl.dueDay} · ${tpl.recurrence.frequency.wire}")
+                                append("Día ${tpl.dueDay} · ${Recurrence.recurrenceLabel(tpl.recurrence)}")
                                 if (Recurrence.isPausedOn(tpl.pauses, today)) append(" · pausado")
                                 if (!tpl.endDate.isNullOrBlank()) append(" · fin ${formatShortDate(tpl.endDate!!)}")
                             },

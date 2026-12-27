@@ -28,6 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import dev.jesusmolano.expenselog.core.capture.ResolvedCaptureCommand
 import dev.jesusmolano.expenselog.core.domain.Calendar
 import dev.jesusmolano.expenselog.core.domain.Categories
 import dev.jesusmolano.expenselog.core.model.AppLanguage
+import dev.jesusmolano.expenselog.core.model.CustomRecurrenceUnit
 import dev.jesusmolano.expenselog.core.model.DraftExpense
 import dev.jesusmolano.expenselog.core.model.ExpenseCategory
 import dev.jesusmolano.expenselog.core.model.ExpenseReminderSettings
@@ -66,8 +68,6 @@ import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
 import java.time.LocalDate
-
-private val MONTH_SHORT = listOf("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
 
 /**
  * Alta unificada sin cajas anidadas: captura rápida con voz/IA opcional, soporte multi-gasto
@@ -99,6 +99,16 @@ fun AddExpenseSheet(
     var parsedCommands by remember { mutableStateOf<List<ResolvedCaptureCommand>>(emptyList()) }
     val moveSeriesFlags = remember { mutableStateMapOf<Int, Boolean>() }
     val chosenTemplateIds = remember { mutableStateMapOf<Int, String>() }
+    var customIntervalText by remember { mutableStateOf((draft.interval ?: 2).coerceAtLeast(1).toString()) }
+
+    LaunchedEffect(draft.interval) {
+        draft.interval?.let { value ->
+            val normalized = value.coerceAtLeast(1).toString()
+            if (customIntervalText != normalized && customIntervalText.toIntOrNull() != value) {
+                customIntervalText = normalized
+            }
+        }
+    }
 
     val applyParsedDraft: (DraftExpense, String?) -> Unit = { parsedDraft, rawText ->
         val resolvedStart = parsedDraft.startDate ?: today
@@ -454,12 +464,41 @@ fun AddExpenseSheet(
                                 selected = draft.frequency == freq,
                                 onClick = {
                                     onDraftChange {
-                                        val monthVal = if (freq == RecurrenceFrequency.YEARLY) {
-                                            it.annualMonth ?: Calendar.parseDate(it.startDate).monthValue
-                                        } else {
-                                            it.annualMonth
+                                        when (freq) {
+                                            RecurrenceFrequency.CUSTOM -> {
+                                                val safeInterval = (it.interval ?: 2).coerceAtLeast(1)
+                                                if (customIntervalText.isBlank()) {
+                                                    customIntervalText = safeInterval.toString()
+                                                }
+                                                it.copy(
+                                                    frequency = freq,
+                                                    interval = safeInterval,
+                                                    unit = it.unit ?: CustomRecurrenceUnit.MONTH,
+                                                    annualMonth = null,
+                                                    rrule = null,
+                                                )
+                                            }
+
+                                            RecurrenceFrequency.YEARLY -> {
+                                                it.copy(
+                                                    frequency = freq,
+                                                    annualMonth = it.annualMonth ?: Calendar.parseDate(it.startDate).monthValue,
+                                                    interval = null,
+                                                    unit = null,
+                                                    rrule = null,
+                                                )
+                                            }
+
+                                            else -> {
+                                                it.copy(
+                                                    frequency = freq,
+                                                    annualMonth = null,
+                                                    interval = null,
+                                                    unit = null,
+                                                    rrule = null,
+                                                )
+                                            }
                                         }
-                                        it.copy(frequency = freq, annualMonth = monthVal)
                                     }
                                 },
                                 label = { Text(label) },
@@ -475,26 +514,24 @@ fun AddExpenseSheet(
 
             if (draft.frequency == RecurrenceFrequency.YEARLY) {
                 val activeMonth = draft.annualMonth ?: Calendar.parseDate(draft.startDate).monthValue
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Mes del cobro anual", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        MONTH_SHORT.forEachIndexed { idx, label ->
-                            val monthNum = idx + 1
-                            FilterChip(
-                                selected = activeMonth == monthNum,
-                                onClick = { onDraftChange { it.copy(annualMonth = monthNum) } },
-                                label = { Text(label) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = palette.surfaceVariant,
-                                    selectedLabelColor = palette.accentText,
-                                ),
-                            )
+                AnnualMonthPicker(
+                    selectedMonth = activeMonth,
+                    onSelectMonth = { monthNum -> onDraftChange { it.copy(annualMonth = monthNum) } },
+                )
+            }
+
+            if (draft.frequency == RecurrenceFrequency.CUSTOM) {
+                CustomRecurrencePicker(
+                    intervalText = customIntervalText,
+                    onIntervalTextChange = { cleaned ->
+                        customIntervalText = cleaned
+                        cleaned.toIntOrNull()?.takeIf { it >= 1 }?.let { parsed ->
+                            onDraftChange { it.copy(interval = parsed) }
                         }
-                    }
-                }
+                    },
+                    unit = draft.unit ?: CustomRecurrenceUnit.MONTH,
+                    onSelectUnit = { selectedUnit -> onDraftChange { it.copy(unit = selectedUnit) } },
+                )
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -610,12 +647,12 @@ fun AddExpenseSheet(
                         }
                         val clampedDay = draft.dueDay.coerceIn(1, LocalDate.of(resolvedYear, targetMonth, 1).lengthOfMonth())
                         val resolvedStartDate = LocalDate.of(resolvedYear, targetMonth, clampedDay).toString()
-                        val rule = RecurrenceRule(
+                        val rule = buildCoherentRecurrenceRule(
                             frequency = draft.frequency,
-                            interval = draft.interval,
-                            unit = draft.unit,
-                            rrule = draft.rrule,
                             annualMonth = if (draft.frequency == RecurrenceFrequency.YEARLY) targetMonth else null,
+                            customInterval = customIntervalText.toIntOrNull() ?: draft.interval,
+                            customUnit = draft.unit,
+                            existingRrule = draft.rrule,
                         )
                         val built = DraftExpense(
                             name = cleanName,
