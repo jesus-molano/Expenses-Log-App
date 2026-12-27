@@ -1,24 +1,19 @@
 package dev.jesusmolano.expenselog.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.gestures.DraggableAnchors
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.anchoredDraggable
-import androidx.compose.foundation.gestures.snapTo
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,16 +23,17 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,13 +41,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jesusmolano.expenselog.core.domain.Categories
@@ -63,19 +60,119 @@ import dev.jesusmolano.expenselog.core.model.ExpenseOccurrence
 import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
+import dev.jesusmolano.expenselog.ui.theme.InstrumentMotion
+import dev.jesusmolano.expenselog.ui.theme.LocalAnimationsOn
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.roundToInt
-
-private enum class RowDragAnchor { SETTLED, ARMED }
 
 /**
- * Tarjeta mate de cobro con deslizamiento izquierdo `AnchoredDraggable` (`settledValue`), botón
- * explícito de 48 dp, barra vertical mínima de 3 dp por categoría, icono de campana discreto y
- * raíl temporal fijo (desacoplado del swipe) para la agrupación por días de `MesScreen`.
+ * Física pura del deslizamiento de tarjetas: seguimiento 1:1 hasta el umbral, resistencia
+ * elástica asintótica más allá, histéresis de armado, inversa exacta y pendiente para velocidad.
+ */
+object SwipePhysics {
+    fun applySwipeResistance(
+        rawDelta: Float,
+        thresholdPx: Float,
+        maxOverdragPx: Float,
+        rightCapPx: Float,
+    ): Float {
+        if (rawDelta >= 0f) {
+            if (rightCapPx <= 0f) return 0f
+            return rightCapPx * (rawDelta / (rawDelta + rightCapPx * 3f))
+        }
+        val distance = -rawDelta
+        if (distance <= thresholdPx) return rawDelta
+        if (maxOverdragPx <= 0f) return -thresholdPx
+        val excess = distance - thresholdPx
+        val resisted = maxOverdragPx * (excess / (excess + maxOverdragPx * 1.4f))
+        return -(thresholdPx + resisted)
+    }
+
+    fun updateArmedState(
+        currentArmed: Boolean,
+        visualOffset: Float,
+        thresholdPx: Float,
+    ): Boolean = if (currentArmed) {
+        visualOffset <= -thresholdPx * 0.84f
+    } else {
+        visualOffset <= -thresholdPx
+    }
+
+    fun shouldCommitSwipe(
+        visualOffset: Float,
+        thresholdPx: Float,
+        velocityPxPerSec: Float,
+        armed: Boolean,
+        commitVelocityPxPerSec: Float = 850f,
+        cancelVelocityPxPerSec: Float = 650f,
+    ): Boolean = if (armed) {
+        velocityPxPerSec <= cancelVelocityPxPerSec
+    } else {
+        -visualOffset >= thresholdPx * 0.52f && velocityPxPerSec <= -commitVelocityPxPerSec
+    }
+
+    /** Pendiente exacta de `applySwipeResistance` para convertir velocidad de dedo a velocidad visual. */
+    fun resistanceSlope(
+        rawDelta: Float,
+        thresholdPx: Float,
+        maxOverdragPx: Float,
+        rightCapPx: Float,
+    ): Float {
+        if (rawDelta >= 0f) {
+            if (rightCapPx <= 0f) return 0f
+            val denom = rawDelta + rightCapPx * 3f
+            return (3f * rightCapPx * rightCapPx) / (denom * denom)
+        }
+        val distance = -rawDelta
+        if (distance <= thresholdPx) return 1f
+        if (maxOverdragPx <= 0f) return 0f
+        val excess = distance - thresholdPx
+        val denom = excess + maxOverdragPx * 1.4f
+        return (1.4f * maxOverdragPx * maxOverdragPx) / (denom * denom)
+    }
+
+    fun effectiveVisualVelocity(
+        rawDelta: Float,
+        velocityPxPerSec: Float,
+        thresholdPx: Float,
+        maxOverdragPx: Float,
+        rightCapPx: Float,
+        maxLaunchVelocityPx: Float,
+    ): Float {
+        val slope = resistanceSlope(rawDelta, thresholdPx, maxOverdragPx, rightCapPx)
+        return (velocityPxPerSec * slope).coerceIn(-maxLaunchVelocityPx, maxLaunchVelocityPx)
+    }
+
+    /** Inversa de `applySwipeResistance` para recapturar una tarjeta en pleno retorno sin salto. */
+    fun invertSwipeResistance(
+        visualOffset: Float,
+        thresholdPx: Float,
+        maxOverdragPx: Float,
+        rightCapPx: Float,
+    ): Float {
+        if (visualOffset > 0f) {
+            if (rightCapPx <= 0f) return 0f
+            val y = visualOffset.coerceAtMost(rightCapPx * 0.95f)
+            return 3f * rightCapPx * y / (rightCapPx - y)
+        }
+        if (visualOffset >= -thresholdPx) return visualOffset
+        if (maxOverdragPx <= 0f) return -thresholdPx
+        val yEx = (-visualOffset - thresholdPx).coerceAtMost(maxOverdragPx * 0.95f)
+        return -(thresholdPx + 1.4f * maxOverdragPx * yEx / (maxOverdragPx - yEx))
+    }
+}
+
+/**
+ * Tarjeta mate de cobro con física continua 120 Hz:
+ * - Raíl temporal fijo dibujado en el contenedor exterior (desacoplado del deslizamiento).
+ * - Seguimiento 1:1 leído solo en fase de dibujo (`graphicsLayer`), sin recomponer por frame.
+ * - Cancelación limpia vía `pointerInput` + `VelocityTracker` escalado por densidad.
+ * - `InstrumentCheckbox` animado (`PathMeasure`) y colores interpolados desde fracciones.
  */
 @Composable
 fun SwipeableExpenseRow(
@@ -98,8 +195,19 @@ fun SwipeableExpenseRow(
     val palette = LocalInstrumentPalette.current
     val view = LocalView.current
     val density = LocalDensity.current
+    val animationsOn = LocalAnimationsOn.current
     val scope = rememberCoroutineScope()
-    val thresholdPx = with(density) { 88.dp.toPx() }
+
+    val currentOnTogglePaid by rememberUpdatedState(onTogglePaid)
+    val currentAnimationsOn by rememberUpdatedState(animationsOn)
+
+    val thresholdPx = with(density) { 84.dp.toPx() }
+    val maxOverdragPx = with(density) { 36.dp.toPx() }
+    val rightCapPx = with(density) { 10.dp.toPx() }
+    val commitVelocityPxPerSec = with(density) { 320.dp.toPx() }
+    val cancelVelocityPxPerSec = with(density) { 240.dp.toPx() }
+    val maxLaunchVelocityPx = with(density) { 480.dp.toPx() }
+
     val isPaid = occurrence.status == OccurrenceStatus.PAID
     val isSkipped = occurrence.status == OccurrenceStatus.SKIPPED
     val isOverdue = Pending.isOccurrenceOverdue(occurrence, today)
@@ -108,22 +216,24 @@ fun SwipeableExpenseRow(
     val hasDifferentPaid = isPaid && abs(paidAmount - plannedAmount) >= 0.005
     val localizedCategory = Categories.label(categoryName, AppLanguage.ES)
     val effectiveRailColor = railColor ?: palette.borderHairline
-    val barColor = palette.categoryToneColor(categoryTone).copy(alpha = if (isPaid) 0.45f else 1f)
     val showShiftedCharge =
         !isPaid && !isSkipped && occurrence.estimatedChargeDate != occurrence.dueDate && showShiftedChargeInRow
     val cardShape = RoundedCornerShape(palette.radiusBase)
-    val cardBg =
-        if (isPaid) {
-            if (palette.isLight) palette.surface.copy(alpha = 0.65f).compositeOver(palette.bg) else palette.surface
-        } else {
-            if (palette.isLight) palette.surface else palette.surfaceVariant
-        }
-    val cardBorder =
-        when {
-            isPaid -> palette.borderHairline.copy(alpha = 0.30f)
-            isOverdue -> palette.statusWarning.copy(alpha = 0.55f)
-            else -> palette.borderHairline.copy(alpha = 0.55f)
-        }
+
+    val paidFraction by animateFloatAsState(
+        targetValue = if (isPaid) 1f else 0f,
+        animationSpec = InstrumentMotion.maybeSnap(animationsOn, InstrumentMotion.fast()),
+        label = "rowPaidFrac",
+    )
+    val clampedPaid = paidFraction.coerceIn(0f, 1f)
+    val unpaidCardBg = if (palette.isLight) palette.surface else palette.surfaceVariant
+    val paidCardBg = if (palette.isLight) palette.surface.copy(alpha = 0.65f).compositeOver(palette.bg) else palette.surface
+    val cardBg = lerp(unpaidCardBg, paidCardBg, clampedPaid)
+    val unpaidBorder = if (isOverdue) palette.statusWarning.copy(alpha = 0.55f) else palette.borderHairline.copy(alpha = 0.55f)
+    val cardBorder = lerp(unpaidBorder, palette.borderHairline.copy(alpha = 0.30f), clampedPaid)
+    val barColor = palette.categoryToneColor(categoryTone).copy(alpha = 1f - 0.55f * clampedPaid)
+    val titleColor = lerp(palette.textPrimary, palette.textSecondary, clampedPaid)
+    val amountColor = lerp(palette.textPrimary, palette.textSecondary, clampedPaid)
     val subtitleText =
         when {
             isOverdue && showDateInSubtitle -> localizedCategory
@@ -132,30 +242,39 @@ fun SwipeableExpenseRow(
             else -> localizedCategory
         }
 
-    val dragState = remember(occurrence.id, thresholdPx) {
-        AnchoredDraggableState(
-            initialValue = RowDragAnchor.SETTLED,
-            anchors = DraggableAnchors {
-                RowDragAnchor.SETTLED at 0f
-                RowDragAnchor.ARMED at -thresholdPx
-            },
-        )
+    val offsetAnim = remember(occurrence.id) { Animatable(0f) }
+    var settleJob by remember(occurrence.id) { mutableStateOf<Job?>(null) }
+    var armed by remember(occurrence.id) { mutableStateOf(false) }
+    val armBounce = remember(occurrence.id) { Animatable(1f) }
+
+    val armedFraction by animateFloatAsState(
+        targetValue = if (armed) 1f else 0f,
+        animationSpec = InstrumentMotion.maybeSnap(animationsOn, InstrumentMotion.fast()),
+        label = "rowArmedFrac",
+    )
+    val clampedArmed = armedFraction.coerceIn(0f, 1f)
+
+    LaunchedEffect(armed, animationsOn) {
+        if (!armed || !animationsOn) {
+            armBounce.snapTo(if (armed) 1.04f else 1f)
+            return@LaunchedEffect
+        }
+        armBounce.animateTo(1.18f, InstrumentMotion.springSnappy())
+        armBounce.animateTo(1.04f, InstrumentMotion.springSnappy())
     }
 
-    // M9: dispara solo cuando el gesto se asienta al soltar (`settledValue`), permitiendo rectificar.
-    LaunchedEffect(dragState.settledValue) {
-        if (dragState.settledValue == RowDragAnchor.ARMED) {
-            InstrumentHaptics.done(view)
-            onTogglePaid()
-            dragState.snapTo(RowDragAnchor.SETTLED)
-        }
+    val isRevealed by remember(occurrence.id, isSkipped) {
+        derivedStateOf { !isSkipped && offsetAnim.value < -0.5f }
     }
 
-    LaunchedEffect(dragState.targetValue) {
-        if (dragState.offset < -thresholdPx * 0.65f && dragState.targetValue == RowDragAnchor.ARMED) {
-            InstrumentHaptics.threshold(view, armed = true)
-        }
+    val revealBgColor = if (isPaid) {
+        lerp(palette.surfaceVariant, palette.surfaceHover, clampedArmed)
+    } else {
+        val baseAlpha = if (palette.isLight) 0.12f else 0.18f
+        val armedAlpha = if (palette.isLight) 0.20f else 0.30f
+        palette.statusPaid.copy(alpha = baseAlpha + (armedAlpha - baseAlpha) * clampedArmed)
     }
+    val revealTint = if (isPaid) palette.textPrimary else palette.statusPaid
 
     // Dibuja el raíl en el contenedor exterior para que permanezca inmóvil al deslizar la tarjeta.
     Box(
@@ -186,34 +305,137 @@ fun SwipeableExpenseRow(
                     end = 16.dp,
                     bottom = if (isLastInSection) 2.dp else 8.dp,
                 )
-                .clip(cardShape),
+                .clip(cardShape)
+                .then(
+                    if (!isSkipped) {
+                        Modifier.pointerInput(occurrence.id, isSkipped, thresholdPx, commitVelocityPxPerSec) {
+                            val tracker = VelocityTracker()
+                            var rawX = 0f
+                            var localArmed = false
+                            detectHorizontalDragGestures(
+                                onDragStart = {
+                                    tracker.resetTracking()
+                                    settleJob?.cancel()
+                                    rawX = SwipePhysics.invertSwipeResistance(
+                                        visualOffset = offsetAnim.value,
+                                        thresholdPx = thresholdPx,
+                                        maxOverdragPx = maxOverdragPx,
+                                        rightCapPx = rightCapPx,
+                                    )
+                                    localArmed = SwipePhysics.updateArmedState(false, offsetAnim.value, thresholdPx)
+                                    armed = localArmed
+                                },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    tracker.addPosition(change.uptimeMillis, change.position)
+                                    rawX += dragAmount
+                                    val visual = SwipePhysics.applySwipeResistance(rawX, thresholdPx, maxOverdragPx, rightCapPx)
+                                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                        offsetAnim.snapTo(visual)
+                                    }
+                                    val nextArmed = SwipePhysics.updateArmedState(localArmed, visual, thresholdPx)
+                                    if (nextArmed != localArmed) {
+                                        localArmed = nextArmed
+                                        armed = nextArmed
+                                        InstrumentHaptics.threshold(view, armed = nextArmed)
+                                    }
+                                },
+                                onDragCancel = {
+                                    localArmed = false
+                                    armed = false
+                                    settleJob = scope.launch {
+                                        offsetAnim.animateTo(
+                                            targetValue = 0f,
+                                            animationSpec = InstrumentMotion.maybeSnap(
+                                                currentAnimationsOn,
+                                                InstrumentMotion.springSpatial(),
+                                            ),
+                                        )
+                                    }
+                                },
+                                onDragEnd = {
+                                    val vel = tracker.calculateVelocity().x
+                                    val releaseOffset = offsetAnim.value
+                                    val shouldCommit = SwipePhysics.shouldCommitSwipe(
+                                        visualOffset = releaseOffset,
+                                        thresholdPx = thresholdPx,
+                                        velocityPxPerSec = vel,
+                                        armed = localArmed,
+                                        commitVelocityPxPerSec = commitVelocityPxPerSec,
+                                        cancelVelocityPxPerSec = cancelVelocityPxPerSec,
+                                    )
+                                    localArmed = false
+                                    armed = false
+                                    val launchVel = SwipePhysics.effectiveVisualVelocity(
+                                        rawDelta = rawX,
+                                        velocityPxPerSec = vel,
+                                        thresholdPx = thresholdPx,
+                                        maxOverdragPx = maxOverdragPx,
+                                        rightCapPx = rightCapPx,
+                                        maxLaunchVelocityPx = maxLaunchVelocityPx,
+                                    )
+                                    settleJob = scope.launch {
+                                        if (shouldCommit) {
+                                            InstrumentHaptics.done(view)
+                                            currentOnTogglePaid()
+                                            offsetAnim.animateTo(
+                                                targetValue = 0f,
+                                                animationSpec = InstrumentMotion.maybeSnap(
+                                                    currentAnimationsOn,
+                                                    InstrumentMotion.springSnappy(),
+                                                ),
+                                                initialVelocity = launchVel,
+                                            )
+                                        } else {
+                                            offsetAnim.animateTo(
+                                                targetValue = 0f,
+                                                animationSpec = InstrumentMotion.maybeSnap(
+                                                    currentAnimationsOn,
+                                                    InstrumentMotion.springSpatial(),
+                                                ),
+                                                initialVelocity = launchVel,
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
-            // Fondo revelado al deslizar hacia la izquierda (solo cuando se está deslizando).
-            val isSwiping by remember(dragState) {
-                derivedStateOf { !dragState.offset.isNaN() && dragState.offset < -1f }
-            }
-            if (!isSkipped && isSwiping) {
+            if (isRevealed) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(if (isPaid) palette.surfaceHover else palette.statusPaid.copy(alpha = 0.22f))
+                        .background(revealBgColor)
                         .padding(end = 20.dp),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
                     Row(
+                        modifier = Modifier.graphicsLayer {
+                            val progress = (-offsetAnim.value / thresholdPx.coerceAtLeast(1f)).coerceIn(0f, 1.3f)
+                            val clamped = progress.coerceIn(0f, 1f)
+                            alpha = (progress * 1.15f).coerceIn(0f, 1f)
+                            translationX = (1f - clamped) * 18f
+                            val s = (0.86f + 0.14f * clamped) * (if (animationsOn) armBounce.value else 1f)
+                            scaleX = s
+                            scaleY = s
+                        },
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             imageVector = if (isPaid) Icons.Filled.Replay else Icons.Filled.Check,
                             contentDescription = null,
-                            tint = if (isPaid) palette.textPrimary else palette.statusPaid,
+                            tint = revealTint,
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
                             text = if (isPaid) "Pendiente" else "Pagado",
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (isPaid) palette.textPrimary else palette.statusPaid,
+                            color = revealTint,
                         )
                     }
                 }
@@ -222,20 +444,12 @@ fun SwipeableExpenseRow(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .offset {
-                        val x = if (isSkipped || dragState.offset.isNaN()) 0 else dragState.offset.roundToInt().coerceAtMost(0)
-                        IntOffset(x, 0)
+                    .graphicsLayer {
+                        translationX = if (isSkipped) 0f else offsetAnim.value
                     }
                     .clip(cardShape)
                     .background(cardBg)
                     .border(0.5.dp, cardBorder, cardShape)
-                    .then(
-                        if (!isSkipped) {
-                            Modifier.anchoredDraggable(dragState, Orientation.Horizontal)
-                        } else {
-                            Modifier
-                        },
-                    )
                     .clickable(onClick = onOpen),
             ) {
                 Row(
@@ -281,7 +495,7 @@ fun SwipeableExpenseRow(
                                     fontSize = 15.sp,
                                     fontWeight = if (isPaid) FontWeight.Normal else FontWeight.SemiBold,
                                 ),
-                                color = if (isPaid) palette.textSecondary else palette.textPrimary,
+                                color = titleColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
@@ -312,7 +526,11 @@ fun SwipeableExpenseRow(
                         Text(
                             text = subtitleLine,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (isOverdue) palette.statusWarning else palette.textMuted,
+                            color = when {
+                                isOverdue -> palette.statusWarning
+                                isPaid -> palette.statusPaid
+                                else -> palette.textMuted
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -328,7 +546,7 @@ fun SwipeableExpenseRow(
                                 fontSize = if (isPaid) 14.sp else 15.sp,
                                 fontWeight = if (isPaid) FontWeight.Medium else FontWeight.SemiBold,
                             ),
-                            color = if (isPaid) palette.textSecondary else palette.textPrimary,
+                            color = amountColor,
                         )
                         if (hasDifferentPaid) {
                             Text(
@@ -339,45 +557,30 @@ fun SwipeableExpenseRow(
                         }
                     }
 
-                    // Botón explícito de un toque (≥ 48 dp) para pagar/deshacer sin depender del swipe.
                     if (!isSkipped) {
-                        IconButton(
-                            onClick = {
-                                InstrumentHaptics.done(view)
-                                scope.launch { dragState.snapTo(RowDragAnchor.SETTLED) }
-                                onTogglePaid()
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics {
-                                    contentDescription = if (isPaid) {
-                                        "Marcar ${occurrence.template.name} como pendiente"
-                                    } else {
-                                        "Marcar ${occurrence.template.name} como pagado"
-                                    }
-                                },
-                        ) {
-                            Surface(
-                                modifier = Modifier.size(24.dp),
-                                shape = RoundedCornerShape(palette.radiusSmall),
-                                color = if (isPaid) palette.statusPaid.copy(alpha = 0.2f) else palette.bg.copy(alpha = 0.35f),
-                                border = BorderStroke(
-                                    width = 1.dp,
-                                    color = if (isPaid) palette.statusPaid else palette.borderControl,
-                                ),
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                    if (isPaid) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Check,
-                                            contentDescription = null,
-                                            tint = palette.statusPaid,
-                                            modifier = Modifier.size(15.dp),
-                                        )
-                                    }
+                        InstrumentCheckbox(
+                            checked = isPaid,
+                            onCheckedChange = {
+                                settleJob?.cancel()
+                                settleJob = scope.launch {
+                                    offsetAnim.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = InstrumentMotion.maybeSnap(
+                                            currentAnimationsOn,
+                                            InstrumentMotion.springSnappy(),
+                                        ),
+                                    )
                                 }
-                            }
-                        }
+                                currentOnTogglePaid()
+                            },
+                            size = 24.dp,
+                            accentColor = palette.statusPaid,
+                            contentDescription = if (isPaid) {
+                                "Marcar ${occurrence.template.name} como pendiente"
+                            } else {
+                                "Marcar ${occurrence.template.name} como pagado"
+                            },
+                        )
                     }
                 }
             }

@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,12 +28,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -67,13 +65,17 @@ import dev.jesusmolano.expenselog.core.model.PaymentMethod
 import dev.jesusmolano.expenselog.core.model.RecurrenceFrequency
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.ui.components.CategoryIcons
+import dev.jesusmolano.expenselog.ui.components.InstrumentChip
 import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
+import dev.jesusmolano.expenselog.ui.components.InstrumentSwitch
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
 import dev.jesusmolano.expenselog.ui.components.formatDateWithYear
 import dev.jesusmolano.expenselog.ui.components.formatSmartDate
+import dev.jesusmolano.expenselog.ui.theme.InstrumentMotion
+import dev.jesusmolano.expenselog.ui.theme.LocalAnimationsOn
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
@@ -105,6 +107,7 @@ fun SeriesSheet(
     onDelete: () -> Unit,
 ) {
     val palette = LocalInstrumentPalette.current
+    val animationsOn = LocalAnimationsOn.current
     val uriHandler = LocalUriHandler.current
     val categories = store.categories
     val globalReminderDefault = store.preferences.reminders?.defaultEnabled ?: false
@@ -306,7 +309,11 @@ fun SeriesSheet(
                             }
                             Text(if (showHistory) "Ocultar" else "Ver", style = MaterialTheme.typography.bodySmall, color = palette.accentText)
                         }
-                        AnimatedVisibility(visible = showHistory) {
+                        AnimatedVisibility(
+                            visible = showHistory,
+                            enter = InstrumentMotion.expandEnter(animationsOn),
+                            exit = InstrumentMotion.collapseExit(animationsOn),
+                        ) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 seriesSummary.chargeHistory.forEach { entry ->
                                     val statusSuffix =
@@ -343,29 +350,38 @@ fun SeriesSheet(
                 InstrumentDivider(subtle = true)
             }
 
-            MoneyField(
-                value = amountText,
-                onValueChange = { amountText = it },
-                label = "Importe previsto",
-                large = true,
-            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                MoneyField(
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    label = "Importe previsto",
+                    large = true,
+                )
 
-            // Pregunta el alcance ANTES de aplicar un cambio de precio.
-            if (amountChanged) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "Aplicar nuevo importe a:",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary,
-                    )
-                    SegmentedControl(
-                        options = listOf(
-                            SeriesAmountScope.CURRENT to "Este y siguientes",
-                            SeriesAmountScope.NEXT to "Desde el próximo",
-                        ),
-                        selected = amountScope,
-                        onSelect = { amountScope = it },
-                    )
+                // Pregunta el alcance ANTES de aplicar un cambio de precio.
+                AnimatedVisibility(
+                    visible = amountChanged,
+                    enter = InstrumentMotion.expandEnter(animationsOn),
+                    exit = InstrumentMotion.collapseExit(animationsOn),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(top = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            "Aplicar nuevo importe a:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary,
+                        )
+                        SegmentedControl(
+                            options = listOf(
+                                SeriesAmountScope.CURRENT to "Este y siguientes",
+                                SeriesAmountScope.NEXT to "Desde el próximo",
+                            ),
+                            selected = amountScope,
+                            onSelect = { amountScope = it },
+                        )
+                    }
                 }
             }
 
@@ -378,60 +394,70 @@ fun SeriesSheet(
                 shape = RoundedCornerShape(palette.radiusBase),
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedTextField(
-                    value = dueDayText,
-                    onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) dueDayText = it },
-                    label = { Text("Día del mes") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(palette.radiusBase),
-                )
-                Column(modifier = Modifier.weight(2f)) {
-                    Text("Frecuencia", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        val freqs = listOf(
-                            RecurrenceFrequency.MONTHLY to "Mensual",
-                            RecurrenceFrequency.QUARTERLY to "Trimestral",
-                            RecurrenceFrequency.YEARLY to "Anual",
-                            RecurrenceFrequency.CUSTOM to "Personalizada",
-                            RecurrenceFrequency.ONCE to "Puntual",
-                        )
-                        freqs.forEach { (freq, label) ->
-                            FilterChip(
-                                selected = frequency == freq,
-                                onClick = { frequency = freq },
-                                label = { Text(label) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = palette.surfaceVariant,
-                                    selectedLabelColor = palette.accentText,
-                                ),
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedTextField(
+                        value = dueDayText,
+                        onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) dueDayText = it },
+                        label = { Text("Día del mes") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(palette.radiusBase),
+                    )
+                    Column(modifier = Modifier.weight(2f)) {
+                        Text("Frecuencia", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            val freqs = listOf(
+                                RecurrenceFrequency.MONTHLY to "Mensual",
+                                RecurrenceFrequency.QUARTERLY to "Trimestral",
+                                RecurrenceFrequency.YEARLY to "Anual",
+                                RecurrenceFrequency.CUSTOM to "Personalizada",
+                                RecurrenceFrequency.ONCE to "Puntual",
                             )
+                            freqs.forEach { (freq, label) ->
+                                InstrumentChip(
+                                    selected = frequency == freq,
+                                    onClick = { frequency = freq },
+                                    label = label,
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            if (frequency == RecurrenceFrequency.YEARLY) {
-                AnnualMonthPicker(
-                    selectedMonth = annualMonth,
-                    onSelectMonth = { annualMonth = it },
-                )
-            }
+                AnimatedVisibility(
+                    visible = frequency == RecurrenceFrequency.YEARLY,
+                    enter = InstrumentMotion.expandEnter(animationsOn),
+                    exit = InstrumentMotion.collapseExit(animationsOn),
+                ) {
+                    Box(modifier = Modifier.padding(top = 12.dp)) {
+                        AnnualMonthPicker(
+                            selectedMonth = annualMonth,
+                            onSelectMonth = { annualMonth = it },
+                        )
+                    }
+                }
 
-            if (frequency == RecurrenceFrequency.CUSTOM) {
-                CustomRecurrencePicker(
-                    intervalText = customIntervalText,
-                    onIntervalTextChange = { customIntervalText = it },
-                    unit = customUnit,
-                    onSelectUnit = { customUnit = it },
-                )
+                AnimatedVisibility(
+                    visible = frequency == RecurrenceFrequency.CUSTOM,
+                    enter = InstrumentMotion.expandEnter(animationsOn),
+                    exit = InstrumentMotion.collapseExit(animationsOn),
+                ) {
+                    Box(modifier = Modifier.padding(top = 12.dp)) {
+                        CustomRecurrencePicker(
+                            intervalText = customIntervalText,
+                            onIntervalTextChange = { customIntervalText = it },
+                            unit = customUnit,
+                            onSelectUnit = { customUnit = it },
+                        )
+                    }
+                }
             }
 
             if (frequency == RecurrenceFrequency.RRULE) {
@@ -450,7 +476,7 @@ fun SeriesSheet(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         categories.forEach { cat ->
-                            FilterChip(
+                            InstrumentChip(
                                 selected = categoryId == cat.id,
                                 onClick = { categoryId = cat.id },
                                 leadingIcon = {
@@ -461,11 +487,7 @@ fun SeriesSheet(
                                         modifier = Modifier.size(16.dp),
                                     )
                                 },
-                                label = { Text(Categories.label(cat.name, AppLanguage.ES)) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = palette.surfaceVariant,
-                                    selectedLabelColor = palette.accentText,
-                                ),
+                                label = Categories.label(cat.name, AppLanguage.ES),
                             )
                         }
                     }
@@ -473,25 +495,33 @@ fun SeriesSheet(
             }
 
             InstrumentDivider(subtle = true)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Aviso antes del cobro", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
-            }
-            if (reminderEnabled) {
-                OutlinedTextField(
-                    value = reminderDaysText,
-                    onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) reminderDaysText = it },
-                    label = { Text("Días antes") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(palette.radiusBase),
-                )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Aviso antes del cobro", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                    InstrumentSwitch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
+                }
+                AnimatedVisibility(
+                    visible = reminderEnabled,
+                    enter = InstrumentMotion.expandEnter(animationsOn),
+                    exit = InstrumentMotion.collapseExit(animationsOn),
+                ) {
+                    OutlinedTextField(
+                        value = reminderDaysText,
+                        onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) reminderDaysText = it },
+                        label = { Text("Días antes") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp),
+                        shape = RoundedCornerShape(palette.radiusBase),
+                    )
+                }
             }
             InstrumentDivider(subtle = true)
 
@@ -543,7 +573,11 @@ fun SeriesSheet(
                     tint = palette.textMuted,
                 )
             }
-            AnimatedVisibility(visible = showContract) {
+            AnimatedVisibility(
+                visible = showContract,
+                enter = InstrumentMotion.expandEnter(animationsOn),
+                exit = InstrumentMotion.collapseExit(animationsOn),
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Método de pago", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
@@ -553,14 +587,10 @@ fun SeriesSheet(
                         ) {
                             PaymentMethod.entries.forEach { method ->
                                 val selected = paymentMethod == method
-                                FilterChip(
+                                InstrumentChip(
                                     selected = selected,
                                     onClick = { paymentMethod = if (selected) null else method },
-                                    label = { Text(paymentMethodLabel(method)) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = palette.surfaceVariant,
-                                        selectedLabelColor = palette.accentText,
-                                    ),
+                                    label = paymentMethodLabel(method),
                                 )
                             }
                         }

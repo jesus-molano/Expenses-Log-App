@@ -1,8 +1,16 @@
 package dev.jesusmolano.expenselog.feature.ajustes
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileDownload
@@ -31,7 +43,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,8 +53,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,18 +79,24 @@ import dev.jesusmolano.expenselog.data.MotionStyle
 import dev.jesusmolano.expenselog.data.SyncStatus
 import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
+import dev.jesusmolano.expenselog.ui.components.InstrumentSwitch
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
 import dev.jesusmolano.expenselog.ui.components.formatMonthTitle
+import dev.jesusmolano.expenselog.ui.components.instrumentPressScale
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
+import dev.jesusmolano.expenselog.ui.theme.InstrumentMotion
+import dev.jesusmolano.expenselog.ui.theme.InstrumentPalette
+import dev.jesusmolano.expenselog.ui.theme.LocalAnimationsOn
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
 import dev.jesusmolano.expenselog.ui.theme.NoctaliaPalettes
+import dev.jesusmolano.expenselog.ui.theme.TabIndicatorStyle
 
 /**
  * Ajustes sin cajas anidadas (solo divisores de 1 px sobre el lienzo de la hoja):
- * Plan · Avisos locales · Apariencia (9 paletas Noctalia) · Datos y copias · Cuenta.
+ * Plan · Avisos locales · Apariencia (6 paletas Noctalia) · Datos y copias · Cuenta.
  */
 @Composable
 fun AjustesSheet(
@@ -214,69 +236,35 @@ fun AjustesSheet(
                 }
             }
 
-            // 3. APARIENCIA — 9 paletas oficiales Noctalia directamente sobre la hoja.
+            // 3. APARIENCIA — Galería 2×3 de 6 paletas Noctalia con mini-vista previa real.
             item("apariencia") {
                 GroupSection("Apariencia (solo este dispositivo)") {
                     Column(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 20.dp, vertical = 10.dp)
+                            .selectableGroup(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text("Paleta Noctalia", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                        val rows = NoctaliaPalettes.all.chunked(3)
+                        val rows = NoctaliaPalettes.all.chunked(2)
                         rows.forEach { chunk ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 chunk.forEach { itemPalette ->
-                                    val selected = deviceSettings.theme == itemPalette.theme
-                                    Surface(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 64.dp)
-                                            .clickable {
-                                                InstrumentHaptics.select(view)
-                                                onSelectTheme(itemPalette.theme)
-                                            },
-                                        shape = RoundedCornerShape(itemPalette.radiusBase),
-                                        color = itemPalette.surfaceVariant,
-                                        border = if (selected) BorderStroke(2.dp, itemPalette.accent) else null,
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(9.dp),
-                                            verticalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                Box(
-                                                    Modifier
-                                                        .size(11.dp)
-                                                        .clip(RoundedCornerShape(3.dp))
-                                                        .background(itemPalette.accent),
-                                                )
-                                                Box(
-                                                    Modifier
-                                                        .size(11.dp)
-                                                        .clip(RoundedCornerShape(3.dp))
-                                                        .background(itemPalette.statusPaid),
-                                                )
-                                                Box(
-                                                    Modifier
-                                                        .size(11.dp)
-                                                        .clip(RoundedCornerShape(3.dp))
-                                                        .background(itemPalette.textPrimary),
-                                                )
-                                            }
-                                            Spacer(Modifier.height(6.dp))
-                                            Text(
-                                                text = itemPalette.displayName,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                                color = itemPalette.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
+                                    ThemePreviewCard(
+                                        preview = itemPalette,
+                                        selected = deviceSettings.theme == itemPalette.theme,
+                                        onClick = {
+                                            InstrumentHaptics.select(view)
+                                            onSelectTheme(itemPalette.theme)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                if (chunk.size == 1) {
+                                    Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
@@ -636,9 +624,182 @@ private fun ActionRow(icon: ImageVector, title: String, onClick: () -> Unit) {
 }
 
 @Composable
+private fun ThemePreviewCard(
+    preview: InstrumentPalette,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val animationsOn = LocalAnimationsOn.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val selFrac by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = InstrumentMotion.maybeSnap(animationsOn, InstrumentMotion.fast()),
+        label = "themeCardSelFrac",
+    )
+    val borderColor = lerp(preview.borderHairline, preview.accent, selFrac.coerceIn(0f, 1f))
+    val modeLabel = if (preview.isLight) "tema claro" else "tema oscuro"
+
+    Surface(
+        modifier = modifier
+            .instrumentPressScale(interactionSource)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${preview.displayName}, ${preview.subtitle}, $modeLabel"
+            }
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
+        shape = RoundedCornerShape(preview.radiusBase),
+        color = preview.bg,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(10.dp)
+                .clearAndSetSemantics {},
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Mini-pantalla fiel al tema: cabecera, barra de progreso y filas con su radio y estilo.
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(preview.radiusSmall))
+                        .background(preview.surface)
+                        .padding(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(26.dp)
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.textPrimary.copy(alpha = 0.82f)),
+                        )
+                        if (preview.tabIndicatorStyle == TabIndicatorStyle.TOP_BAR) {
+                            Box(
+                                modifier = Modifier
+                                    .width(14.dp)
+                                    .height(3.dp)
+                                    .background(preview.accent),
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .width(14.dp)
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(preview.radiusSmall))
+                                    .background(preview.accent.copy(alpha = 0.35f)),
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(preview.surfaceVariant),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.62f)
+                                .height(3.dp)
+                                .background(preview.accent),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(RoundedCornerShape(preview.checkboxCorner))
+                                .background(preview.statusPaid),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.textSecondary.copy(alpha = 0.55f)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(12.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.textMuted.copy(alpha = 0.6f)),
+                        )
+                    }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = selected,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp),
+                    enter = if (animationsOn) {
+                        scaleIn(InstrumentMotion.springSnappy(), initialScale = 0.5f) + fadeIn(InstrumentMotion.fast())
+                    } else {
+                        fadeIn(snap())
+                    },
+                    exit = if (animationsOn) {
+                        scaleOut(InstrumentMotion.springSnappy(), targetScale = 0.5f) + fadeOut(InstrumentMotion.exit())
+                    } else {
+                        fadeOut(snap())
+                    },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(preview.accent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = preview.onAccent,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = preview.displayName,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = preview.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = preview.subtitle,
+                    style = MonoCaptionStyle,
+                    color = preview.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val palette = LocalInstrumentPalette.current
-    val view = LocalView.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -648,12 +809,10 @@ private fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary, modifier = Modifier.weight(1f))
-        Switch(
+        InstrumentSwitch(
             checked = checked,
-            onCheckedChange = {
-                InstrumentHaptics.toggle(view, it)
-                onCheckedChange(it)
-            },
+            onCheckedChange = onCheckedChange,
+            contentDescription = title,
         )
     }
 }

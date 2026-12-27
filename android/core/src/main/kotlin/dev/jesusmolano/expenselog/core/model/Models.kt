@@ -391,7 +391,7 @@ data class DeletedIds(
 )
 
 data class StorePreferences(
-    val themeRaw: String = AppTheme.VICE_AFTERGLOW.id,
+    val themeRaw: String = AppTheme.LEGACY_WEB_DEFAULT_ID,
     val language: AppLanguage = AppLanguage.ES,
     val reminders: ReminderPreferences? = null,
     val extras: JsonObject = EmptyJsonObject,

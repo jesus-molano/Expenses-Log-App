@@ -1,5 +1,11 @@
 package dev.jesusmolano.expenselog.feature.prevision
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,10 +38,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +72,8 @@ import dev.jesusmolano.expenselog.ui.components.CategoryIcons
 import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.formatSmartDate
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
+import dev.jesusmolano.expenselog.ui.theme.InstrumentMotion
+import dev.jesusmolano.expenselog.ui.theme.LocalAnimationsOn
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
@@ -92,6 +102,7 @@ fun PrevisionScreen(
 ) {
     val palette = LocalInstrumentPalette.current
     val view = LocalView.current
+    val animationsOn = LocalAnimationsOn.current
     val textMeasurer = rememberTextMeasurer()
 
     val cycle = remember(store.finance) { BudgetCycles.resolve(store.finance) }
@@ -252,6 +263,20 @@ fun PrevisionScreen(
                     }
                 }
                 val maxVal = annualSeries.maxOfOrNull { maxOf(it.expenses, it.savings) }?.coerceAtLeast(1.0) ?: 1.0
+                var lastAnimatedYear by rememberSaveable { mutableStateOf<Int?>(null) }
+                val chartReveal = remember(selectedYear) {
+                    Animatable(if (animationsOn && lastAnimatedYear != selectedYear) 0.15f else 1f)
+                }
+                LaunchedEffect(selectedYear, animationsOn) {
+                    if (!animationsOn) {
+                        lastAnimatedYear = selectedYear
+                        chartReveal.snapTo(1f)
+                    } else if (lastAnimatedYear != selectedYear) {
+                        lastAnimatedYear = selectedYear
+                        chartReveal.animateTo(1f, InstrumentMotion.springGentle())
+                    }
+                }
+                val reveal = if (animationsOn) chartReveal.value.coerceIn(0f, 1.05f) else 1f
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -272,8 +297,8 @@ fun PrevisionScreen(
                     annualSeries.forEachIndexed { idx, item ->
                         val cx = idx * slotW + slotW / 2f
                         val isSelected = selectedBarIdx == idx
-                        val expH = ((item.expenses / maxVal).toFloat() * chartH).coerceAtLeast(if (item.expenses > 0) 2.dp.toPx() else 0f)
-                        val savH = ((item.savings / maxVal).toFloat() * chartH).coerceAtLeast(if (item.savings > 0) 2.dp.toPx() else 0f)
+                        val expH = (((item.expenses / maxVal).toFloat() * chartH) * reveal).coerceAtLeast(if (item.expenses > 0) 2.dp.toPx() else 0f)
+                        val savH = (((item.savings / maxVal).toFloat() * chartH) * reveal).coerceAtLeast(if (item.savings > 0) 2.dp.toPx() else 0f)
 
                         if (expH > 0f) {
                             drawRoundRect(
@@ -298,55 +323,69 @@ fun PrevisionScreen(
                         drawText(textLayoutResult = layout, topLeft = Offset(cx - layout.size.width / 2f, chartH + 4.dp.toPx()))
                     }
                 }
-                selectedBarIdx?.let { idx ->
-                    val item = annualSeries[idx]
-                    val phaseLabel = when (item.phase) {
-                        PlanPhase.REGISTERED -> "Registrado"
-                        PlanPhase.CURRENT -> "Actual"
-                        PlanPhase.PROJECTED -> "Previsto"
-                    }
-                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "${item.label.replaceFirstChar { it.uppercase() }} $selectedYear · $phaseLabel",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = palette.textPrimary,
-                            )
-                            Text(
-                                "Sobra ${MoneyMath.formatEur(item.remaining)}",
-                                style = MonoBodyStyle,
-                                color = if (item.remaining > 0.0) palette.statusPaid else palette.textSecondary,
-                            )
+                AnimatedContent(
+                    targetState = selectedBarIdx?.let { annualSeries.getOrNull(it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    transitionSpec = {
+                        if (!animationsOn) {
+                            fadeIn(snap()) togetherWith fadeOut(snap())
+                        } else {
+                            fadeIn(InstrumentMotion.fast()) togetherWith fadeOut(InstrumentMotion.exit())
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text("Gastos ${MoneyMath.formatEur(item.expenses)}", style = MonoCaptionStyle, color = palette.textSecondary)
-                            Text("Ahorro ${MoneyMath.formatEur(item.savings)}", style = MonoCaptionStyle, color = palette.statusPaid)
+                    },
+                    label = "annualMonthDetail",
+                ) { item ->
+                    if (item != null) {
+                        val phaseLabel = when (item.phase) {
+                            PlanPhase.REGISTERED -> "Registrado"
+                            PlanPhase.CURRENT -> "Actual"
+                            PlanPhase.PROJECTED -> "Previsto"
                         }
-                        Button(
-                            onClick = { onOpenMonth(item.monthId) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.surfaceVariant,
-                                contentColor = palette.textPrimary,
-                            ),
-                            shape = RoundedCornerShape(palette.radiusBase),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text("Abrir ${item.label}")
-                            Spacer(Modifier.width(6.dp))
-                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "${item.label.replaceFirstChar { it.uppercase() }} $selectedYear · $phaseLabel",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = palette.textPrimary,
+                                    )
+                                    Text(
+                                        "Sobra ${MoneyMath.formatEur(item.remaining)}",
+                                        style = MonoBodyStyle,
+                                        color = if (item.remaining > 0.0) palette.statusPaid else palette.textSecondary,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text("Gastos ${MoneyMath.formatEur(item.expenses)}", style = MonoCaptionStyle, color = palette.textSecondary)
+                                    Text("Ahorro ${MoneyMath.formatEur(item.savings)}", style = MonoCaptionStyle, color = palette.statusPaid)
+                                }
+                                Button(
+                                    onClick = { onOpenMonth(item.monthId) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = palette.surfaceVariant,
+                                        contentColor = palette.textPrimary,
+                                    ),
+                                    shape = RoundedCornerShape(palette.radiusBase),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) {
+                                    Text("Abrir ${item.label}")
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                                }
+                            }
                         }
                     }
                 }

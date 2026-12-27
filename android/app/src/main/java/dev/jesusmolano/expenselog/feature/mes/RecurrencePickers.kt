@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -22,6 +20,7 @@ import dev.jesusmolano.expenselog.core.domain.Recurrence
 import dev.jesusmolano.expenselog.core.model.CustomRecurrenceUnit
 import dev.jesusmolano.expenselog.core.model.RecurrenceFrequency
 import dev.jesusmolano.expenselog.core.model.RecurrenceRule
+import dev.jesusmolano.expenselog.ui.components.InstrumentChip
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
 
@@ -75,14 +74,10 @@ fun AnnualMonthPicker(
         ) {
             RECURRENCE_MONTH_SHORT.forEachIndexed { idx, label ->
                 val monthNum = idx + 1
-                FilterChip(
+                InstrumentChip(
                     selected = selectedMonth == monthNum,
                     onClick = { onSelectMonth(monthNum) },
-                    label = { Text(label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = palette.surfaceVariant,
-                        selectedLabelColor = palette.accentText,
-                    ),
+                    label = label,
                 )
             }
         }
@@ -139,14 +134,10 @@ fun CustomRecurrencePicker(
                     CustomRecurrenceUnit.YEAR to if (effectiveInterval == 1) "Año" else "Años",
                 )
                 units.forEach { (itemUnit, label) ->
-                    FilterChip(
+                    InstrumentChip(
                         selected = unit == itemUnit,
                         onClick = { onSelectUnit(itemUnit) },
-                        label = { Text(label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.surfaceVariant,
-                            selectedLabelColor = palette.accentText,
-                        ),
+                        label = label,
                     )
                 }
             }

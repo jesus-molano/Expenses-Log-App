@@ -1,5 +1,6 @@
 package dev.jesusmolano.expenselog.feature.mes
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,8 @@ import dev.jesusmolano.expenselog.ui.components.SheetTitle
 import dev.jesusmolano.expenselog.ui.components.formatMonthTitle
 import dev.jesusmolano.expenselog.ui.components.formatShortDate
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
+import dev.jesusmolano.expenselog.ui.theme.InstrumentMotion
+import dev.jesusmolano.expenselog.ui.theme.LocalAnimationsOn
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
@@ -82,6 +85,7 @@ fun MonthBalanceSheet(
 ) {
     val palette = LocalInstrumentPalette.current
     val view = LocalView.current
+    val animationsOn = LocalAnimationsOn.current
     val isDeficit = plan.rawFreeAccordingToPlan < 0.0
     val cycle = remember(store.finance) { BudgetCycles.resolve(store.finance) }
     val range = remember(plan.month, cycle) { BudgetCycles.periodRange(plan.month, cycle) }
@@ -267,7 +271,11 @@ fun MonthBalanceSheet(
                 }
             }
 
-            if (showIncomeForm) {
+            AnimatedVisibility(
+                visible = showIncomeForm,
+                enter = InstrumentMotion.expandEnter(animationsOn),
+                exit = InstrumentMotion.collapseExit(animationsOn),
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

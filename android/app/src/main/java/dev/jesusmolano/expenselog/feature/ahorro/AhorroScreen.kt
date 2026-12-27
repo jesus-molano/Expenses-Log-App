@@ -1,6 +1,7 @@
 package dev.jesusmolano.expenselog.feature.ahorro
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,15 +24,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -44,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.domain.BalanceAccounts
 import dev.jesusmolano.expenselog.core.domain.BudgetCycle
@@ -58,9 +56,12 @@ import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.ui.components.AnimatedMoneyText
 import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.MoneyField
+import dev.jesusmolano.expenselog.ui.components.MonthNavigatorHeader
 import dev.jesusmolano.expenselog.ui.components.SavingsMeter
 import dev.jesusmolano.expenselog.ui.components.formatMonthTitle
 import dev.jesusmolano.expenselog.ui.components.formatShortDate
+import dev.jesusmolano.expenselog.ui.theme.InstrumentMotion
+import dev.jesusmolano.expenselog.ui.theme.LocalAnimationsOn
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
@@ -88,6 +89,7 @@ fun AhorroScreen(
     onAddAccount: (name: String, role: BalanceAccountRole) -> Unit,
 ) {
     val palette = LocalInstrumentPalette.current
+    val animationsOn = LocalAnimationsOn.current
     var showBalances by remember { mutableStateOf(false) }
     var editingAccountId by remember { mutableStateOf<String?>(null) }
     var showNewAccount by remember { mutableStateOf(false) }
@@ -130,45 +132,30 @@ fun AhorroScreen(
         contentPadding = PaddingValues(bottom = 104.dp),
     ) {
         item("month-nav") {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { onStepMonth(-1) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.ChevronLeft, contentDescription = "Mes anterior", tint = palette.textPrimary)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                        Text(formatMonthTitle(viewMonthId), style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-                        if (cycle is BudgetCycle.Payday) {
+            MonthNavigatorHeader(
+                monthId = viewMonthId,
+                rangeLabel = if (cycle is BudgetCycle.Payday) {
+                    "${formatShortDate(range.start)} – ${formatShortDate(range.end)}"
+                } else {
+                    null
+                },
+                onStepMonth = onStepMonth,
+                statusAction = {
+                    if (viewMonthId != activeMonthId) {
+                        TextButton(
+                            onClick = onResetToActiveMonth,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 34.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        ) {
                             Text(
-                                "${formatShortDate(range.start)} – ${formatShortDate(range.end)}",
-                                style = MonoCaptionStyle,
-                                color = palette.textMuted,
+                                "Volver a ${formatMonthTitle(activeMonthId).substringBefore(" ").lowercase()}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.accentText,
                             )
                         }
                     }
-                    IconButton(onClick = { onStepMonth(1) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.ChevronRight, contentDescription = "Mes siguiente", tint = palette.textPrimary)
-                    }
-                }
-                if (viewMonthId != activeMonthId) {
-                    TextButton(
-                        onClick = onResetToActiveMonth,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 34.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    ) {
-                        Text(
-                            "Volver a ${formatMonthTitle(activeMonthId).substringBefore(" ").lowercase()}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = palette.accentText,
-                        )
-                    }
-                }
-            }
+                },
+            )
         }
 
         item("hero") {
@@ -283,6 +270,11 @@ fun AhorroScreen(
                 }
                 if (yearTarget > 0.0) {
                     val ratio = (yearTotal / yearTarget).toFloat().coerceIn(0f, 1f)
+                    val animatedRatio by animateFloatAsState(
+                        targetValue = ratio,
+                        animationSpec = InstrumentMotion.maybeSnap(animationsOn, InstrumentMotion.springGentle()),
+                        label = "yearSavingsRatio",
+                    )
                     val pct = ((yearTotal / yearTarget) * 100.0).coerceAtLeast(0.0).roundToInt()
                     Box(
                         modifier = Modifier
@@ -293,7 +285,7 @@ fun AhorroScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(ratio)
+                                .fillMaxWidth(animatedRatio.coerceIn(0f, 1f))
                                 .fillMaxHeight()
                                 .background(palette.statusPaid),
                         )
@@ -330,6 +322,11 @@ fun AhorroScreen(
                 val isWithdrawal = entry.amount < 0.0
                 Column(
                     modifier = Modifier
+                        .animateItem(
+                            fadeInSpec = InstrumentMotion.itemFadeIn(animationsOn),
+                            placementSpec = InstrumentMotion.itemPlacement(animationsOn),
+                            fadeOutSpec = InstrumentMotion.itemFadeOut(animationsOn),
+                        )
                         .fillMaxWidth()
                         .clickable { onEditEntry(entry) },
                 ) {
@@ -364,6 +361,11 @@ fun AhorroScreen(
 
         // Saldos manuales opcionales planos con separadores finos.
         item("balances-toggle") {
+            val balancesChevron by animateFloatAsState(
+                targetValue = if (showBalances) 180f else 0f,
+                animationSpec = InstrumentMotion.maybeSnap(animationsOn, InstrumentMotion.springSnappy()),
+                label = "balancesChevron",
+            )
             Column(modifier = Modifier.padding(top = 16.dp)) {
                 InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                 Row(
@@ -380,12 +382,17 @@ fun AhorroScreen(
                         Text("Sirve para comprobar si cubres pendientes", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
                     }
                     Icon(
-                        imageVector = if (showBalances) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        imageVector = Icons.Filled.ExpandMore,
                         contentDescription = null,
                         tint = palette.textMuted,
+                        modifier = Modifier.graphicsLayer { rotationZ = balancesChevron },
                     )
                 }
-                AnimatedVisibility(visible = showBalances) {
+                AnimatedVisibility(
+                    visible = showBalances,
+                    enter = InstrumentMotion.expandEnter(animationsOn),
+                    exit = InstrumentMotion.collapseExit(animationsOn),
+                ) {
                     Column(
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),

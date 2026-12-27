@@ -4,22 +4,22 @@ enum class AppTheme(
     val id: String,
 ) {
     FIELD_INSTRUMENT("field-instrument"),
-    WASHI_PAPER("washi-paper"),
-    SUMI_INK("sumi-ink"),
     OBSIDIAN_AMBER("obsidian-amber"),
     JADE_TERRACE("jade-terrace"),
-    KUROI_CARBON("kuroi-carbon"),
     MERIDIAN_ISLANDS("meridian-islands"),
-    ATLAS("atlas"),
-    VICE_AFTERGLOW("vice-afterglow"),
+    WASHI_PAPER("washi-paper"),
+    NORDIC_DAY("nordic-day"),
     ;
 
     companion object {
         val DEFAULT: AppTheme = FIELD_INSTRUMENT
+        const val LEGACY_WEB_DEFAULT_ID: String = "vice-afterglow"
 
         fun normalize(value: String?): AppTheme = when (value) {
-            "nord", "tokyo-night" -> MERIDIAN_ISLANDS
-            "catppuccin", "rose-pine", "dracula", "dark", "light" -> VICE_AFTERGLOW
+            "sumi-ink", "atlas" -> FIELD_INSTRUMENT
+            "kuroi-carbon" -> OBSIDIAN_AMBER
+            "nord", "tokyo-night", "vice-afterglow", "catppuccin", "rose-pine", "dracula", "dark" -> MERIDIAN_ISLANDS
+            "light" -> WASHI_PAPER
             else -> entries.firstOrNull { it.id == value } ?: DEFAULT
         }
     }

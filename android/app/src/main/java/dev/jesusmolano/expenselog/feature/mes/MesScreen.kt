@@ -3,6 +3,7 @@ package dev.jesusmolano.expenselog.feature.mes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -38,9 +39,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -53,12 +52,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,6 +70,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -101,6 +104,7 @@ import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.ui.components.AnimatedMoneyText
 import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
+import dev.jesusmolano.expenselog.ui.components.MonthNavigatorHeader
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
 import dev.jesusmolano.expenselog.ui.components.SwipeableExpenseRow
 import dev.jesusmolano.expenselog.ui.components.formatMonthTitle
@@ -114,10 +118,55 @@ import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoDualHeroStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoMediumStyle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Locale
 
 enum class MesFilter { PENDING, ALL, PAID }
+
+internal fun buildMesSettlingSections(
+    filter: MesFilter,
+    carryOver: List<ExpenseOccurrence>,
+    monthOccs: List<ExpenseOccurrence>,
+    settlingPriorStatus: Map<String, OccurrenceStatus>,
+    today: String,
+    monthId: String,
+    cycle: BudgetCycle,
+): Pair<List<ExpenseOccurrence>, List<TimelineSection>> {
+    val filtered = when (filter) {
+        MesFilter.PENDING -> (carryOver + monthOccs).filter {
+            it.status == OccurrenceStatus.DUE || (it.status == OccurrenceStatus.PAID && it.id in settlingPriorStatus)
+        }
+
+        MesFilter.PAID -> monthOccs.filter {
+            it.status == OccurrenceStatus.PAID || (it.status == OccurrenceStatus.DUE && it.id in settlingPriorStatus)
+        }
+
+        MesFilter.ALL -> (carryOver + monthOccs).filter { it.status != OccurrenceStatus.SKIPPED }
+    }.distinctBy { it.id }
+
+    // Mantiene las filas en su sección previa durante los 360 ms de asentamiento (p. ej. atrasados).
+    val groupedOccurrences = if (settlingPriorStatus.isEmpty()) {
+        filtered
+    } else {
+        filtered.map { occ ->
+            val prior = settlingPriorStatus[occ.id]
+            if (prior != null && prior != occ.status) occ.copy(status = prior) else occ
+        }
+    }
+
+    val sections = Timeline.buildSections(
+        occurrences = groupedOccurrences,
+        today = today,
+        monthId = monthId,
+        cycle = cycle,
+        includeTodayPlaceholder = filter != MesFilter.PAID,
+        language = AppLanguage.ES,
+    )
+    return filtered to sections
+}
 
 private val ES_LOCALE: Locale = Locale.forLanguageTag("es-ES")
 
@@ -154,6 +203,7 @@ fun MesScreen(
     val density = LocalDensity.current
     val view = LocalView.current
     val animationsOn = LocalAnimationsOn.current
+    val scope = rememberCoroutineScope()
 
     var filterName by rememberSaveable { mutableStateOf(MesFilter.PENDING.name) }
     val filter = remember(filterName) {
@@ -162,6 +212,42 @@ fun MesScreen(
     var showSkipped by remember { mutableStateOf(false) }
     var didAutoScrollTodayFor by rememberSaveable { mutableStateOf<String?>(null) }
     var lastScrolledMonthId by rememberSaveable { mutableStateOf(viewMonthId) }
+    val settlingPriorStatus = remember { mutableStateMapOf<String, OccurrenceStatus>() }
+    val settleJobs = remember { mutableMapOf<String, Job>() }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            settleJobs.values.forEach { it.cancel() }
+            settleJobs.clear()
+        }
+    }
+
+    LaunchedEffect(filter) {
+        settleJobs.values.forEach { it.cancel() }
+        settleJobs.clear()
+        settlingPriorStatus.clear()
+    }
+
+    val handleTogglePaid: (ExpenseOccurrence) -> Unit = { occ ->
+        if (filter != MesFilter.ALL && animationsOn) {
+            if (occ.id in settlingPriorStatus) {
+                settleJobs.remove(occ.id)?.cancel()
+                settlingPriorStatus.remove(occ.id)
+                onTogglePaid(occ)
+            } else {
+                settlingPriorStatus[occ.id] = occ.status
+                // Persiste de inmediato y deja 360 ms para ver dibujarse el check y asentarse la fila.
+                onTogglePaid(occ)
+                settleJobs[occ.id] = scope.launch {
+                    delay(360L)
+                    settlingPriorStatus.remove(occ.id)
+                    settleJobs.remove(occ.id)
+                }
+            }
+        } else {
+            onTogglePaid(occ)
+        }
+    }
 
     val statusBarTopPx = with(density) { WindowInsets.statusBars.asPaddingValues().calculateTopPadding().roundToPx() }
     val defaultHeaderHeightPx = with(density) { 86.dp.roundToPx() } + statusBarTopPx
@@ -273,21 +359,19 @@ fun MesScreen(
         if (p != null && p.monthId != dismissedSalaryPrompt && (viewMonthId == activeMonthId || viewMonthId == p.monthId)) p else null
     }
 
-    val filteredOccurrences = remember(filter, carryOver, monthOccs) {
-        when (filter) {
-            MesFilter.PENDING -> (carryOver + monthOccs).filter { it.status == OccurrenceStatus.DUE }
-            MesFilter.PAID -> monthOccs.filter { it.status == OccurrenceStatus.PAID }
-            MesFilter.ALL -> (carryOver + monthOccs).filter { it.status != OccurrenceStatus.SKIPPED }
-        }
+    val settlingSnapshot = settlingPriorStatus.toMap()
+    val realOccurrenceById = remember(carryOver, monthOccs) {
+        (carryOver + monthOccs).associateBy { it.id }
     }
-    val sections = remember(filteredOccurrences, today, viewMonthId, cycle, filter) {
-        Timeline.buildSections(
-            occurrences = filteredOccurrences,
+    val (filteredOccurrences, sections) = remember(filter, carryOver, monthOccs, settlingSnapshot, today, viewMonthId, cycle) {
+        buildMesSettlingSections(
+            filter = filter,
+            carryOver = carryOver,
+            monthOccs = monthOccs,
+            settlingPriorStatus = settlingSnapshot,
             today = today,
             monthId = viewMonthId,
             cycle = cycle,
-            includeTodayPlaceholder = filter != MesFilter.PAID,
-            language = AppLanguage.ES,
         )
     }
 
@@ -340,82 +424,48 @@ fun MesScreen(
                 .nestedScroll(chromeNestedScroll),
             contentPadding = PaddingValues(top = headerHeightDp + 4.dp, bottom = 104.dp),
         ) {
-            // Navegador de mes con gesto horizontal (respetando el borde de Predictive Back).
+            // Navegador de mes con seguimiento 1:1 del dedo y guardia de borde sobre el `down` inicial.
             item("month-nav") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .pointerInput(viewMonthId) {
-                            detectMonthSwipe(edgeGuardPx, monthSwipeThresholdPx) { delta ->
-                                InstrumentHaptics.step(view)
-                                onStepMonth(delta)
-                            }
-                        },
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { onStepMonth(-1) }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Filled.ChevronLeft, contentDescription = "Mes anterior", tint = palette.textPrimary)
-                        }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                text = formatMonthTitle(viewMonthId),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (cycle is BudgetCycle.Payday) {
+                MonthNavigatorHeader(
+                    monthId = viewMonthId,
+                    rangeLabel = if (cycle is BudgetCycle.Payday) {
+                        "${formatShortDate(range.start)} – ${formatShortDate(range.end)}"
+                    } else {
+                        null
+                    },
+                    onStepMonth = onStepMonth,
+                    statusAction = {
+                        if (viewMonthId != activeMonthId) {
+                            TextButton(
+                                onClick = onResetToActiveMonth,
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .heightIn(min = 34.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            ) {
                                 Text(
-                                    text = "${formatShortDate(range.start)} – ${formatShortDate(range.end)}",
-                                    style = MonoCaptionStyle,
-                                    color = palette.textMuted,
+                                    "Volver a ${formatMonthTitle(activeMonthId).substringBefore(" ").lowercase(ES_LOCALE)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.accentText,
+                                )
+                            }
+                        } else if (activeMonthId != calendarMonthId) {
+                            TextButton(
+                                onClick = { onReopenMonth(calendarMonthId) },
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .heightIn(min = 34.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            ) {
+                                Text(
+                                    "Reabrir ${formatMonthTitle(calendarMonthId).substringBefore(" ").lowercase(ES_LOCALE)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.textSecondary,
                                 )
                             }
                         }
-                        IconButton(onClick = { onStepMonth(1) }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Filled.ChevronRight, contentDescription = "Mes siguiente", tint = palette.textPrimary)
-                        }
-                    }
-                    if (viewMonthId != activeMonthId) {
-                        TextButton(
-                            onClick = onResetToActiveMonth,
-                            modifier = Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .heightIn(min = 34.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                        ) {
-                            Text(
-                                "Volver a ${formatMonthTitle(activeMonthId).substringBefore(" ").lowercase(ES_LOCALE)}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.accentText,
-                            )
-                        }
-                    } else if (activeMonthId != calendarMonthId) {
-                        TextButton(
-                            onClick = { onReopenMonth(calendarMonthId) },
-                            modifier = Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .heightIn(min = 34.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                        ) {
-                            Text(
-                                "Reabrir ${formatMonthTitle(calendarMonthId).substringBefore(" ").lowercase(ES_LOCALE)}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.textSecondary,
-                            )
-                        }
-                    }
-                }
+                    },
+                )
             }
 
             // Aviso de nómina (banda plana con acento lateral de 3 dp, sin caja con borde).
@@ -423,7 +473,13 @@ fun MesScreen(
                 item("salary-prompt") {
                     CalloutBand(
                         accentColor = palette.accent,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .animateItem(
+                                fadeInSpec = InstrumentMotion.itemFadeIn(animationsOn),
+                                placementSpec = InstrumentMotion.itemPlacement(animationsOn),
+                                fadeOutSpec = InstrumentMotion.itemFadeOut(animationsOn),
+                            )
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("¿Has cobrado la nómina?", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
@@ -450,7 +506,13 @@ fun MesScreen(
                 item("close-banner") {
                     CalloutBand(
                         accentColor = palette.statusWarning,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .animateItem(
+                                fadeInSpec = InstrumentMotion.itemFadeIn(animationsOn),
+                                placementSpec = InstrumentMotion.itemPlacement(animationsOn),
+                                fadeOutSpec = InstrumentMotion.itemFadeOut(animationsOn),
+                            )
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -533,14 +595,20 @@ fun MesScreen(
                             section = section,
                             isFirstSection = isFirstSection,
                             isLastSection = isLastSection,
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = InstrumentMotion.itemFadeIn(animationsOn),
+                                placementSpec = InstrumentMotion.itemPlacement(animationsOn),
+                                fadeOutSpec = InstrumentMotion.itemFadeOut(animationsOn),
+                            ),
                         )
                     }
                     itemsIndexed(section.items, key = { _, it -> "${section.id}-${it.id}" }) { idx, occ ->
-                        val cat = categoriesById[occ.template.categoryId]
-                        val reminderOn = occ.template.reminder?.enabled ?: globalRemindersEnabled
+                        val displayOcc = realOccurrenceById[occ.id] ?: occ
+                        val cat = categoriesById[displayOcc.template.categoryId]
+                        val reminderOn = displayOcc.template.reminder?.enabled ?: globalRemindersEnabled
                         val isLastInSection = idx == section.items.lastIndex
                         SwipeableExpenseRow(
-                            occurrence = occ,
+                            occurrence = displayOcc,
                             categoryName = cat?.name ?: "General",
                             categoryTone = cat?.tone ?: CategoryTone.SLATE,
                             categoryIcon = cat?.icon,
@@ -551,10 +619,15 @@ fun MesScreen(
                             isLastInSection = isLastInSection,
                             showDateInSubtitle = section.kind == TimelineSectionKind.CARRY_OVER,
                             showShiftedChargeInRow =
-                            section.kind != TimelineSectionKind.CARRY_OVER && occ.estimatedChargeDate != sectionShiftedDate,
+                            section.kind != TimelineSectionKind.CARRY_OVER && displayOcc.estimatedChargeDate != sectionShiftedDate,
                             today = today,
-                            onOpen = { onOpenOccurrence(occ) },
-                            onTogglePaid = { onTogglePaid(occ) },
+                            onOpen = { onOpenOccurrence(displayOcc) },
+                            onTogglePaid = { handleTogglePaid(displayOcc) },
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = InstrumentMotion.itemFadeIn(animationsOn),
+                                placementSpec = InstrumentMotion.itemPlacement(animationsOn),
+                                fadeOutSpec = InstrumentMotion.itemFadeOut(animationsOn),
+                            ),
                         )
                     }
                 }
@@ -577,7 +650,20 @@ fun MesScreen(
                 // Bloque plegable «Saltados (n)»: un único filete sutil arriba para cerrar el eje temporal.
                 if (skipped.isNotEmpty()) {
                     item("skipped-section") {
-                        Column(modifier = Modifier.padding(top = 16.dp)) {
+                        val chevronRotation by animateFloatAsState(
+                            targetValue = if (showSkipped) 180f else 0f,
+                            animationSpec = InstrumentMotion.maybeSnap(animationsOn, InstrumentMotion.springSnappy()),
+                            label = "skippedChevron",
+                        )
+                        Column(
+                            modifier = Modifier
+                                .animateItem(
+                                    fadeInSpec = InstrumentMotion.itemFadeIn(animationsOn),
+                                    placementSpec = InstrumentMotion.itemPlacement(animationsOn),
+                                    fadeOutSpec = InstrumentMotion.itemFadeOut(animationsOn),
+                                )
+                                .padding(top = 16.dp),
+                        ) {
                             InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                             Row(
                                 modifier = Modifier
@@ -590,12 +676,17 @@ fun MesScreen(
                             ) {
                                 Text("Saltados (${skipped.size})", style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
                                 Icon(
-                                    imageVector = if (showSkipped) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                    imageVector = Icons.Filled.ExpandMore,
                                     contentDescription = null,
                                     tint = palette.textMuted,
+                                    modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
                                 )
                             }
-                            AnimatedVisibility(visible = showSkipped) {
+                            AnimatedVisibility(
+                                visible = showSkipped,
+                                enter = InstrumentMotion.expandEnter(animationsOn),
+                                exit = InstrumentMotion.collapseExit(animationsOn),
+                            ) {
                                 Column {
                                     skipped.forEachIndexed { idx, occ ->
                                         if (idx > 0) {
@@ -635,6 +726,11 @@ fun MesScreen(
                         val names = nextMonthOccs.take(3).joinToString(", ") { it.template.name }
                         Column(
                             modifier = Modifier
+                                .animateItem(
+                                    fadeInSpec = InstrumentMotion.itemFadeIn(animationsOn),
+                                    placementSpec = InstrumentMotion.itemPlacement(animationsOn),
+                                    fadeOutSpec = InstrumentMotion.itemFadeOut(animationsOn),
+                                )
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
                                 .clip(RoundedCornerShape(palette.radiusBase))
@@ -734,12 +830,12 @@ fun MesScreen(
                     traversalIndex = -1f
                 },
             enter = if (animationsOn) {
-                slideInVertically(InstrumentMotion.standard()) { -it } + fadeIn(InstrumentMotion.fast())
+                slideInVertically(InstrumentMotion.springSpatial()) { -it } + fadeIn(InstrumentMotion.fast())
             } else {
                 EnterTransition.None
             },
             exit = if (animationsOn) {
-                slideOutVertically(InstrumentMotion.exit()) { -it } + fadeOut(InstrumentMotion.exit())
+                slideOutVertically(InstrumentMotion.springSpatial()) { -it } + fadeOut(InstrumentMotion.exit())
             } else {
                 ExitTransition.None
             },
@@ -1038,6 +1134,7 @@ private fun TimelineDayHeader(
     section: TimelineSection,
     isFirstSection: Boolean,
     isLastSection: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val palette = LocalInstrumentPalette.current
     val topPad = if (isFirstSection) 8.dp else 18.dp
@@ -1065,7 +1162,7 @@ private fun TimelineDayHeader(
     val displayTitle = section.title.replaceFirstChar { if (it.isLowerCase()) it.titlecase(ES_LOCALE) else it.toString() }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .drawBehind {
                 val railX = 20.dp.toPx()

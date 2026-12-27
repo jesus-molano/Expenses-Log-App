@@ -1,9 +1,11 @@
 package dev.jesusmolano.expenselog.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -14,12 +16,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.model.SavingsEntry
 import dev.jesusmolano.expenselog.core.util.MoneyMath
+import dev.jesusmolano.expenselog.ui.theme.InstrumentMotion
+import dev.jesusmolano.expenselog.ui.theme.LocalAnimationsOn
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import kotlin.math.abs
 
 /**
- * Barra segmentada de Ahorro (M15): el relleno verde representa exactamente el ahorro NETO
- * (`aportaciones - retiradas`) frente al objetivo, y la zona retirada se traza aparte a la derecha.
+ * Barra segmentada de Ahorro (M15) con animación suave de proporciones:
+ * el relleno verde representa exactamente el ahorro NETO (`aportaciones - retiradas`).
  */
 @Composable
 fun SavingsMeter(
@@ -28,6 +32,7 @@ fun SavingsMeter(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalInstrumentPalette.current
+    val animationsOn = LocalAnimationsOn.current
     val active = entries.filter { it.deletedAt == null }.sortedBy { it.date }
     val depositsList = active.filter { it.amount > 0.0 }
     val depositsTotal = depositsList.sumOf { it.amount }
@@ -35,6 +40,23 @@ fun SavingsMeter(
     val netTotal = (depositsTotal - withdrawalsTotal).coerceAtLeast(0.0)
     val scaleMax = maxOf(target, depositsTotal, 1.0)
     val desc = "Medidor de ahorro: ${MoneyMath.formatEur(MoneyMath.roundCents(depositsTotal - withdrawalsTotal))} de objetivo ${MoneyMath.formatEur(target)}"
+
+    val gentleSpec = InstrumentMotion.maybeSnap<Float>(animationsOn, InstrumentMotion.springGentle())
+    val netRatio by animateFloatAsState(
+        targetValue = (netTotal / scaleMax).toFloat().coerceIn(0f, 1f),
+        animationSpec = gentleSpec,
+        label = "savingsNetRatio",
+    )
+    val grossRatio by animateFloatAsState(
+        targetValue = (depositsTotal / scaleMax).toFloat().coerceIn(0f, 1f),
+        animationSpec = gentleSpec,
+        label = "savingsGrossRatio",
+    )
+    val targetRatio by animateFloatAsState(
+        targetValue = if (target > 0.0) (target / scaleMax).toFloat().coerceIn(0f, 1f) else 0f,
+        animationSpec = gentleSpec,
+        label = "savingsTargetRatio",
+    )
 
     Canvas(
         modifier =
@@ -63,8 +85,7 @@ fun SavingsMeter(
             style = Stroke(width = 1.dp.toPx()),
         )
 
-        // Segmentos de aportación escalados para que el total verde sea exactamente `netTotal / scaleMax`.
-        val netWidth = ((netTotal / scaleMax).toFloat().coerceIn(0f, 1f) * usableW)
+        val netWidth = netRatio.coerceIn(0f, 1f) * usableW
         var cursorX = pad
         if (depositsTotal > 0.0 && netWidth > 0f) {
             depositsList.forEach { entry ->
@@ -83,10 +104,9 @@ fun SavingsMeter(
             }
         }
 
-        // Zona retirada dibujada hueca inmediatamente después del neto.
         if (withdrawalsTotal > 0.0 && depositsTotal > 0.0) {
             val withdrawnStart = pad + netWidth
-            val grossWidth = ((depositsTotal / scaleMax).toFloat().coerceIn(0f, 1f) * usableW)
+            val grossWidth = grossRatio.coerceIn(0f, 1f) * usableW
             val withdrawnWidth = (grossWidth - netWidth - gap).coerceAtLeast(3.dp.toPx())
                 .coerceAtMost((size.width - withdrawnStart - pad).coerceAtLeast(0f))
             if (withdrawnWidth > 0f) {
@@ -101,7 +121,7 @@ fun SavingsMeter(
         }
 
         if (target > 0.0) {
-            val targetX = ((target / scaleMax).toFloat().coerceIn(0f, 1f) * usableW) + pad
+            val targetX = (targetRatio.coerceIn(0f, 1f) * usableW) + pad
             drawLine(
                 color = palette.textPrimary,
                 start = Offset(targetX, 0f),
