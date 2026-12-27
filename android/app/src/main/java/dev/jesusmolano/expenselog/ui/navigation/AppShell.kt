@@ -298,7 +298,7 @@ fun AppShell(
         floatingActionButton = {
             val fabInteraction = remember { MutableInteractionSource() }
             AnimatedVisibility(
-                visible = activeTab == AppTab.MES,
+                visible = activeTab == AppTab.MES || activeTab == AppTab.AHORRO,
                 enter = if (animationsOn) {
                     scaleIn(InstrumentMotion.springSnappy(), initialScale = 0.72f) +
                         fadeIn(InstrumentMotion.fast())
@@ -326,7 +326,7 @@ fun AppShell(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Add,
-                        contentDescription = "Nuevo gasto",
+                        contentDescription = if (activeTab == AppTab.AHORRO) "Apuntar ahorro" else "Nuevo gasto",
                     )
                 }
             }
