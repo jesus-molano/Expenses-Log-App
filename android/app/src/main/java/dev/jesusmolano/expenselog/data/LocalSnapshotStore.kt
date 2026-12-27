@@ -34,88 +34,82 @@ class LocalSnapshotStore(
     private val indexFile = File(snapshotsDir, INDEX_FILE)
     private val lock = Any()
 
-    fun list(): List<SnapshotMeta> =
-        synchronized(lock) {
-            readIndexLocked().sortedByDescending { it.createdAt }
-        }
+    fun list(): List<SnapshotMeta> = synchronized(lock) {
+        readIndexLocked().sortedByDescending { it.createdAt }
+    }
 
     fun saveIfNeeded(
         store: ExpenseStore,
         reason: SnapshotReason,
         now: Instant = Instant.now(),
         today: LocalDate = now.atZone(zoneId()).toLocalDate(),
-    ): SnapshotMeta? =
-        synchronized(lock) {
-            val current = readIndexLocked()
-            val hash = SnapshotPolicy.hashStoreContent(store)
-            if (reason == SnapshotReason.DAILY &&
-                !SnapshotPolicy.shouldTakeDaily(current, today, hash, zoneId())
-            ) {
-                return null
-            }
-
-            val id = "${reason.wire}-${UUID.randomUUID().toString().take(8)}"
-            val meta =
-                SnapshotMeta(
-                    id = id,
-                    createdAt = IsoTimestamps.format(now),
-                    reason = reason,
-                    hash = hash,
-                    summary = SnapshotPolicy.summarize(store),
-                )
-            snapshotsDir.mkdirs()
-            StoreLocalStorage.writeAtomically(
-                snapshotsDir,
-                File(snapshotsDir, "$id.json"),
-                StoreCodec.encodeStore(store),
-            )
-
-            val updated = (current + meta).sortedByDescending { it.createdAt }
-            val toPrune = SnapshotPolicy.idsToPrune(updated).toSet()
-            for (oldId in toPrune) {
-                File(snapshotsDir, "$oldId.json").delete()
-            }
-            val kept = updated.filterNot { it.id in toPrune }
-            writeIndexLocked(kept)
-            return meta
+    ): SnapshotMeta? = synchronized(lock) {
+        val current = readIndexLocked()
+        val hash = SnapshotPolicy.hashStoreContent(store)
+        if (reason == SnapshotReason.DAILY &&
+            !SnapshotPolicy.shouldTakeDaily(current, today, hash, zoneId())
+        ) {
+            return null
         }
+
+        val id = "${reason.wire}-${UUID.randomUUID().toString().take(8)}"
+        val meta =
+            SnapshotMeta(
+                id = id,
+                createdAt = IsoTimestamps.format(now),
+                reason = reason,
+                hash = hash,
+                summary = SnapshotPolicy.summarize(store),
+            )
+        snapshotsDir.mkdirs()
+        StoreLocalStorage.writeAtomically(
+            snapshotsDir,
+            File(snapshotsDir, "$id.json"),
+            StoreCodec.encodeStore(store),
+        )
+
+        val updated = (current + meta).sortedByDescending { it.createdAt }
+        val toPrune = SnapshotPolicy.idsToPrune(updated).toSet()
+        for (oldId in toPrune) {
+            File(snapshotsDir, "$oldId.json").delete()
+        }
+        val kept = updated.filterNot { it.id in toPrune }
+        writeIndexLocked(kept)
+        return meta
+    }
 
     fun read(
         id: String,
         today: LocalDate = LocalDate.now(),
-    ): ExpenseStore? =
-        synchronized(lock) {
-            if (!id.matches(SAFE_ID_REGEX)) return null
-            val file = File(snapshotsDir, "$id.json")
-            if (!file.exists()) return null
-            return runCatching {
-                val raw = file.readText(Charsets.UTF_8)
-                StoreNormalization.normalize(StoreCodec.decodeStore(raw), today, migrateSavingsToEntries = true)
-            }.getOrNull()
-        }
+    ): ExpenseStore? = synchronized(lock) {
+        if (!id.matches(SAFE_ID_REGEX)) return null
+        val file = File(snapshotsDir, "$id.json")
+        if (!file.exists()) return null
+        return runCatching {
+            val raw = file.readText(Charsets.UTF_8)
+            StoreNormalization.normalize(StoreCodec.decodeStore(raw), today, migrateSavingsToEntries = true)
+        }.getOrNull()
+    }
 
     fun saveRawCloudBackup(
         rawJson: String,
         now: Instant = Instant.now(),
-    ): File =
-        synchronized(lock) {
-            snapshotsDir.mkdirs()
-            val file = File(snapshotsDir, RAW_CLOUD_BACKUP_FILE)
-            StoreLocalStorage.writeAtomically(snapshotsDir, file, rawJson)
-            val marker = File(snapshotsDir, "$RAW_CLOUD_BACKUP_FILE.meta")
-            StoreLocalStorage.writeAtomically(snapshotsDir, marker, IsoTimestamps.format(now))
-            file
-        }
+    ): File = synchronized(lock) {
+        snapshotsDir.mkdirs()
+        val file = File(snapshotsDir, RAW_CLOUD_BACKUP_FILE)
+        StoreLocalStorage.writeAtomically(snapshotsDir, file, rawJson)
+        val marker = File(snapshotsDir, "$RAW_CLOUD_BACKUP_FILE.meta")
+        StoreLocalStorage.writeAtomically(snapshotsDir, marker, IsoTimestamps.format(now))
+        file
+    }
 
-    fun hasRawCloudBackup(): Boolean =
-        synchronized(lock) {
-            File(snapshotsDir, RAW_CLOUD_BACKUP_FILE).exists()
-        }
+    fun hasRawCloudBackup(): Boolean = synchronized(lock) {
+        File(snapshotsDir, RAW_CLOUD_BACKUP_FILE).exists()
+    }
 
-    fun clear() =
-        synchronized(lock) {
-            snapshotsDir.listFiles()?.forEach { it.delete() }
-        }
+    fun clear() = synchronized(lock) {
+        snapshotsDir.listFiles()?.forEach { it.delete() }
+    }
 
     private fun readIndexLocked(): List<SnapshotMeta> {
         if (!indexFile.exists()) return emptyList()
@@ -135,11 +129,11 @@ class LocalSnapshotStore(
                     reason = reason,
                     hash = hash,
                     summary =
-                        StoreSummary(
-                            expenses = sum?.get("expenses")?.jsonPrimitive?.intOrNull ?: 0,
-                            payments = sum?.get("payments")?.jsonPrimitive?.intOrNull ?: 0,
-                            incomeEvents = sum?.get("incomeEvents")?.jsonPrimitive?.intOrNull ?: 0,
-                        ),
+                    StoreSummary(
+                        expenses = sum?.get("expenses")?.jsonPrimitive?.intOrNull ?: 0,
+                        payments = sum?.get("payments")?.jsonPrimitive?.intOrNull ?: 0,
+                        incomeEvents = sum?.get("incomeEvents")?.jsonPrimitive?.intOrNull ?: 0,
+                    ),
                 )
             }
         }.getOrDefault(emptyList())

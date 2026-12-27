@@ -159,13 +159,13 @@ class GoldenParityTest {
         val paydayStore =
             baseStore.copy(
                 finance =
-                    baseStore.finance.copy(
-                        budgetCycle =
-                            dev.jesusmolano.expenselog.core.model.BudgetCycleSetting(
-                                dev.jesusmolano.expenselog.core.model.BudgetCycleAnchor.PAYDAY,
-                                "2026-01-01T00:00:00.000Z",
-                            ),
+                baseStore.finance.copy(
+                    budgetCycle =
+                    dev.jesusmolano.expenselog.core.model.BudgetCycleSetting(
+                        dev.jesusmolano.expenselog.core.model.BudgetCycleAnchor.PAYDAY,
+                        "2026-01-01T00:00:00.000Z",
                     ),
+                ),
             )
         val paydayCycle = BudgetCycles.resolve(paydayStore.finance)
 
@@ -270,19 +270,19 @@ class GoldenParityTest {
                 createdAt = "2026-09-01T00:00:00.000Z",
                 updatedAt = "2026-10-10T00:00:00.000Z",
                 extras =
-                    buildJsonObject {
-                        put("bankSource", "bbva")
-                        put("cardLast4", "4321")
-                    },
+                buildJsonObject {
+                    put("bankSource", "bbva")
+                    put("cardLast4", "4321")
+                },
             )
         val activeMerged =
             StoreMerge.merge(
                 normalizedLocal.copy(
                     finance =
-                        normalizedLocal.finance.copy(
-                            balanceAccounts =
-                                normalizedLocal.finance.balanceAccounts + ("acc-active" to activeAcc),
-                        ),
+                    normalizedLocal.finance.copy(
+                        balanceAccounts =
+                        normalizedLocal.finance.balanceAccounts + ("acc-active" to activeAcc),
+                    ),
                 ),
                 cloudStore,
                 today,

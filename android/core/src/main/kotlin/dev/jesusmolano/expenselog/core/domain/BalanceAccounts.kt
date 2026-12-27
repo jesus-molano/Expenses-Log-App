@@ -57,14 +57,13 @@ object BalanceAccounts {
         return BalanceAccount(name = "", role = BalanceAccountRole.BILLS, order = 0, createdAt = "", updatedAt = "")
     }
 
-    fun implicitPrimaryAccount(): BalanceAccount =
-        BalanceAccount(
-            name = "",
-            role = BalanceAccountRole.BILLS,
-            order = 0,
-            createdAt = IsoTimestamps.EPOCH,
-            updatedAt = IsoTimestamps.EPOCH,
-        )
+    fun implicitPrimaryAccount(): BalanceAccount = BalanceAccount(
+        name = "",
+        role = BalanceAccountRole.BILLS,
+        order = 0,
+        createdAt = IsoTimestamps.EPOCH,
+        updatedAt = IsoTimestamps.EPOCH,
+    )
 
     fun isOpen(
         finance: FinanceStore,
@@ -90,11 +89,10 @@ object BalanceAccounts {
     fun activeEntries(
         finance: FinanceStore,
         accountId: String = PRIMARY_ACCOUNT_ID,
-    ): List<BalanceEntry> =
-        checkinsOf(finance, accountId)
-            .filterValues { it.deletedAt == null }
-            .map { (date, checkin) -> BalanceEntry(date, checkin.amount) }
-            .sortedBy { it.date }
+    ): List<BalanceEntry> = checkinsOf(finance, accountId)
+        .filterValues { it.deletedAt == null }
+        .map { (date, checkin) -> BalanceEntry(date, checkin.amount) }
+        .sortedBy { it.date }
 
     fun trend(entries: List<BalanceEntry>): BalanceTrend? {
         val latest = entries.lastOrNull() ?: return null
@@ -123,19 +121,17 @@ object BalanceAccounts {
 
     fun nextOrder(finance: FinanceStore): Int = maxOf(finance.balanceAccounts.values.maxOfOrNull { it.order } ?: 0, 0) + 1
 
-    fun roleLabel(role: BalanceAccountRole): String =
-        when (role) {
-            BalanceAccountRole.BILLS -> "Recibos"
-            BalanceAccountRole.SAVINGS -> "Ahorro"
-            BalanceAccountRole.SPENDING -> "Día a día"
-        }
+    fun roleLabel(role: BalanceAccountRole): String = when (role) {
+        BalanceAccountRole.BILLS -> "Recibos"
+        BalanceAccountRole.SAVINGS -> "Ahorro"
+        BalanceAccountRole.SPENDING -> "Día a día"
+    }
 
-    fun displayName(account: BalanceAccountView): String =
-        account.name.ifBlank {
-            when (account.role) {
-                BalanceAccountRole.BILLS -> "Cuenta de recibos"
-                BalanceAccountRole.SAVINGS -> "Cuenta de ahorro"
-                BalanceAccountRole.SPENDING -> "Cuenta del día a día"
-            }
+    fun displayName(account: BalanceAccountView): String = account.name.ifBlank {
+        when (account.role) {
+            BalanceAccountRole.BILLS -> "Cuenta de recibos"
+            BalanceAccountRole.SAVINGS -> "Cuenta de ahorro"
+            BalanceAccountRole.SPENDING -> "Cuenta del día a día"
         }
+    }
 }

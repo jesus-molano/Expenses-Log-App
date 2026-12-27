@@ -164,7 +164,7 @@ object ExpenseCapture {
                 (
                     baseRule.frequency == RecurrenceFrequency.CUSTOM &&
                         (baseRule.unit == CustomRecurrenceUnit.DAY || baseRule.unit == CustomRecurrenceUnit.WEEK)
-                )
+                    )
 
         val startDate: String
         val dueDay: Int
@@ -218,19 +218,19 @@ object ExpenseCapture {
 
         return CapturedDraft(
             draft =
-                DraftExpense(
-                    name = name,
-                    description =
-                        item.description
-                            ?.trim()
-                            ?.take(240)
-                            .orEmpty(),
-                    amount = amount,
-                    categoryName = categoryName,
-                    startDate = startDate,
-                    dueDay = dueDay,
-                    recurrence = rule,
-                ),
+            DraftExpense(
+                name = name,
+                description =
+                item.description
+                    ?.trim()
+                    ?.take(240)
+                    .orEmpty(),
+                amount = amount,
+                categoryName = categoryName,
+                startDate = startDate,
+                dueDay = dueDay,
+                recurrence = rule,
+            ),
             missingFields = missing,
             inferredFields = inferred.toList(),
         )

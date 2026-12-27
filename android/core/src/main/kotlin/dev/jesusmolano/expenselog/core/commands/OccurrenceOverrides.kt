@@ -37,12 +37,11 @@ data class OverridePatch(
 )
 
 object OccurrenceOverrides {
-    private fun statusRank(status: OccurrenceStatus): Int =
-        when (status) {
-            OccurrenceStatus.DUE -> 0
-            OccurrenceStatus.SKIPPED -> 1
-            OccurrenceStatus.PAID -> 2
-        }
+    private fun statusRank(status: OccurrenceStatus): Int = when (status) {
+        OccurrenceStatus.DUE -> 0
+        OccurrenceStatus.SKIPPED -> 1
+        OccurrenceStatus.PAID -> 2
+    }
 
     fun upsert(
         store: ExpenseStore,
@@ -89,11 +88,11 @@ object OccurrenceOverrides {
                 reminderDismissedChargeDate = nextDismissedCharge,
                 updatedAt = now,
                 statusUpdatedAt =
-                    if (statusChanged) {
-                        now
-                    } else {
-                        existing?.statusUpdatedAt ?: existing?.updatedAt ?: Overrides.NO_STATUS_DECISION
-                    },
+                if (statusChanged) {
+                    now
+                } else {
+                    existing?.statusUpdatedAt ?: existing?.updatedAt ?: Overrides.NO_STATUS_DECISION
+                },
                 extras = existing?.extras ?: dev.jesusmolano.expenselog.core.model.EmptyJsonObject,
             )
 
@@ -113,10 +112,9 @@ object OccurrenceOverrides {
     fun scheduleChanged(
         previous: ExpenseTemplate,
         next: ExpenseTemplate,
-    ): Boolean =
-        previous.dueDay != next.dueDay ||
-            previous.startDate != next.startDate ||
-            previous.recurrence != next.recurrence
+    ): Boolean = previous.dueDay != next.dueDay ||
+        previous.startDate != next.startDate ||
+        previous.recurrence != next.recurrence
 
     fun rekeyOverridesForTemplateChange(
         store: ExpenseStore,

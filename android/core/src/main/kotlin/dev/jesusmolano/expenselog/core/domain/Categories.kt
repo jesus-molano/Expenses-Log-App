@@ -173,11 +173,10 @@ object Categories {
     fun usage(
         store: ExpenseStore,
         categoryId: String,
-    ): CategoryUsage =
-        CategoryUsage(
-            templates = store.templates.count { it.categoryId == categoryId },
-            occurrences = store.overrides.count { it.categoryId == categoryId },
-        )
+    ): CategoryUsage = CategoryUsage(
+        templates = store.templates.count { it.categoryId == categoryId },
+        occurrences = store.overrides.count { it.categoryId == categoryId },
+    )
 
     fun resolveCategoryName(
         label: String,

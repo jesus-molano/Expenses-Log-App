@@ -116,16 +116,15 @@ object Finance {
         tombstones: List<String>,
         monthId: String,
         updatedAt: String,
-    ): Boolean =
-        tombstones.any { tombstone ->
-            val at = tombstone.indexOf('@')
-            if (at < 0) {
-                false
-            } else {
-                val scope = tombstone.substring(0, at)
-                (scope == "*" || scope == monthId) && updatedAt <= tombstone.substring(at + 1)
-            }
+    ): Boolean = tombstones.any { tombstone ->
+        val at = tombstone.indexOf('@')
+        if (at < 0) {
+            false
+        } else {
+            val scope = tombstone.substring(0, at)
+            (scope == "*" || scope == monthId) && updatedAt <= tombstone.substring(at + 1)
         }
+    }
 
     fun getMonthlySavingsTarget(
         finance: FinanceStore,
@@ -174,12 +173,11 @@ object Finance {
     fun planPhaseFor(
         monthId: String,
         activeMonthId: String,
-    ): PlanPhase =
-        when {
-            monthId == activeMonthId -> PlanPhase.CURRENT
-            monthId < activeMonthId -> PlanPhase.REGISTERED
-            else -> PlanPhase.PROJECTED
-        }
+    ): PlanPhase = when {
+        monthId == activeMonthId -> PlanPhase.CURRENT
+        monthId < activeMonthId -> PlanPhase.REGISTERED
+        else -> PlanPhase.PROJECTED
+    }
 
     fun buildMonthlyMoneyPlan(
         monthId: String,
@@ -275,11 +273,9 @@ object Finance {
         )
     }
 
-    fun paidAmount(occurrence: ExpenseOccurrence): Double =
-        occurrence.override?.amountPaid ?: occurrence.record?.amountPaid ?: occurrence.template.amount
+    fun paidAmount(occurrence: ExpenseOccurrence): Double = occurrence.override?.amountPaid ?: occurrence.record?.amountPaid ?: occurrence.template.amount
 
-    fun occurrenceAmount(occurrence: ExpenseOccurrence): Double =
-        if (occurrence.status == OccurrenceStatus.PAID) paidAmount(occurrence) else occurrence.template.amount
+    fun occurrenceAmount(occurrence: ExpenseOccurrence): Double = if (occurrence.status == OccurrenceStatus.PAID) paidAmount(occurrence) else occurrence.template.amount
 
     fun occurrenceRecordId(
         templateId: String,
@@ -308,7 +304,7 @@ object Finance {
         return (
             dynamic.filter { "${it.template.id}:${it.occurrenceDate.take(7)}" !in recordedTemplateMonths } +
                 records
-        ).sortedWith(compareBy({ it.dueDate }, { it.sortOrder }))
+            ).sortedWith(compareBy({ it.dueDate }, { it.sortOrder }))
     }
 
     fun occurrencesDueBetween(
@@ -409,21 +405,21 @@ object Finance {
         return ExpenseOccurrence(
             id = "${record.templateId}:${record.occurrenceDate}",
             template =
-                ExpenseTemplate(
-                    id = record.templateId,
-                    userId = record.userId,
-                    name = effectiveRecord.name,
-                    description = record.description,
-                    amount = effectiveRecord.plannedAmount,
-                    currency = record.currency,
-                    categoryId = effectiveRecord.categoryId,
-                    startDate = record.occurrenceDate,
-                    dueDay = record.occurrenceDate.takeLast(2).toIntOrNull() ?: 1,
-                    recurrence = RecurrenceRule(RecurrenceFrequency.ONCE),
-                    active = false,
-                    createdAt = record.createdAt,
-                    updatedAt = effectiveRecord.updatedAt,
-                ),
+            ExpenseTemplate(
+                id = record.templateId,
+                userId = record.userId,
+                name = effectiveRecord.name,
+                description = record.description,
+                amount = effectiveRecord.plannedAmount,
+                currency = record.currency,
+                categoryId = effectiveRecord.categoryId,
+                startDate = record.occurrenceDate,
+                dueDay = record.occurrenceDate.takeLast(2).toIntOrNull() ?: 1,
+                recurrence = RecurrenceRule(RecurrenceFrequency.ONCE),
+                active = false,
+                createdAt = record.createdAt,
+                updatedAt = effectiveRecord.updatedAt,
+            ),
             occurrenceDate = record.occurrenceDate,
             dueDate = dueDate,
             estimatedChargeDate = estimate.date,
@@ -435,27 +431,25 @@ object Finance {
         )
     }
 
-    fun earliestOccurrenceDate(store: ExpenseStore): String? =
-        (
-            store.templates.map { it.startDate } +
-                store.overrides.map { it.occurrenceDate } +
-                store.occurrenceRecords.map { it.occurrenceDate }
+    fun earliestOccurrenceDate(store: ExpenseStore): String? = (
+        store.templates.map { it.startDate } +
+            store.overrides.map { it.occurrenceDate } +
+            store.occurrenceRecords.map { it.occurrenceDate }
         ).filter { it.isNotEmpty() }.minOrNull()
 
-    fun hasUserData(store: ExpenseStore): Boolean =
-        store.templates.isNotEmpty() ||
-            store.overrides.isNotEmpty() ||
-            store.occurrenceRecords.isNotEmpty() ||
-            store.finance.incomeEvents.isNotEmpty() ||
-            store.finance.monthlySalary.isNotEmpty() ||
-            store.finance.monthlySavingsTargets.isNotEmpty() ||
-            store.finance.savingsEntries.values
-                .any { it.deletedAt == null } ||
-            store.finance.salaryExtraPays.isNotEmpty() ||
-            store.finance.salaryReceipts.isNotEmpty() ||
-            store.finance.balanceCheckins.isNotEmpty() ||
-            store.finance.balanceAccounts.isNotEmpty() ||
-            store.finance.accountCheckins.isNotEmpty()
+    fun hasUserData(store: ExpenseStore): Boolean = store.templates.isNotEmpty() ||
+        store.overrides.isNotEmpty() ||
+        store.occurrenceRecords.isNotEmpty() ||
+        store.finance.incomeEvents.isNotEmpty() ||
+        store.finance.monthlySalary.isNotEmpty() ||
+        store.finance.monthlySavingsTargets.isNotEmpty() ||
+        store.finance.savingsEntries.values
+            .any { it.deletedAt == null } ||
+        store.finance.salaryExtraPays.isNotEmpty() ||
+        store.finance.salaryReceipts.isNotEmpty() ||
+        store.finance.balanceCheckins.isNotEmpty() ||
+        store.finance.balanceAccounts.isNotEmpty() ||
+        store.finance.accountCheckins.isNotEmpty()
 
     fun createIncomeEvent(
         name: String,
@@ -463,16 +457,15 @@ object Finance {
         receivedAt: String,
         note: String? = null,
         now: String = IsoTimestamps.now(),
-    ): IncomeEvent =
-        IncomeEvent(
-            id = "evt-${UUID.randomUUID()}",
-            userId = "demo",
-            name = name.trim().ifEmpty { "Ingreso extra" },
-            amount = amount,
-            currency = "EUR",
-            receivedAt = receivedAt,
-            note = note?.trim()?.takeIf { it.isNotEmpty() },
-            createdAt = now,
-            updatedAt = now,
-        )
+    ): IncomeEvent = IncomeEvent(
+        id = "evt-${UUID.randomUUID()}",
+        userId = "demo",
+        name = name.trim().ifEmpty { "Ingreso extra" },
+        amount = amount,
+        currency = "EUR",
+        receivedAt = receivedAt,
+        note = note?.trim()?.takeIf { it.isNotEmpty() },
+        createdAt = now,
+        updatedAt = now,
+    )
 }

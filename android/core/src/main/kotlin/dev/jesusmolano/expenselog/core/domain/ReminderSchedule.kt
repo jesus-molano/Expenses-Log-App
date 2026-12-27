@@ -81,8 +81,7 @@ object ReminderSchedule {
         return unit == CustomRecurrenceUnit.YEAR || (unit == CustomRecurrenceUnit.MONTH && interval >= 3)
     }
 
-    fun leadDayOptions(rule: RecurrenceRule): List<Int> =
-        if (isLongCycleRecurrence(rule)) LONG_CYCLE_FORM_LEAD_DAYS else SHORT_CYCLE_LEAD_DAYS
+    fun leadDayOptions(rule: RecurrenceRule): List<Int> = if (isLongCycleRecurrence(rule)) LONG_CYCLE_FORM_LEAD_DAYS else SHORT_CYCLE_LEAD_DAYS
 
     fun snapLeadDays(
         rule: RecurrenceRule,
@@ -101,11 +100,11 @@ object ReminderSchedule {
         return ResolvedReminder(
             enabled = preferences.defaultEnabled,
             daysBeforeCharge =
-                if (isLongCycleRecurrence(template.recurrence)) {
-                    preferences.longCycleDaysBefore
-                } else {
-                    preferences.defaultDaysBefore
-                },
+            if (isLongCycleRecurrence(template.recurrence)) {
+                preferences.longCycleDaysBefore
+            } else {
+                preferences.defaultDaysBefore
+            },
             fromTemplate = false,
         )
     }
@@ -122,24 +121,23 @@ object ReminderSchedule {
         daysUntilCharge: Int,
         leadDays: Int,
         preferences: ReminderPreferences,
-    ): ReminderStage? =
-        when {
-            daysUntilCharge == 0 && preferences.onChargeDay -> {
-                ReminderStage.CHARGE_DAY
-            }
-
-            daysUntilCharge in 0..leadDays -> {
-                ReminderStage.BEFORE
-            }
-
-            daysUntilCharge < 0 && daysUntilCharge >= -CHARGE_CHECK_WINDOW_DAYS && preferences.askIfCharged -> {
-                ReminderStage.CHARGE_CHECK
-            }
-
-            else -> {
-                null
-            }
+    ): ReminderStage? = when {
+        daysUntilCharge == 0 && preferences.onChargeDay -> {
+            ReminderStage.CHARGE_DAY
         }
+
+        daysUntilCharge in 0..leadDays -> {
+            ReminderStage.BEFORE
+        }
+
+        daysUntilCharge < 0 && daysUntilCharge >= -CHARGE_CHECK_WINDOW_DAYS && preferences.askIfCharged -> {
+            ReminderStage.CHARGE_CHECK
+        }
+
+        else -> {
+            null
+        }
+    }
 
     fun buildOccurrenceReminders(
         store: ExpenseStore,

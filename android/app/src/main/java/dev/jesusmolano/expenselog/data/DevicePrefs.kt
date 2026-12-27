@@ -23,12 +23,11 @@ enum class HapticLevel(
     STRONG("strong", "Firme"),
     ;
 
-    fun allows(kind: HapticKind): Boolean =
-        when (this) {
-            OFF -> false
-            SOFT -> kind in SOFT_KINDS
-            NORMAL, STRONG -> true
-        }
+    fun allows(kind: HapticKind): Boolean = when (this) {
+        OFF -> false
+        SOFT -> kind in SOFT_KINDS
+        NORMAL, STRONG -> true
+    }
 
     val firmTicks: Boolean get() = this == STRONG
     val lightTicks: Boolean get() = this == SOFT

@@ -202,25 +202,24 @@ object ExpenseCommands {
             templates = store.templates.filter { it.id != templateId },
             overrides = store.overrides.filter { it.templateId != templateId },
             deleted =
-                store.deleted.copy(
-                    templates = (store.deleted.templates + templateId).distinct(),
-                    overrides = (store.deleted.overrides + ovrIds).distinct(),
-                ),
+            store.deleted.copy(
+                templates = (store.deleted.templates + templateId).distinct(),
+                overrides = (store.deleted.overrides + ovrIds).distinct(),
+            ),
         )
     }
 
-    fun clearExpenses(store: ExpenseStore): ExpenseStore =
-        store.copy(
-            categories = emptyList(),
-            templates = emptyList(),
-            overrides = emptyList(),
-            deleted =
-                store.deleted.copy(
-                    categories = (store.deleted.categories + store.categories.map { it.id }).distinct(),
-                    templates = (store.deleted.templates + store.templates.map { it.id }).distinct(),
-                    overrides = (store.deleted.overrides + store.overrides.map { it.id }).distinct(),
-                ),
-        )
+    fun clearExpenses(store: ExpenseStore): ExpenseStore = store.copy(
+        categories = emptyList(),
+        templates = emptyList(),
+        overrides = emptyList(),
+        deleted =
+        store.deleted.copy(
+            categories = (store.deleted.categories + store.categories.map { it.id }).distinct(),
+            templates = (store.deleted.templates + store.templates.map { it.id }).distinct(),
+            overrides = (store.deleted.overrides + store.overrides.map { it.id }).distinct(),
+        ),
+    )
 
     fun captureUndoSnapshot(
         store: ExpenseStore,
@@ -252,11 +251,11 @@ object ExpenseCommands {
             result =
                 result.copy(
                     templates =
-                        if (currentTemplate != null) {
-                            result.templates.map { if (it.id == previousTemplate.id) previousTemplate.copy(updatedAt = nextStamp) else it }
-                        } else {
-                            result.templates + previousTemplate.copy(updatedAt = nextStamp)
-                        },
+                    if (currentTemplate != null) {
+                        result.templates.map { if (it.id == previousTemplate.id) previousTemplate.copy(updatedAt = nextStamp) else it }
+                    } else {
+                        result.templates + previousTemplate.copy(updatedAt = nextStamp)
+                    },
                     deleted = result.deleted.copy(templates = result.deleted.templates.filter { it != previousTemplate.id }),
                 )
         }
@@ -271,9 +270,9 @@ object ExpenseCommands {
                 result.copy(
                     overrides = result.overrides.filter { Overrides.occurrenceKeyOf(it) != Overrides.occurrenceKeyOf(key) } + restored,
                     deleted =
-                        result.deleted.copy(
-                            overrides = result.deleted.overrides.filter { it != previousOvr.id && it != overrideId },
-                        ),
+                    result.deleted.copy(
+                        overrides = result.deleted.overrides.filter { it != previousOvr.id && it != overrideId },
+                    ),
                 )
         }
         for (key in snapshot.overrideKeysToNeutralize) {
@@ -295,9 +294,9 @@ object ExpenseCommands {
                 result.copy(
                     overrides = result.overrides.filter { Overrides.occurrenceKeyOf(it) != Overrides.occurrenceKeyOf(key) } + neutral,
                     deleted =
-                        result.deleted.copy(
-                            overrides = result.deleted.overrides.filter { it != overrideId && it != current?.id },
-                        ),
+                    result.deleted.copy(
+                        overrides = result.deleted.overrides.filter { it != overrideId && it != current?.id },
+                    ),
                 )
         }
         return result
@@ -383,64 +382,60 @@ object ExpenseCommands {
         occurrences: List<ExpenseOccurrence>,
         now: String = IsoTimestamps.now(),
         paidAtFor: (ExpenseOccurrence) -> String = { now },
-    ): ExpenseStore =
-        occurrences
-            .filter { it.status != OccurrenceStatus.PAID }
-            .fold(store) { acc, occ ->
-                OccurrenceOverrides.upsert(
-                    acc,
-                    OccurrenceKey(occ.template.id, occ.occurrenceDate),
-                    OverridePatch(
-                        setStatus = true,
-                        status = OccurrenceStatus.PAID,
-                        setPaidAt = true,
-                        paidAt = paidAtFor(occ),
-                        setAmountPaid = true,
-                        amountPaid = occ.template.amount,
-                    ),
-                    now = now,
-                )
-            }
+    ): ExpenseStore = occurrences
+        .filter { it.status != OccurrenceStatus.PAID }
+        .fold(store) { acc, occ ->
+            OccurrenceOverrides.upsert(
+                acc,
+                OccurrenceKey(occ.template.id, occ.occurrenceDate),
+                OverridePatch(
+                    setStatus = true,
+                    status = OccurrenceStatus.PAID,
+                    setPaidAt = true,
+                    paidAt = paidAtFor(occ),
+                    setAmountPaid = true,
+                    amountPaid = occ.template.amount,
+                ),
+                now = now,
+            )
+        }
 
     fun skipOccurrences(
         store: ExpenseStore,
         occurrences: List<ExpenseOccurrence>,
         now: String = IsoTimestamps.now(),
-    ): ExpenseStore =
-        occurrences
-            .filter { it.status != OccurrenceStatus.SKIPPED }
-            .fold(store) { acc, occ ->
-                OccurrenceOverrides.upsert(
-                    acc,
-                    OccurrenceKey(occ.template.id, occ.occurrenceDate),
-                    OverridePatch(setStatus = true, status = OccurrenceStatus.SKIPPED),
-                    now = now,
-                )
-            }
+    ): ExpenseStore = occurrences
+        .filter { it.status != OccurrenceStatus.SKIPPED }
+        .fold(store) { acc, occ ->
+            OccurrenceOverrides.upsert(
+                acc,
+                OccurrenceKey(occ.template.id, occ.occurrenceDate),
+                OverridePatch(setStatus = true, status = OccurrenceStatus.SKIPPED),
+                now = now,
+            )
+        }
 
     fun skipOccurrence(
         store: ExpenseStore,
         occurrence: ExpenseOccurrence,
         now: String = IsoTimestamps.now(),
-    ): ExpenseStore =
-        OccurrenceOverrides.upsert(
-            store,
-            OccurrenceKey(occurrence.template.id, occurrence.occurrenceDate),
-            OverridePatch(setStatus = true, status = OccurrenceStatus.SKIPPED),
-            now = now,
-        )
+    ): ExpenseStore = OccurrenceOverrides.upsert(
+        store,
+        OccurrenceKey(occurrence.template.id, occurrence.occurrenceDate),
+        OverridePatch(setStatus = true, status = OccurrenceStatus.SKIPPED),
+        now = now,
+    )
 
     fun restoreOccurrence(
         store: ExpenseStore,
         occurrence: ExpenseOccurrence,
         now: String = IsoTimestamps.now(),
-    ): ExpenseStore =
-        OccurrenceOverrides.upsert(
-            store,
-            OccurrenceKey(occurrence.template.id, occurrence.occurrenceDate),
-            OverridePatch(setStatus = true, status = OccurrenceStatus.DUE),
-            now = now,
-        )
+    ): ExpenseStore = OccurrenceOverrides.upsert(
+        store,
+        OccurrenceKey(occurrence.template.id, occurrence.occurrenceDate),
+        OverridePatch(setStatus = true, status = OccurrenceStatus.DUE),
+        now = now,
+    )
 
     fun moveOccurrence(
         store: ExpenseStore,
@@ -522,18 +517,18 @@ object ExpenseCommands {
                 status = effectiveStatus,
                 setAmountPaid = patch.amountPaid != null || patch.status == OccurrenceStatus.DUE,
                 amountPaid =
-                    when {
-                        effectiveStatus != OccurrenceStatus.PAID -> null
-                        patch.amountPaid != null -> MoneyMath.roundCents(patch.amountPaid)
-                        else -> occurrence.override?.amountPaid
-                    },
+                when {
+                    effectiveStatus != OccurrenceStatus.PAID -> null
+                    patch.amountPaid != null -> MoneyMath.roundCents(patch.amountPaid)
+                    else -> occurrence.override?.amountPaid
+                },
                 setPaidAt = patch.paidAt != null || patch.status == OccurrenceStatus.DUE,
                 paidAt =
-                    when {
-                        effectiveStatus != OccurrenceStatus.PAID -> null
-                        paidAtResolved != null -> paidAtResolved
-                        else -> occurrence.override?.paidAt ?: IsoTimestamps.format(now)
-                    },
+                when {
+                    effectiveStatus != OccurrenceStatus.PAID -> null
+                    paidAtResolved != null -> paidAtResolved
+                    else -> occurrence.override?.paidAt ?: IsoTimestamps.format(now)
+                },
                 setNote = patch.note != null,
                 note = patch.note?.trim()?.takeIf { it.isNotEmpty() },
             )
@@ -555,19 +550,18 @@ object ExpenseCommands {
         store: ExpenseStore,
         occurrence: ExpenseOccurrence,
         now: String = IsoTimestamps.now(),
-    ): ExpenseStore =
-        OccurrenceOverrides.upsert(
-            store,
-            OccurrenceKey(occurrence.template.id, occurrence.occurrenceDate),
-            OverridePatch(
-                setReminderDismissedAt = true,
-                reminderDismissedAt = now,
-                setReminderDismissedChargeDate = true,
-                reminderDismissedChargeDate = occurrence.estimatedChargeDate,
-            ),
-            defaultStatus = occurrence.status,
-            now = now,
-        )
+    ): ExpenseStore = OccurrenceOverrides.upsert(
+        store,
+        OccurrenceKey(occurrence.template.id, occurrence.occurrenceDate),
+        OverridePatch(
+            setReminderDismissedAt = true,
+            reminderDismissedAt = now,
+            setReminderDismissedChargeDate = true,
+            reminderDismissedChargeDate = occurrence.estimatedChargeDate,
+        ),
+        defaultStatus = occurrence.status,
+        now = now,
+    )
 
     fun moveOccurrenceSeries(
         store: ExpenseStore,

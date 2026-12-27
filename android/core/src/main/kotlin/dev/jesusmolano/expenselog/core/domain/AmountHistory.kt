@@ -48,11 +48,10 @@ object AmountHistory {
         fromDate: String,
         toDate: String,
         language: AppLanguage = AppLanguage.ES,
-    ): List<ExpenseOccurrence> =
-        Finance
-            .generateStoreOccurrences(store, fromDate, toDate, language)
-            .filter { it.template.id == templateId }
-            .sortedWith(newestFirst)
+    ): List<ExpenseOccurrence> = Finance
+        .generateStoreOccurrences(store, fromDate, toDate, language)
+        .filter { it.template.id == templateId }
+        .sortedWith(newestFirst)
 
     fun suggestedPaidAmount(
         store: ExpenseStore,

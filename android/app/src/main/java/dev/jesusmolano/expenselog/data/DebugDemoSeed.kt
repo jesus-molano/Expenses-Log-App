@@ -209,27 +209,27 @@ object DebugDemoSeed {
         store =
             store.copy(
                 finance =
-                    store.finance.copy(
-                        balanceCheckins =
-                            mapOf(
-                                today.toString() to BalanceCheckin(1420.50, nowIso),
-                            ),
-                        balanceAccounts =
-                            mapOf(
-                                "acc-ahorro" to
-                                    BalanceAccount(
-                                        name = "Cuenta remunerada",
-                                        role = BalanceAccountRole.SAVINGS,
-                                        order = 1,
-                                        createdAt = nowIso,
-                                        updatedAt = nowIso,
-                                    ),
-                            ),
-                        accountCheckins =
-                            mapOf(
-                                "acc-ahorro:$today" to BalanceCheckin(6450.0, nowIso),
+                store.finance.copy(
+                    balanceCheckins =
+                    mapOf(
+                        today.toString() to BalanceCheckin(1420.50, nowIso),
+                    ),
+                    balanceAccounts =
+                    mapOf(
+                        "acc-ahorro" to
+                            BalanceAccount(
+                                name = "Cuenta remunerada",
+                                role = BalanceAccountRole.SAVINGS,
+                                order = 1,
+                                createdAt = nowIso,
+                                updatedAt = nowIso,
                             ),
                     ),
+                    accountCheckins =
+                    mapOf(
+                        "acc-ahorro:$today" to BalanceCheckin(6450.0, nowIso),
+                    ),
+                ),
             )
         return StoreNormalization.normalize(store, today, migrateSavingsToEntries = true)
     }

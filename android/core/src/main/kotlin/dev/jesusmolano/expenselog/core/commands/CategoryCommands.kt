@@ -48,9 +48,9 @@ object CategoryCommands {
         if (nextName == prev.name && nextTone == prev.tone) return store
         return store.copy(
             categories =
-                store.categories.map {
-                    if (it.id == categoryId) it.copy(name = nextName, tone = nextTone, updatedAt = now) else it
-                },
+            store.categories.map {
+                if (it.id == categoryId) it.copy(name = nextName, tone = nextTone, updatedAt = now) else it
+            },
         )
     }
 
@@ -75,29 +75,29 @@ object CategoryCommands {
         val target = withRepl.categories.firstOrNull { it.id == targetId } ?: return store
         return withRepl.copy(
             templates =
-                withRepl.templates.map {
-                    if (it.categoryId ==
-                        categoryId
-                    ) {
-                        it.copy(categoryId = target.id, updatedAt = now)
-                    } else {
-                        it
-                    }
-                },
+            withRepl.templates.map {
+                if (it.categoryId ==
+                    categoryId
+                ) {
+                    it.copy(categoryId = target.id, updatedAt = now)
+                } else {
+                    it
+                }
+            },
             overrides =
-                withRepl.overrides.map {
-                    if (it.categoryId ==
-                        categoryId
-                    ) {
-                        it.copy(categoryId = target.id, updatedAt = now)
-                    } else {
-                        it
-                    }
-                },
+            withRepl.overrides.map {
+                if (it.categoryId ==
+                    categoryId
+                ) {
+                    it.copy(categoryId = target.id, updatedAt = now)
+                } else {
+                    it
+                }
+            },
             occurrenceRecords =
-                withRepl.occurrenceRecords.map {
-                    if (it.categoryId == categoryId) it.copy(categoryId = target.id, categoryName = target.name, updatedAt = now) else it
-                },
+            withRepl.occurrenceRecords.map {
+                if (it.categoryId == categoryId) it.copy(categoryId = target.id, categoryName = target.name, updatedAt = now) else it
+            },
         )
     }
 }
@@ -146,13 +146,13 @@ object BackupCommands {
                     } else {
                         emptyList()
                     }
-            ).toSet()
+                ).toSet()
         val blockedTemplates = (current.deleted.templates + if (scope == BackupScope.ALL) file.deleted.templates else emptyList()).toSet()
         val blockedRecords =
             (
                 current.deleted.occurrenceRecords +
                     if (scope == BackupScope.ALL) file.deleted.occurrenceRecords else emptyList()
-            ).toSet()
+                ).toSet()
         val blockedIncome =
             (
                 current.deleted.incomeEvents +
@@ -163,7 +163,7 @@ object BackupCommands {
                     } else {
                         emptyList()
                     }
-            ).toSet()
+                ).toSet()
 
         val catRemap = file.categories.filter { it.id in blockedCategories }.associate { it.id to "${it.id}$suffix" }
         val tplRemap =
@@ -229,34 +229,34 @@ object BackupCommands {
                     monthlySavingsContributions = base.monthlySavingsContributions.mapValues { it.value.copy(updatedAt = stamp) },
                     savingsEntries = base.savingsEntries.mapValues { it.value.copy(updatedAt = stamp) },
                     monthClosures =
-                        current.finance.monthClosures
-                            .filterKeys { it !in base.monthClosures }
-                            .mapValues { it.value.copy(reopenedAt = stamp, updatedAt = stamp) } +
-                            base.monthClosures.mapValues { it.value.copy(updatedAt = stamp) },
+                    current.finance.monthClosures
+                        .filterKeys { it !in base.monthClosures }
+                        .mapValues { it.value.copy(reopenedAt = stamp, updatedAt = stamp) } +
+                        base.monthClosures.mapValues { it.value.copy(updatedAt = stamp) },
                     budgetCycle =
-                        base.budgetCycle?.copy(updatedAt = stamp)
-                            ?: current.finance.budgetCycle?.let { BudgetCycleSetting(BudgetCycleAnchor.CALENDAR, stamp) },
+                    base.budgetCycle?.copy(updatedAt = stamp)
+                        ?: current.finance.budgetCycle?.let { BudgetCycleSetting(BudgetCycleAnchor.CALENDAR, stamp) },
                     balanceCheckins =
-                        current.finance.balanceCheckins
-                            .filterKeys { it !in base.balanceCheckins }
-                            .mapValues { it.value.copy(deletedAt = stamp, updatedAt = stamp) } +
-                            base.balanceCheckins.mapValues { it.value.copy(updatedAt = stamp) },
+                    current.finance.balanceCheckins
+                        .filterKeys { it !in base.balanceCheckins }
+                        .mapValues { it.value.copy(deletedAt = stamp, updatedAt = stamp) } +
+                        base.balanceCheckins.mapValues { it.value.copy(updatedAt = stamp) },
                     accountCheckins =
-                        current.finance.accountCheckins
-                            .filterKeys { it !in base.accountCheckins }
-                            .mapValues { it.value.copy(deletedAt = stamp, updatedAt = stamp) } +
-                            base.accountCheckins.mapValues { it.value.copy(updatedAt = stamp) },
+                    current.finance.accountCheckins
+                        .filterKeys { it !in base.accountCheckins }
+                        .mapValues { it.value.copy(deletedAt = stamp, updatedAt = stamp) } +
+                        base.accountCheckins.mapValues { it.value.copy(updatedAt = stamp) },
                     balanceAccounts =
-                        current.finance.balanceAccounts
-                            .filterKeys { it !in base.balanceAccounts }
-                            .mapValues { (_, acc) -> if (acc.deletedAt != null) acc else acc.copy(deletedAt = stamp, updatedAt = stamp) } +
-                            base.balanceAccounts.mapValues { it.value.copy(updatedAt = stamp) },
+                    current.finance.balanceAccounts
+                        .filterKeys { it !in base.balanceAccounts }
+                        .mapValues { (_, acc) -> if (acc.deletedAt != null) acc else acc.copy(deletedAt = stamp, updatedAt = stamp) } +
+                        base.balanceAccounts.mapValues { it.value.copy(updatedAt = stamp) },
                     salaryExtraPays = base.salaryExtraPays.mapValues { it.value.copy(updatedAt = stamp) },
                     salaryReceipts =
-                        current.finance.salaryReceipts
-                            .filterKeys { it !in base.salaryReceipts }
-                            .mapValues { it.value.copy(undone = true, updatedAt = stamp) } +
-                            base.salaryReceipts.mapValues { it.value.copy(updatedAt = stamp) },
+                    current.finance.salaryReceipts
+                        .filterKeys { it !in base.salaryReceipts }
+                        .mapValues { it.value.copy(undone = true, updatedAt = stamp) } +
+                        base.salaryReceipts.mapValues { it.value.copy(updatedAt = stamp) },
                 )
             } else {
                 current.finance
@@ -276,15 +276,15 @@ object BackupCommands {
                 templates = templates,
                 overrides = importedOverrides + neutralOverrides,
                 occurrenceRecords =
-                    file.occurrenceRecords.map { r ->
-                        val nextTpl = tplRemap[r.templateId] ?: r.templateId
-                        r.copy(
-                            id = Finance.occurrenceRecordId(nextTpl, r.occurrenceDate),
-                            templateId = nextTpl,
-                            categoryId = catRemap[r.categoryId] ?: r.categoryId,
-                            updatedAt = stamp,
-                        )
-                    },
+                file.occurrenceRecords.map { r ->
+                    val nextTpl = tplRemap[r.templateId] ?: r.templateId
+                    r.copy(
+                        id = Finance.occurrenceRecordId(nextTpl, r.occurrenceDate),
+                        templateId = nextTpl,
+                        categoryId = catRemap[r.categoryId] ?: r.categoryId,
+                        updatedAt = stamp,
+                    )
+                },
                 finance = finance,
                 deleted = current.deleted,
                 preferences = prefs,
@@ -303,28 +303,28 @@ object BackupCommands {
                 categories = (current.deleted.categories + current.categories.map { it.id }).distinct().filter { it !in keptCat },
                 templates = (current.deleted.templates + current.templates.map { it.id }).distinct().filter { it !in keptTpl },
                 overrides =
-                    (current.deleted.overrides + current.overrides.filter { it.templateId !in keptTpl }.map { it.id }).distinct().filter {
-                        it !in
-                            keptOvr
-                    },
+                (current.deleted.overrides + current.overrides.filter { it.templateId !in keptTpl }.map { it.id }).distinct().filter {
+                    it !in
+                        keptOvr
+                },
                 occurrenceRecords = (current.deleted.occurrenceRecords + currentRecIds).distinct().filter { it !in keptRec },
                 incomeEvents =
-                    if (scope == BackupScope.ALL) {
-                        (current.deleted.incomeEvents + current.finance.incomeEvents.map { it.id }).distinct().filter { it !in keptInc }
-                    } else {
-                        current.deleted.incomeEvents
-                    },
+                if (scope == BackupScope.ALL) {
+                    (current.deleted.incomeEvents + current.finance.incomeEvents.map { it.id }).distinct().filter { it !in keptInc }
+                } else {
+                    current.deleted.incomeEvents
+                },
                 monthlySalary =
-                    if (scope == BackupScope.ALL) {
-                        (
-                            current.deleted.monthlySalary +
-                                current.finance.monthlySalary.keys
-                                    .filter { it !in finance.monthlySalary }
-                                    .map { Finance.salaryClearedTombstone(stamp, it) }
+                if (scope == BackupScope.ALL) {
+                    (
+                        current.deleted.monthlySalary +
+                            current.finance.monthlySalary.keys
+                                .filter { it !in finance.monthlySalary }
+                                .map { Finance.salaryClearedTombstone(stamp, it) }
                         ).distinct()
-                    } else {
-                        current.deleted.monthlySalary
-                    },
+                } else {
+                    current.deleted.monthlySalary
+                },
             )
         return StoreNormalization.normalize(
             base.copy(occurrenceRecords = records, deleted = deleted),

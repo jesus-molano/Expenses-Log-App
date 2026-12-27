@@ -88,20 +88,20 @@ object StoreNormalization {
                 templates = templates,
                 overrides = overrides,
                 finance =
-                    store.finance.copy(
-                        monthlySavingsTargets = targets,
-                        monthlySavingsContributions = contributions,
-                        savingsEntries = savingsEntries,
-                        balanceCheckins = balanceCheckins,
-                        accountCheckins = accountCheckins,
-                        balanceAccounts = balanceAccounts,
-                        budgetCycle = store.finance.budgetCycle?.takeIf { IsoTimestamps.isValid(it.updatedAt) },
-                    ),
+                store.finance.copy(
+                    monthlySavingsTargets = targets,
+                    monthlySavingsContributions = contributions,
+                    savingsEntries = savingsEntries,
+                    balanceCheckins = balanceCheckins,
+                    accountCheckins = accountCheckins,
+                    balanceAccounts = balanceAccounts,
+                    budgetCycle = store.finance.budgetCycle?.takeIf { IsoTimestamps.isValid(it.updatedAt) },
+                ),
                 preferences =
-                    store.preferences.copy(
-                        language = AppLanguage.normalize(store.preferences.language.wire),
-                        reminders = reminders,
-                    ),
+                store.preferences.copy(
+                    language = AppLanguage.normalize(store.preferences.language.wire),
+                    reminders = reminders,
+                ),
             )
         return Finance.materializeClosedOccurrenceRecords(
             base,
@@ -257,18 +257,17 @@ object StoreNormalization {
         )
     }
 
-    private fun normalizeReminders(r: ReminderPreferences): ReminderPreferences =
-        r.copy(
-            defaultDaysBefore = ReminderSchedule.clampLeadDays(r.defaultDaysBefore, ReminderSchedule.DEFAULT_PREFERENCES.defaultDaysBefore),
-            longCycleDaysBefore =
-                ReminderSchedule.clampLeadDays(
-                    r.longCycleDaysBefore,
-                    ReminderSchedule.DEFAULT_PREFERENCES.longCycleDaysBefore,
-                ),
-            pushHour = r.pushHour.coerceIn(0, 23),
-            timeZone = if (Calendar.isValidTimeZone(r.timeZone)) r.timeZone else Calendar.APP_TIME_ZONE,
-            updatedAt = if (IsoTimestamps.isValid(r.updatedAt)) r.updatedAt else IsoTimestamps.EPOCH,
-        )
+    private fun normalizeReminders(r: ReminderPreferences): ReminderPreferences = r.copy(
+        defaultDaysBefore = ReminderSchedule.clampLeadDays(r.defaultDaysBefore, ReminderSchedule.DEFAULT_PREFERENCES.defaultDaysBefore),
+        longCycleDaysBefore =
+        ReminderSchedule.clampLeadDays(
+            r.longCycleDaysBefore,
+            ReminderSchedule.DEFAULT_PREFERENCES.longCycleDaysBefore,
+        ),
+        pushHour = r.pushHour.coerceIn(0, 23),
+        timeZone = if (Calendar.isValidTimeZone(r.timeZone)) r.timeZone else Calendar.APP_TIME_ZONE,
+        updatedAt = if (IsoTimestamps.isValid(r.updatedAt)) r.updatedAt else IsoTimestamps.EPOCH,
+    )
 
     fun assignOwner(
         store: ExpenseStore,
@@ -281,13 +280,13 @@ object StoreNormalization {
             overrides = store.overrides.map { it.copy(userId = userId) },
             occurrenceRecords = store.occurrenceRecords.map { it.copy(userId = userId) },
             finance =
-                store.finance.copy(
-                    incomeEvents = store.finance.incomeEvents.map { it.copy(userId = userId) },
-                    monthlySavingsContributions =
-                        store.finance.monthlySavingsContributions.mapValues { (_, c) ->
-                            c.copy(userId = userId)
-                        },
-                ),
+            store.finance.copy(
+                incomeEvents = store.finance.incomeEvents.map { it.copy(userId = userId) },
+                monthlySavingsContributions =
+                store.finance.monthlySavingsContributions.mapValues { (_, c) ->
+                    c.copy(userId = userId)
+                },
+            ),
         )
     }
 

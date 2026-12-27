@@ -7,11 +7,10 @@ object TextFold {
     private val diacritics = Regex("\\p{InCombiningDiacriticalMarks}+")
     private val nonWord = Regex("[^\\p{L}\\p{N}]+")
 
-    fun fold(value: String): String =
-        diacritics
-            .replace(Normalizer.normalize(value, Normalizer.Form.NFD), "")
-            .lowercase(Locale.ROOT)
-            .trim()
+    fun fold(value: String): String = diacritics
+        .replace(Normalizer.normalize(value, Normalizer.Form.NFD), "")
+        .lowercase(Locale.ROOT)
+        .trim()
 
     fun hasWord(
         foldedText: String,

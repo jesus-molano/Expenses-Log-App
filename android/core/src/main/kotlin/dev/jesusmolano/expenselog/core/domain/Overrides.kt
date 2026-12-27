@@ -27,25 +27,23 @@ object Overrides {
 
     fun occurrenceKeyOf(key: OccurrenceKey): String = "${key.templateId}:${key.occurrenceDate}"
 
-    private fun statusRank(status: OccurrenceStatus): Int =
-        when (status) {
-            OccurrenceStatus.DUE -> 0
-            OccurrenceStatus.SKIPPED -> 1
-            OccurrenceStatus.PAID -> 2
-        }
+    private fun statusRank(status: OccurrenceStatus): Int = when (status) {
+        OccurrenceStatus.DUE -> 0
+        OccurrenceStatus.SKIPPED -> 1
+        OccurrenceStatus.PAID -> 2
+    }
 
-    fun isNeutralOverride(override: ExpenseOccurrenceOverride): Boolean =
-        override.status == OccurrenceStatus.DUE &&
-            override.dueDate == null &&
-            override.sortOrder == null &&
-            override.name == null &&
-            override.amount == null &&
-            override.categoryId == null &&
-            override.paidAt == null &&
-            override.amountPaid == null &&
-            override.note == null &&
-            override.reminderDismissedAt == null &&
-            override.reminderDismissedChargeDate == null
+    fun isNeutralOverride(override: ExpenseOccurrenceOverride): Boolean = override.status == OccurrenceStatus.DUE &&
+        override.dueDate == null &&
+        override.sortOrder == null &&
+        override.name == null &&
+        override.amount == null &&
+        override.categoryId == null &&
+        override.paidAt == null &&
+        override.amountPaid == null &&
+        override.note == null &&
+        override.reminderDismissedAt == null &&
+        override.reminderDismissedChargeDate == null
 
     fun statusChangedBetween(
         previous: ExpenseOccurrenceOverride?,

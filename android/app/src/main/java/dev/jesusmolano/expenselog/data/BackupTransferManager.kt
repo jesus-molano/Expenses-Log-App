@@ -33,57 +33,54 @@ class BackupTransferManager(
         uri: Uri,
         store: ExpenseStore,
         now: Instant = Instant.now(),
-    ): Result<Unit> =
-        runCatching {
-            val content = BackupFile.buildJsonBackup(store, now)
-            writeText(uri, content)
-        }
+    ): Result<Unit> = runCatching {
+        val content = BackupFile.buildJsonBackup(store, now)
+        writeText(uri, content)
+    }
 
     fun exportCsv(
         uri: Uri,
         store: ExpenseStore,
         today: LocalDate = LocalDate.now(),
-    ): Result<Unit> =
-        runCatching {
-            val content = StoreCsv.storeToCsv(store, today, AppLanguage.ES)
-            writeText(uri, content)
-        }
+    ): Result<Unit> = runCatching {
+        val content = StoreCsv.storeToCsv(store, today, AppLanguage.ES)
+        writeText(uri, content)
+    }
 
     fun previewImport(
         uri: Uri,
         currentStore: ExpenseStore,
         today: LocalDate = LocalDate.now(),
-    ): Result<BackupImportPreview> =
-        runCatching {
-            val raw = readText(uri)
-            val trimmed = raw.trimStart()
-            if (trimmed.startsWith("{")) {
-                val parsed = BackupFile.parse("backup.json", raw, today)
-                val normalized = StoreNormalization.normalize(parsed.store, today, migrateSavingsToEntries = true)
-                BackupImportPreview(
-                    format = BackupFormat.JSON,
-                    incomingStore = normalized,
-                    templateCount = normalized.templates.size,
-                    overrideCount = normalized.overrides.size,
-                    savingsEntryCount =
-                        normalized.finance.savingsEntries.values
-                            .count { it.deletedAt == null },
-                )
-            } else {
-                val imported = StoreCsv.csvToStore(raw, today, current = currentStore)
-                val normalized = StoreNormalization.normalize(imported.store, today, migrateSavingsToEntries = true)
-                BackupImportPreview(
-                    format = BackupFormat.CSV,
-                    incomingStore = normalized,
-                    templateCount = normalized.templates.size,
-                    overrideCount = normalized.overrides.size,
-                    savingsEntryCount =
-                        normalized.finance.savingsEntries.values
-                            .count { it.deletedAt == null },
-                    skippedCsvRows = imported.skippedRows,
-                )
-            }
+    ): Result<BackupImportPreview> = runCatching {
+        val raw = readText(uri)
+        val trimmed = raw.trimStart()
+        if (trimmed.startsWith("{")) {
+            val parsed = BackupFile.parse("backup.json", raw, today)
+            val normalized = StoreNormalization.normalize(parsed.store, today, migrateSavingsToEntries = true)
+            BackupImportPreview(
+                format = BackupFormat.JSON,
+                incomingStore = normalized,
+                templateCount = normalized.templates.size,
+                overrideCount = normalized.overrides.size,
+                savingsEntryCount =
+                normalized.finance.savingsEntries.values
+                    .count { it.deletedAt == null },
+            )
+        } else {
+            val imported = StoreCsv.csvToStore(raw, today, current = currentStore)
+            val normalized = StoreNormalization.normalize(imported.store, today, migrateSavingsToEntries = true)
+            BackupImportPreview(
+                format = BackupFormat.CSV,
+                incomingStore = normalized,
+                templateCount = normalized.templates.size,
+                overrideCount = normalized.overrides.size,
+                savingsEntryCount =
+                normalized.finance.savingsEntries.values
+                    .count { it.deletedAt == null },
+                skippedCsvRows = imported.skippedRows,
+            )
         }
+    }
 
     private fun writeText(
         uri: Uri,

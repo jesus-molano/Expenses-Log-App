@@ -52,62 +52,59 @@ class StoreLocalStorage(
     private val storeFile = File(storeDir, FILE_NAME)
     private val lock = Any()
 
-    fun read(today: LocalDate = LocalDate.now()): LocalStoreReadResult =
-        synchronized(lock) {
-            if (!storeFile.exists()) return LocalStoreReadResult.Empty
-            return try {
-                val raw = storeFile.readText(Charsets.UTF_8)
-                val obj = StoreCodec.decodeJsonObject(raw)
-                val storeObj = obj["store"]?.jsonObject ?: return quarantine()
-                val normalized =
-                    StoreNormalization.normalizeJson(
-                        storeObj,
-                        today = today,
-                        migrateSavingsToEntries = true,
-                    )
-                val ownerId =
-                    obj["ownerId"]
-                        ?.takeUnless { it is JsonNull }
-                        ?.let { (it as? JsonPrimitive)?.contentOrNull }
-                        ?.takeIf { it.isNotBlank() }
-                val dirty = (obj["dirty"] as? JsonPrimitive)?.booleanOrNull ?: false
-                val revision =
-                    obj["revision"]
-                        ?.takeUnless { it is JsonNull }
-                        ?.let { (it as? JsonPrimitive)?.longOrNull }
-                LocalStoreReadResult.Loaded(
-                    LocalStoreEnvelope(
-                        store = normalized,
-                        ownerId = ownerId,
-                        dirty = dirty,
-                        revision = revision,
-                    ),
+    fun read(today: LocalDate = LocalDate.now()): LocalStoreReadResult = synchronized(lock) {
+        if (!storeFile.exists()) return LocalStoreReadResult.Empty
+        return try {
+            val raw = storeFile.readText(Charsets.UTF_8)
+            val obj = StoreCodec.decodeJsonObject(raw)
+            val storeObj = obj["store"]?.jsonObject ?: return quarantine()
+            val normalized =
+                StoreNormalization.normalizeJson(
+                    storeObj,
+                    today = today,
+                    migrateSavingsToEntries = true,
                 )
-            } catch (_: Exception) {
-                quarantine()
-            }
+            val ownerId =
+                obj["ownerId"]
+                    ?.takeUnless { it is JsonNull }
+                    ?.let { (it as? JsonPrimitive)?.contentOrNull }
+                    ?.takeIf { it.isNotBlank() }
+            val dirty = (obj["dirty"] as? JsonPrimitive)?.booleanOrNull ?: false
+            val revision =
+                obj["revision"]
+                    ?.takeUnless { it is JsonNull }
+                    ?.let { (it as? JsonPrimitive)?.longOrNull }
+            LocalStoreReadResult.Loaded(
+                LocalStoreEnvelope(
+                    store = normalized,
+                    ownerId = ownerId,
+                    dirty = dirty,
+                    revision = revision,
+                ),
+            )
+        } catch (_: Exception) {
+            quarantine()
         }
+    }
 
-    fun write(envelope: LocalStoreEnvelope) =
-        synchronized(lock) {
-            storeDir.mkdirs()
-            val payload =
-                buildJsonObject {
-                    put("store", StoreCodec.toJsonObject(envelope.store))
-                    envelope.ownerId?.let { put("ownerId", it) } ?: put("ownerId", JsonNull)
-                    put("dirty", envelope.dirty)
-                    envelope.revision?.let { put("revision", it) } ?: put("revision", JsonNull)
-                }
-            val bytes = StoreCodec.encodeJsonObject(payload)
-            writeAtomically(storeDir, storeFile, bytes)
-        }
-
-    fun clear() =
-        synchronized(lock) {
-            if (storeFile.exists()) {
-                storeFile.delete()
+    fun write(envelope: LocalStoreEnvelope) = synchronized(lock) {
+        storeDir.mkdirs()
+        val payload =
+            buildJsonObject {
+                put("store", StoreCodec.toJsonObject(envelope.store))
+                envelope.ownerId?.let { put("ownerId", it) } ?: put("ownerId", JsonNull)
+                put("dirty", envelope.dirty)
+                envelope.revision?.let { put("revision", it) } ?: put("revision", JsonNull)
             }
+        val bytes = StoreCodec.encodeJsonObject(payload)
+        writeAtomically(storeDir, storeFile, bytes)
+    }
+
+    fun clear() = synchronized(lock) {
+        if (storeFile.exists()) {
+            storeFile.delete()
         }
+    }
 
     private fun quarantine(): LocalStoreReadResult.RecoveredFromCorrupt {
         storeDir.mkdirs()

@@ -109,9 +109,8 @@ object BudgetMonth {
         openMonthId: String,
         cycle: BudgetCycle = BudgetCycle.Calendar,
         today: String? = null,
-    ): Boolean =
-        occurrence.status == OccurrenceStatus.DUE ||
-            occurrence.dueDate >= occurrenceMoveRange(openMonthId, cycle, today).min
+    ): Boolean = occurrence.status == OccurrenceStatus.DUE ||
+        occurrence.dueDate >= occurrenceMoveRange(openMonthId, cycle, today).min
 
     fun monthCloseStatus(
         occurrences: List<ExpenseOccurrence>,
@@ -163,10 +162,9 @@ object BudgetMonth {
         monthId: String,
         today: String,
         payday: Int?,
-    ): Boolean =
-        BudgetCycles.cyclePayday(cycle, monthId) == null &&
-            payday != null &&
-            today >= paydayDate(today.take(7), payday)
+    ): Boolean = BudgetCycles.cyclePayday(cycle, monthId) == null &&
+        payday != null &&
+        today >= paydayDate(today.take(7), payday)
 
     fun salaryPromptFor(
         finance: FinanceStore,
@@ -237,7 +235,7 @@ object BudgetMonth {
             (
                 selectCarryOverOccurrences(store, today, language, monthId, cycle, allOpenCarryOver) +
                     Finance.occurrencesDueBetween(store, BudgetCycles.periodRange(monthId, cycle).start, payday, language)
-            ).filter { occurrence ->
+                ).filter { occurrence ->
                 occurrence.status == OccurrenceStatus.DUE &&
                     occurrence.estimatedChargeDate < payday &&
                     seenIds.add(occurrence.id)
@@ -321,10 +319,10 @@ object BudgetMonth {
                                             store.finance.monthClosures,
                                             BudgetCycles.periodIdOf(occurrence.dueDate, cycle),
                                         )
-                                )
-                        ) ||
+                                    )
+                            ) ||
                             (occurrence.status == OccurrenceStatus.PAID && paidOn(occurrence) == today)
-                    )
+                        )
             }
     }
 
@@ -372,16 +370,16 @@ object BudgetMonth {
             activeMonthId = resolveActiveMonth(today, store.finance.monthClosures, cycle),
             nextMonthId = nextMonthId,
             closeStatus =
-                monthCloseStatus(
-                    Finance.occurrencesDueBetween(
-                        store,
-                        BudgetCycles.periodRange(calendarMonthId, cycle).start,
-                        BudgetCycles.periodRange(nextMonthId, cycle).end,
-                        language,
-                    ),
-                    calendarMonthId,
-                    cycle,
+            monthCloseStatus(
+                Finance.occurrencesDueBetween(
+                    store,
+                    BudgetCycles.periodRange(calendarMonthId, cycle).start,
+                    BudgetCycles.periodRange(nextMonthId, cycle).end,
+                    language,
                 ),
+                calendarMonthId,
+                cycle,
+            ),
             payday = BudgetCycles.configuredPayday(store.finance, calendarMonthId),
             cycle = cycle,
         )
@@ -390,19 +388,18 @@ object BudgetMonth {
     fun paymentSettlesMonth(
         context: MonthContext,
         occurrence: ExpenseOccurrence,
-    ): Boolean =
-        occurrence.status == OccurrenceStatus.DUE &&
-            BudgetCycles.periodIdOf(occurrence.dueDate, context.cycle) == context.calendarMonthId &&
-            context.closeStatus.pendingCount == 1 &&
-            shouldSuggestAdvance(
-                status =
-                    context.closeStatus.copy(
-                        pendingCount = 0,
-                        pendingTotal = 0.0,
-                        paidCount = context.closeStatus.paidCount + 1,
-                    ),
-                today = context.today,
-                payday = context.payday,
-                cycle = context.cycle,
-            )
+    ): Boolean = occurrence.status == OccurrenceStatus.DUE &&
+        BudgetCycles.periodIdOf(occurrence.dueDate, context.cycle) == context.calendarMonthId &&
+        context.closeStatus.pendingCount == 1 &&
+        shouldSuggestAdvance(
+            status =
+            context.closeStatus.copy(
+                pendingCount = 0,
+                pendingTotal = 0.0,
+                paidCount = context.closeStatus.paidCount + 1,
+            ),
+            today = context.today,
+            payday = context.payday,
+            cycle = context.cycle,
+        )
 }

@@ -73,19 +73,18 @@ class Phase2LogicTest {
         closures: Map<String, MonthClosure> = emptyMap(),
         overrides: List<ExpenseOccurrenceOverride> = emptyList(),
         records: List<ExpenseOccurrenceRecord> = emptyList(),
-    ): ExpenseStore =
-        ExpenseStore(
-            schemaVersion = 3,
-            templates = listOf(rentTemplate, powerTemplate),
-            overrides = overrides,
-            occurrenceRecords = records,
-            finance =
-                FinanceStore(
-                    monthClosures = closures,
-                    monthlySalary =
-                        mapOf("2026-01" to MonthlySalarySettings(amount = 1000.0, dayOfMonth = 28, updatedAt = "2026-01-01T00:00:00.000Z")),
-                ),
-        )
+    ): ExpenseStore = ExpenseStore(
+        schemaVersion = 3,
+        templates = listOf(rentTemplate, powerTemplate),
+        overrides = overrides,
+        occurrenceRecords = records,
+        finance =
+        FinanceStore(
+            monthClosures = closures,
+            monthlySalary =
+            mapOf("2026-01" to MonthlySalarySettings(amount = 1000.0, dayOfMonth = 28, updatedAt = "2026-01-01T00:00:00.000Z")),
+        ),
+    )
 
     @Test
     fun carryOverIncludesAllOpenPriorMonthsExcludesClosedAndTotalsMatch() {
@@ -142,12 +141,12 @@ class Phase2LogicTest {
                 store = store,
                 occurrence = octPower,
                 patch =
-                    OccurrenceEditPatch(
-                        dueDate = "2026-10-20",
-                        name = "Luz",
-                        amount = 58.0,
-                        categoryId = "cat-home",
-                    ),
+                OccurrenceEditPatch(
+                    dueDate = "2026-10-20",
+                    name = "Luz",
+                    amount = 58.0,
+                    categoryId = "cat-home",
+                ),
                 today = "2026-10-15",
                 now = Instant.parse("2026-10-15T10:00:00.000Z"),
             )

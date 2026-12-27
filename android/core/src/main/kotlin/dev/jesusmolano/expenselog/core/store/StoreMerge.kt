@@ -91,47 +91,47 @@ object StoreMerge {
                 templates = mergeLatestById(cloud.templates, local.templates, finalDeleted.templates, { it.id }, { it.updatedAt }),
                 overrides = Overrides.dedupeOverrides(cloud.overrides + local.overrides, finalDeleted.overrides),
                 occurrenceRecords =
-                    mergeLatestById(cloud.occurrenceRecords, local.occurrenceRecords, finalDeleted.occurrenceRecords, {
+                mergeLatestById(cloud.occurrenceRecords, local.occurrenceRecords, finalDeleted.occurrenceRecords, {
+                    it.id
+                }, { it.updatedAt }),
+                finance =
+                cloud.finance.copy(
+                    incomeEvents =
+                    mergeLatestById(cloud.finance.incomeEvents, local.finance.incomeEvents, finalDeleted.incomeEvents, {
                         it.id
                     }, { it.updatedAt }),
-                finance =
-                    cloud.finance.copy(
-                        incomeEvents =
-                            mergeLatestById(cloud.finance.incomeEvents, local.finance.incomeEvents, finalDeleted.incomeEvents, {
-                                it.id
-                            }, { it.updatedAt }),
-                        monthlySalary =
-                            mergeMonthlyMap(cloud.finance.monthlySalary, local.finance.monthlySalary) { it.updatedAt }
-                                .filterNot { (monthId, salary) ->
-                                    Finance.isSalaryCleared(finalDeleted.monthlySalary, monthId, salary.updatedAt.orEmpty())
-                                },
-                        monthlySavingsTargets =
-                            mergeMonthlyMap(
-                                cloud.finance.monthlySavingsTargets,
-                                local.finance.monthlySavingsTargets,
-                            ) { it.updatedAt },
-                        monthlySavingsContributions = mergedContributions,
-                        savingsEntries = finalSavingsEntries,
-                        monthClosures = mergeMonthlyMap(cloud.finance.monthClosures, local.finance.monthClosures) { it.updatedAt },
-                        budgetCycle =
-                            local.finance.budgetCycle?.let { latestUpdated(cloud.finance.budgetCycle, it) { bc -> bc.updatedAt } }
-                                ?: cloud.finance.budgetCycle,
-                        balanceCheckins = mergeMonthlyMap(cloud.finance.balanceCheckins, local.finance.balanceCheckins) { it.updatedAt },
-                        balanceAccounts = mergeAccounts(cloud.finance.balanceAccounts, local.finance.balanceAccounts),
-                        accountCheckins = mergeMonthlyMap(cloud.finance.accountCheckins, local.finance.accountCheckins) { it.updatedAt },
-                        salaryExtraPays = mergeMonthlyMap(cloud.finance.salaryExtraPays, local.finance.salaryExtraPays) { it.updatedAt },
-                        salaryReceipts = mergeMonthlyMap(cloud.finance.salaryReceipts, local.finance.salaryReceipts) { it.updatedAt },
-                        extras = mergeJsonExtras(cloud.finance.extras, local.finance.extras),
-                    ),
+                    monthlySalary =
+                    mergeMonthlyMap(cloud.finance.monthlySalary, local.finance.monthlySalary) { it.updatedAt }
+                        .filterNot { (monthId, salary) ->
+                            Finance.isSalaryCleared(finalDeleted.monthlySalary, monthId, salary.updatedAt.orEmpty())
+                        },
+                    monthlySavingsTargets =
+                    mergeMonthlyMap(
+                        cloud.finance.monthlySavingsTargets,
+                        local.finance.monthlySavingsTargets,
+                    ) { it.updatedAt },
+                    monthlySavingsContributions = mergedContributions,
+                    savingsEntries = finalSavingsEntries,
+                    monthClosures = mergeMonthlyMap(cloud.finance.monthClosures, local.finance.monthClosures) { it.updatedAt },
+                    budgetCycle =
+                    local.finance.budgetCycle?.let { latestUpdated(cloud.finance.budgetCycle, it) { bc -> bc.updatedAt } }
+                        ?: cloud.finance.budgetCycle,
+                    balanceCheckins = mergeMonthlyMap(cloud.finance.balanceCheckins, local.finance.balanceCheckins) { it.updatedAt },
+                    balanceAccounts = mergeAccounts(cloud.finance.balanceAccounts, local.finance.balanceAccounts),
+                    accountCheckins = mergeMonthlyMap(cloud.finance.accountCheckins, local.finance.accountCheckins) { it.updatedAt },
+                    salaryExtraPays = mergeMonthlyMap(cloud.finance.salaryExtraPays, local.finance.salaryExtraPays) { it.updatedAt },
+                    salaryReceipts = mergeMonthlyMap(cloud.finance.salaryReceipts, local.finance.salaryReceipts) { it.updatedAt },
+                    extras = mergeJsonExtras(cloud.finance.extras, local.finance.extras),
+                ),
                 deleted = finalDeleted,
                 preferences =
-                    local.preferences.copy(
-                        reminders =
-                            local.preferences.reminders?.let {
-                                latestUpdated(cloud.preferences.reminders, it) { r -> r.updatedAt }
-                            } ?: cloud.preferences.reminders,
-                        extras = mergeJsonExtras(cloud.preferences.extras, local.preferences.extras),
-                    ),
+                local.preferences.copy(
+                    reminders =
+                    local.preferences.reminders?.let {
+                        latestUpdated(cloud.preferences.reminders, it) { r -> r.updatedAt }
+                    } ?: cloud.preferences.reminders,
+                    extras = mergeJsonExtras(cloud.preferences.extras, local.preferences.extras),
+                ),
                 extras = mergeJsonExtras(cloud.extras, local.extras),
             )
         return merged
@@ -140,17 +140,16 @@ object StoreMerge {
     private fun mergeDeleted(
         cloud: DeletedIds,
         local: DeletedIds,
-    ): DeletedIds =
-        DeletedIds(
-            categories = (cloud.categories + local.categories).distinct(),
-            templates = (cloud.templates + local.templates).distinct(),
-            overrides = (cloud.overrides + local.overrides).distinct(),
-            incomeEvents = (cloud.incomeEvents + local.incomeEvents).distinct(),
-            occurrenceRecords = (cloud.occurrenceRecords + local.occurrenceRecords).distinct(),
-            savingsContributions = (cloud.savingsContributions + local.savingsContributions).distinct(),
-            monthlySalary = (cloud.monthlySalary + local.monthlySalary).distinct(),
-            extras = mergeJsonExtras(cloud.extras, local.extras),
-        )
+    ): DeletedIds = DeletedIds(
+        categories = (cloud.categories + local.categories).distinct(),
+        templates = (cloud.templates + local.templates).distinct(),
+        overrides = (cloud.overrides + local.overrides).distinct(),
+        incomeEvents = (cloud.incomeEvents + local.incomeEvents).distinct(),
+        occurrenceRecords = (cloud.occurrenceRecords + local.occurrenceRecords).distinct(),
+        savingsContributions = (cloud.savingsContributions + local.savingsContributions).distinct(),
+        monthlySalary = (cloud.monthlySalary + local.monthlySalary).distinct(),
+        extras = mergeJsonExtras(cloud.extras, local.extras),
+    )
 
     private fun <T> mergeMonthlyMap(
         cloud: Map<String, T>,

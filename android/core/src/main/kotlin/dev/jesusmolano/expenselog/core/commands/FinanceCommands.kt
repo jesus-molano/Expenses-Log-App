@@ -34,25 +34,25 @@ object FinanceCommands {
         val stamp = IsoTimestamps.format(now)
         return store.copy(
             finance =
-                store.finance.copy(
-                    monthlySalary =
-                        store.finance.monthlySalary + (
-                            id to
-                                MonthlySalarySettings(
-                                    amount = maxOf(MoneyMath.roundCents(salaryAmount), 0.0),
-                                    dayOfMonth = salaryDay.coerceIn(1, 31),
-                                    updatedAt = stamp,
-                                )
-                        ),
-                    monthlySavingsTargets =
-                        store.finance.monthlySavingsTargets + (
-                            id to
-                                MonthlySavingsTarget(
-                                    amount = maxOf(MoneyMath.roundCents(savingsTarget), 0.0),
-                                    updatedAt = stamp,
-                                )
-                        ),
-                ),
+            store.finance.copy(
+                monthlySalary =
+                store.finance.monthlySalary + (
+                    id to
+                        MonthlySalarySettings(
+                            amount = maxOf(MoneyMath.roundCents(salaryAmount), 0.0),
+                            dayOfMonth = salaryDay.coerceIn(1, 31),
+                            updatedAt = stamp,
+                        )
+                    ),
+                monthlySavingsTargets =
+                store.finance.monthlySavingsTargets + (
+                    id to
+                        MonthlySavingsTarget(
+                            amount = maxOf(MoneyMath.roundCents(savingsTarget), 0.0),
+                            updatedAt = stamp,
+                        )
+                    ),
+            ),
         )
     }
 
@@ -102,12 +102,12 @@ object FinanceCommands {
         val stamp = IsoTimestamps.format(now)
         return store.copy(
             finance =
-                store.finance.copy(
-                    monthlySavingsTargets =
-                        store.finance.monthlySavingsTargets + (
-                            id to MonthlySavingsTarget(maxOf(MoneyMath.roundCents(target), 0.0), stamp)
-                        ),
-                ),
+            store.finance.copy(
+                monthlySavingsTargets =
+                store.finance.monthlySavingsTargets + (
+                    id to MonthlySavingsTarget(maxOf(MoneyMath.roundCents(target), 0.0), stamp)
+                    ),
+            ),
         )
     }
 
@@ -251,12 +251,12 @@ object FinanceCommands {
         val stamp = IsoTimestamps.format(now)
         return store.copy(
             finance =
-                store.finance.copy(
-                    salaryExtraPays =
-                        store.finance.salaryExtraPays + (
-                            id to SalaryExtraPaySettings(cleanMonths, cleanAmount, stamp)
-                        ),
-                ),
+            store.finance.copy(
+                salaryExtraPays =
+                store.finance.salaryExtraPays + (
+                    id to SalaryExtraPaySettings(cleanMonths, cleanAmount, stamp)
+                    ),
+            ),
         )
     }
 
@@ -272,12 +272,12 @@ object FinanceCommands {
         val prev = store.finance.salaryReceipts[id]
         return store.copy(
             finance =
-                store.finance.copy(
-                    salaryReceipts =
-                        store.finance.salaryReceipts + (
-                            id to SalaryReceipt(MoneyMath.roundCents(amount), receivedOn, IsoTimestamps.after(prev?.updatedAt, now))
-                        ),
-                ),
+            store.finance.copy(
+                salaryReceipts =
+                store.finance.salaryReceipts + (
+                    id to SalaryReceipt(MoneyMath.roundCents(amount), receivedOn, IsoTimestamps.after(prev?.updatedAt, now))
+                    ),
+            ),
         )
     }
 
@@ -291,12 +291,12 @@ object FinanceCommands {
         if (prev.undone == true) return store
         return store.copy(
             finance =
-                store.finance.copy(
-                    salaryReceipts =
-                        store.finance.salaryReceipts + (
-                            id to prev.copy(undone = true, updatedAt = IsoTimestamps.after(prev.updatedAt, now))
-                        ),
-                ),
+            store.finance.copy(
+                salaryReceipts =
+                store.finance.salaryReceipts + (
+                    id to prev.copy(undone = true, updatedAt = IsoTimestamps.after(prev.updatedAt, now))
+                    ),
+            ),
         )
     }
 
@@ -314,11 +314,10 @@ object FinanceCommands {
     fun deleteIncomeEvent(
         store: ExpenseStore,
         eventId: String,
-    ): ExpenseStore =
-        store.copy(
-            finance = store.finance.copy(incomeEvents = store.finance.incomeEvents.filter { it.id != eventId }),
-            deleted = store.deleted.copy(incomeEvents = (store.deleted.incomeEvents + eventId).distinct()),
-        )
+    ): ExpenseStore = store.copy(
+        finance = store.finance.copy(incomeEvents = store.finance.incomeEvents.filter { it.id != eventId }),
+        deleted = store.deleted.copy(incomeEvents = (store.deleted.incomeEvents + eventId).distinct()),
+    )
 
     fun closeMonth(
         store: ExpenseStore,
@@ -341,9 +340,9 @@ object FinanceCommands {
         val stamp = IsoTimestamps.after(lastClosureChange(prev), now)
         return store.copy(
             finance =
-                store.finance.copy(
-                    monthClosures = store.finance.monthClosures + (monthId to prev.copy(reopenedAt = stamp, updatedAt = stamp)),
-                ),
+            store.finance.copy(
+                monthClosures = store.finance.monthClosures + (monthId to prev.copy(reopenedAt = stamp, updatedAt = stamp)),
+            ),
         )
     }
 
@@ -361,9 +360,9 @@ object FinanceCommands {
         if ((current?.anchor ?: BudgetCycleAnchor.CALENDAR) == anchor) return store
         return store.copy(
             finance =
-                store.finance.copy(
-                    budgetCycle = BudgetCycleSetting(anchor, IsoTimestamps.after(current?.updatedAt, now)),
-                ),
+            store.finance.copy(
+                budgetCycle = BudgetCycleSetting(anchor, IsoTimestamps.after(current?.updatedAt, now)),
+            ),
         )
     }
 
@@ -378,10 +377,10 @@ object FinanceCommands {
         val existing = store.finance.balanceCheckins[date]
         return store.copy(
             finance =
-                store.finance.copy(
-                    balanceCheckins =
-                        store.finance.balanceCheckins + (date to BalanceCheckin(rounded, IsoTimestamps.after(existing?.updatedAt, now))),
-                ),
+            store.finance.copy(
+                balanceCheckins =
+                store.finance.balanceCheckins + (date to BalanceCheckin(rounded, IsoTimestamps.after(existing?.updatedAt, now))),
+            ),
         )
     }
 
@@ -395,9 +394,9 @@ object FinanceCommands {
         val stamp = IsoTimestamps.after(existing.updatedAt, now)
         return store.copy(
             finance =
-                store.finance.copy(
-                    balanceCheckins = store.finance.balanceCheckins + (date to existing.copy(deletedAt = stamp, updatedAt = stamp)),
-                ),
+            store.finance.copy(
+                balanceCheckins = store.finance.balanceCheckins + (date to existing.copy(deletedAt = stamp, updatedAt = stamp)),
+            ),
         )
     }
 }

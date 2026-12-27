@@ -132,8 +132,7 @@ object CaptureCommands {
         viewMonthId: String,
     ): String = command.month?.let { nearestMonthId(it, viewMonthId) } ?: viewMonthId
 
-    private fun pickOccurrence(occurrences: List<ExpenseOccurrence>): ExpenseOccurrence? =
-        occurrences.firstOrNull { it.status == OccurrenceStatus.DUE } ?: occurrences.firstOrNull()
+    private fun pickOccurrence(occurrences: List<ExpenseOccurrence>): ExpenseOccurrence? = occurrences.firstOrNull { it.status == OccurrenceStatus.DUE } ?: occurrences.firstOrNull()
 
     private fun findOccurrence(
         store: ExpenseStore,

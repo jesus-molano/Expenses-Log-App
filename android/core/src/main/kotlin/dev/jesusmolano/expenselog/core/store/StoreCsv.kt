@@ -75,18 +75,16 @@ object StoreCsv {
 
     fun protectSpreadsheetText(value: String): String = if (formulaStart.containsMatchIn(value)) "'$value" else value
 
-    fun unprotectSpreadsheetText(value: String): String =
-        if (value.startsWith("'") && formulaStart.containsMatchIn(value.drop(1))) value.drop(1) else value
+    fun unprotectSpreadsheetText(value: String): String = if (value.startsWith("'") && formulaStart.containsMatchIn(value.drop(1))) value.drop(1) else value
 
     private fun escapeField(
         value: String,
         delimiter: Char,
-    ): String =
-        if (value.contains(delimiter) || value.any { it == '"' || it == '\r' || it == '\n' } || value != value.trim()) {
-            "\"${value.replace("\"", "\"\"")}\""
-        } else {
-            value
-        }
+    ): String = if (value.contains(delimiter) || value.any { it == '"' || it == '\r' || it == '\n' } || value != value.trim()) {
+        "\"${value.replace("\"", "\"\"")}\""
+    } else {
+        value
+    }
 
     fun serializeCsv(
         rows: List<List<String>>,

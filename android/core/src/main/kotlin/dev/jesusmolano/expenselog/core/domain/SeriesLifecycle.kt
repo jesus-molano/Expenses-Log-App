@@ -55,9 +55,8 @@ object SeriesLifecycle {
     fun seriesHasUpcomingCharges(
         template: ExpenseTemplate,
         today: String,
-    ): Boolean =
-        template.recurrence.frequency != RecurrenceFrequency.ONCE &&
-            (template.endDate == null || template.endDate >= today)
+    ): Boolean = template.recurrence.frequency != RecurrenceFrequency.ONCE &&
+        (template.endDate == null || template.endDate >= today)
 
     fun seriesAmountPromptFor(
         store: ExpenseStore,
@@ -89,10 +88,9 @@ object SeriesLifecycle {
         store: ExpenseStore,
         templateId: String,
         today: LocalDate,
-    ): String? =
-        seriesOccurrencesFrom(store, templateId, "${today.toString().take(7)}-01", today)
-            .filter { it.status == OccurrenceStatus.PAID }
-            .maxOfOrNull { it.occurrenceDate }
+    ): String? = seriesOccurrencesFrom(store, templateId, "${today.toString().take(7)}-01", today)
+        .filter { it.status == OccurrenceStatus.PAID }
+        .maxOfOrNull { it.occurrenceDate }
 
     fun endChargeChoices(
         store: ExpenseStore,
@@ -158,12 +156,11 @@ object SeriesLifecycle {
     fun pauseUntilResume(
         from: String,
         resumeOn: String?,
-    ): ExpensePause =
-        if (resumeOn != null) {
-            ExpensePause(from = from, to = Calendar.parseDate(resumeOn).minusDays(1).toString())
-        } else {
-            ExpensePause(from = from, to = null)
-        }
+    ): ExpensePause = if (resumeOn != null) {
+        ExpensePause(from = from, to = Calendar.parseDate(resumeOn).minusDays(1).toString())
+    } else {
+        ExpensePause(from = from, to = null)
+    }
 
     fun describe(
         template: ExpenseTemplate,
@@ -220,21 +217,19 @@ object SeriesLifecycle {
             return Recurrence.generateTemplateDates(spec, "$ym-01", Recurrence.monthEnd(ym))
         }
 
-        fun beforeCharge(date: String): String? =
-            Recurrence
-                .generateTemplateDates(
-                    before,
-                    Calendar.parseDate(date).minusYears(CHOICE_HORIZON_YEARS).toString(),
-                    Calendar.parseDate(date).minusDays(1).toString(),
-                ).lastOrNull()
+        fun beforeCharge(date: String): String? = Recurrence
+            .generateTemplateDates(
+                before,
+                Calendar.parseDate(date).minusYears(CHOICE_HORIZON_YEARS).toString(),
+                Calendar.parseDate(date).minusDays(1).toString(),
+            ).lastOrNull()
 
-        fun fromCharge(date: String): String? =
-            Recurrence
-                .generateTemplateDates(
-                    before,
-                    date,
-                    Calendar.parseDate(date).plusYears(CHOICE_HORIZON_YEARS).toString(),
-                ).firstOrNull()
+        fun fromCharge(date: String): String? = Recurrence
+            .generateTemplateDates(
+                before,
+                date,
+                Calendar.parseDate(date).plusYears(CHOICE_HORIZON_YEARS).toString(),
+            ).firstOrNull()
 
         fun mapCharge(charge: String): String? {
             val old = chargesInMonth(before, charge)

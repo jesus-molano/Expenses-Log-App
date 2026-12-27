@@ -9,7 +9,9 @@ plugins {
 spotless {
     kotlin {
         target("core/src/**/*.kt", "app/src/**/*.kt")
-        ktlint(libs.versions.ktlint.get())
+        ktlint(libs.versions.ktlint.get()).editorConfigOverride(
+            mapOf("ktlint_function_naming_ignore_when_annotated_with" to "Composable"),
+        )
     }
     kotlinGradle {
         target("*.gradle.kts", "core/*.gradle.kts", "app/*.gradle.kts")

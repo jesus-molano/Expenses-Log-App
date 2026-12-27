@@ -31,8 +31,7 @@ data class ScheduleSpec(
 
 fun ExpenseTemplate.toScheduleSpec(): ScheduleSpec = ScheduleSpec(startDate, endDate, dueDay, recurrence, pauses)
 
-fun DraftExpense.toScheduleSpec(defaultStartDate: String): ScheduleSpec =
-    ScheduleSpec(Calendar.normalizeDateOnly(startDate) ?: defaultStartDate, endDate, dueDay, recurrence, null)
+fun DraftExpense.toScheduleSpec(defaultStartDate: String): ScheduleSpec = ScheduleSpec(Calendar.normalizeDateOnly(startDate) ?: defaultStartDate, endDate, dueDay, recurrence, null)
 
 object Recurrence {
     private const val MAX_RRULE_DATES = 1000
@@ -358,14 +357,13 @@ object Recurrence {
         return byStart.values.sortedBy { it.from }.takeIf { it.isNotEmpty() }
     }
 
-    private fun kotlinx.serialization.json.JsonPrimitive.contentOrNull(): String? =
-        if (isString) {
-            content
-        } else if (content == "null") {
-            null
-        } else {
-            content
-        }
+    private fun kotlinx.serialization.json.JsonPrimitive.contentOrNull(): String? = if (isString) {
+        content
+    } else if (content == "null") {
+        null
+    } else {
+        content
+    }
 
     fun generateOccurrences(
         templates: List<ExpenseTemplate>,
@@ -405,62 +403,61 @@ object Recurrence {
             }.sortedBy { it.dueDate }
     }
 
-    fun recurrenceLabel(rule: RecurrenceRule): String =
-        when (rule.frequency) {
-            RecurrenceFrequency.ONCE -> {
-                "Puntual"
-            }
+    fun recurrenceLabel(rule: RecurrenceRule): String = when (rule.frequency) {
+        RecurrenceFrequency.ONCE -> {
+            "Puntual"
+        }
 
-            RecurrenceFrequency.MONTHLY -> {
-                "Mensual"
-            }
+        RecurrenceFrequency.MONTHLY -> {
+            "Mensual"
+        }
 
-            RecurrenceFrequency.QUARTERLY -> {
-                "Trimestral"
-            }
+        RecurrenceFrequency.QUARTERLY -> {
+            "Trimestral"
+        }
 
-            RecurrenceFrequency.YEARLY -> {
-                "Anual"
-            }
+        RecurrenceFrequency.YEARLY -> {
+            "Anual"
+        }
 
-            RecurrenceFrequency.RRULE -> {
-                "Personalizada"
-            }
+        RecurrenceFrequency.RRULE -> {
+            "Personalizada"
+        }
 
-            RecurrenceFrequency.CUSTOM -> {
-                val interval = maxOf(rule.interval ?: 1, 1)
-                val unit = rule.unit ?: CustomRecurrenceUnit.MONTH
-                when (unit) {
-                    CustomRecurrenceUnit.DAY -> {
-                        if (interval == 1) "Diario" else "Cada $interval días"
+        RecurrenceFrequency.CUSTOM -> {
+            val interval = maxOf(rule.interval ?: 1, 1)
+            val unit = rule.unit ?: CustomRecurrenceUnit.MONTH
+            when (unit) {
+                CustomRecurrenceUnit.DAY -> {
+                    if (interval == 1) "Diario" else "Cada $interval días"
+                }
+
+                CustomRecurrenceUnit.WEEK -> {
+                    if (interval == 1) {
+                        "Semanal"
+                    } else if (interval == 2) {
+                        "Quincenal"
+                    } else {
+                        "Cada $interval semanas"
                     }
+                }
 
-                    CustomRecurrenceUnit.WEEK -> {
-                        if (interval == 1) {
-                            "Semanal"
-                        } else if (interval == 2) {
-                            "Quincenal"
-                        } else {
-                            "Cada $interval semanas"
-                        }
+                CustomRecurrenceUnit.MONTH -> {
+                    if (interval == 1) {
+                        "Mensual"
+                    } else if (interval == 2) {
+                        "Bimestral"
+                    } else {
+                        "Cada $interval meses"
                     }
+                }
 
-                    CustomRecurrenceUnit.MONTH -> {
-                        if (interval == 1) {
-                            "Mensual"
-                        } else if (interval == 2) {
-                            "Bimestral"
-                        } else {
-                            "Cada $interval meses"
-                        }
-                    }
-
-                    CustomRecurrenceUnit.YEAR -> {
-                        if (interval == 1) "Anual" else "Cada $interval años"
-                    }
+                CustomRecurrenceUnit.YEAR -> {
+                    if (interval == 1) "Anual" else "Cada $interval años"
                 }
             }
         }
+    }
 
     fun monthEnd(monthId: String): String {
         val ym = YearMonth.parse(monthId.take(7))

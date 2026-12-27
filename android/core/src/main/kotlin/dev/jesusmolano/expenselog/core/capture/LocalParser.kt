@@ -233,13 +233,12 @@ object LocalParser {
     private val thisMonthPattern = Regex("\\b(?:este|esta)\\s+mes\\b|\\bthis\\s+month\\b")
     private val splitPattern = Regex("(\\n|;|\\s+(?:y|and)\\s+)", RegexOption.IGNORE_CASE)
 
-    private fun unitFor(token: String): CustomRecurrenceUnit =
-        when {
-            token.startsWith("dia") || token.startsWith("day") -> CustomRecurrenceUnit.DAY
-            token.startsWith("semana") || token.startsWith("week") -> CustomRecurrenceUnit.WEEK
-            token.startsWith("ano") || token.startsWith("year") -> CustomRecurrenceUnit.YEAR
-            else -> CustomRecurrenceUnit.MONTH
-        }
+    private fun unitFor(token: String): CustomRecurrenceUnit = when {
+        token.startsWith("dia") || token.startsWith("day") -> CustomRecurrenceUnit.DAY
+        token.startsWith("semana") || token.startsWith("week") -> CustomRecurrenceUnit.WEEK
+        token.startsWith("ano") || token.startsWith("year") -> CustomRecurrenceUnit.YEAR
+        else -> CustomRecurrenceUnit.MONTH
+    }
 
     private data class FrequencyResult(
         val frequency: RecurrenceFrequency? = null,
@@ -443,8 +442,7 @@ object LocalParser {
         return segments.ifEmpty { listOf(text.trim()) }
     }
 
-    private fun looksLikeNewExpense(folded: String): Boolean =
-        detectFrequency(folded).frequency != null || dayPatterns.any { it.containsMatchIn(folded) }
+    private fun looksLikeNewExpense(folded: String): Boolean = detectFrequency(folded).frequency != null || dayPatterns.any { it.containsMatchIn(folded) }
 
     private fun parseSegment(segment: String): CapturedExpenseItem {
         val folded = TextFold.fold(segment)

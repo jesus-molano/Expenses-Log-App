@@ -500,8 +500,7 @@ class ExpenseRepository(
 
     fun listSnapshots(): List<SnapshotMeta> = snapshotStore.list()
 
-    fun createManualSnapshot(): SnapshotMeta? =
-        snapshotStore.saveIfNeeded(storeFlow.value, SnapshotReason.MANUAL, nowProvider(), todayProvider())
+    fun createManualSnapshot(): SnapshotMeta? = snapshotStore.saveIfNeeded(storeFlow.value, SnapshotReason.MANUAL, nowProvider(), todayProvider())
 
     fun restoreSnapshot(snapshotId: String): Boolean {
         val target = snapshotStore.read(snapshotId, todayProvider()) ?: return false

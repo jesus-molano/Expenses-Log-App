@@ -1,35 +1,501 @@
 package dev.jesusmolano.expenselog
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import dev.jesusmolano.expenselog.core.CoreVersion
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import dev.jesusmolano.expenselog.core.domain.BudgetCycles
+import dev.jesusmolano.expenselog.core.domain.BudgetMonth
+import dev.jesusmolano.expenselog.core.domain.Finance
+import dev.jesusmolano.expenselog.core.domain.Pending
+import dev.jesusmolano.expenselog.core.model.AppLanguage
+import dev.jesusmolano.expenselog.core.model.ExpenseOccurrence
+import dev.jesusmolano.expenselog.core.model.ExpenseTemplate
+import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
+import dev.jesusmolano.expenselog.core.model.SavingsEntry
+import dev.jesusmolano.expenselog.core.store.BackupFile
+import dev.jesusmolano.expenselog.core.store.BackupFormat
+import dev.jesusmolano.expenselog.core.util.MoneyMath
+import dev.jesusmolano.expenselog.data.BackupImportPreview
+import dev.jesusmolano.expenselog.data.DeviceSettings
+import dev.jesusmolano.expenselog.feature.ahorro.AhorroScreen
+import dev.jesusmolano.expenselog.feature.ahorro.SavingsEntrySheet
+import dev.jesusmolano.expenselog.feature.ajustes.AjustesSheet
+import dev.jesusmolano.expenselog.feature.mes.AddExpenseSheet
+import dev.jesusmolano.expenselog.feature.mes.MesScreen
+import dev.jesusmolano.expenselog.feature.mes.MonthBalanceSheet
+import dev.jesusmolano.expenselog.feature.mes.MonthCloseSheet
+import dev.jesusmolano.expenselog.feature.mes.OccurrenceSheet
+import dev.jesusmolano.expenselog.feature.mes.SeriesSheet
+import dev.jesusmolano.expenselog.feature.prevision.PrevisionScreen
+import dev.jesusmolano.expenselog.ui.components.LocalUndo
+import dev.jesusmolano.expenselog.ui.components.rememberUndoState
+import dev.jesusmolano.expenselog.ui.navigation.AppShell
+import dev.jesusmolano.expenselog.ui.navigation.AppTab
+import dev.jesusmolano.expenselog.ui.theme.InstrumentTheme
+import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
+    private lateinit var container: ExpenseAppContainer
+
+    private val foregroundObserver = object : DefaultLifecycleObserver {
+        override fun onStart(owner: LifecycleOwner) {
+            container.syncEngine.onForeground(container.authRepository.currentUserId)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        container = ExpenseAppContainer.get(this)
+        container.authRepository.handleAuthCallback(intent)
+        ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundObserver)
+
         setContent {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .background(Color(0xFF11110F)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Expense Log ${CoreVersion.VALUE}",
-                    color = Color(0xFFECEAE4),
+            ExpenseLogApp(
+                container = container,
+                onTestNotification = { showPendingPhase5Hook() },
+                onOpenBatterySettings = { openBatterySettings() },
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        container.authRepository.handleAuthCallback(intent)
+    }
+
+    override fun onDestroy() {
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(foregroundObserver)
+        super.onDestroy()
+    }
+
+    protected open fun showPendingPhase5Hook() = Unit
+
+    private fun openBatterySettings() {
+        val pkgIntent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = Uri.parse("package:$packageName")
+        }
+        val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        runCatching { startActivity(pkgIntent) }.onFailure { runCatching { startActivity(fallback) } }
+    }
+}
+
+@Composable
+private fun ExpenseLogApp(
+    container: ExpenseAppContainer,
+    onTestNotification: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
+) {
+    val store by container.expenseRepository.store.collectAsState()
+    val viewMonthId by container.expenseRepository.viewMonthId.collectAsState()
+    val draft by container.expenseRepository.addExpenseDraft.collectAsState()
+    val deviceSettings by container.devicePrefs.settingsFlow.collectAsState(initial = DeviceSettings())
+    val authState by container.authRepository.state.collectAsState()
+    val syncStatus by container.syncEngine.status.collectAsState()
+    val corruptFile by container.expenseRepository.recoveredCorruptFile.collectAsState()
+
+    val scope = rememberCoroutineScope()
+    val undoState = rememberUndoState()
+    val today = remember { LocalDate.now().toString() }
+
+    var activeTab by remember { mutableStateOf(AppTab.MES) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showAddExpense by remember { mutableStateOf(false) }
+    var selectedOccurrence by remember { mutableStateOf<ExpenseOccurrence?>(null) }
+    var selectedSeries by remember { mutableStateOf<ExpenseTemplate?>(null) }
+    var showBalanceSheet by remember { mutableStateOf(false) }
+    var showCloseSheet by remember { mutableStateOf(false) }
+    var editingSavings by remember { mutableStateOf<Pair<Boolean, SavingsEntry?>>(false to null) }
+    var pendingImportPreview by remember { mutableStateOf<BackupImportPreview?>(null) }
+    var snapshotRefreshTick by remember { mutableStateOf(0) }
+
+    val mesListState = rememberLazyListState()
+    val ahorroListState = rememberLazyListState()
+    val previsionListState = rememberLazyListState()
+
+    val compactVisible by remember {
+        derivedStateOf {
+            when (activeTab) {
+                AppTab.MES -> mesListState.firstVisibleItemIndex > 1
+                AppTab.AHORRO -> ahorroListState.firstVisibleItemIndex > 1
+                AppTab.PREVISION -> previsionListState.firstVisibleItemIndex > 0
+            }
+        }
+    }
+
+    val cycle = remember(store.finance) { BudgetCycles.resolve(store.finance) }
+    val activeMonthId = remember(store.finance, today, cycle) {
+        BudgetMonth.resolveActiveMonth(today, store.finance.monthClosures, cycle)
+    }
+    val mesRange = remember(viewMonthId, cycle) { BudgetCycles.periodRange(viewMonthId, cycle) }
+    val mesOccs = remember(store, mesRange) { Finance.occurrencesDueBetween(store, mesRange.start, mesRange.end, AppLanguage.ES) }
+    val mesCarry = remember(store, today, viewMonthId, activeMonthId, cycle) {
+        if (viewMonthId == activeMonthId) {
+            BudgetMonth.selectCarryOverOccurrences(store, today, AppLanguage.ES, viewMonthId, cycle, allOpenMonths = true)
+        } else {
+            emptyList()
+        }
+    }
+    val pendingTotal = remember(mesCarry, mesOccs, viewMonthId, mesRange) {
+        Pending.monthPendingSummary(mesCarry + mesOccs, viewMonthId, mesRange, includeCarryOver = true).total
+    }
+    val savedMonthTotal = remember(store.finance, viewMonthId) { Finance.getMonthlySavingsAmount(store.finance, viewMonthId) }
+    val compactValue = when (activeTab) {
+        AppTab.MES -> MoneyMath.formatEur(pendingTotal)
+        AppTab.AHORRO -> MoneyMath.formatEur(savedMonthTotal, signed = savedMonthTotal < 0.0)
+        AppTab.PREVISION -> viewMonthId.take(4)
+    }
+
+    // SAF launchers para copias JSON/CSV.
+    val exportJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            container.backupTransfer.exportJson(uri, store)
+                .onSuccess { undoState.inform("Copia JSON exportada") }
+                .onFailure { undoState.inform("No se pudo exportar la copia JSON") }
+        }
+    }
+    val exportCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) {
+            container.backupTransfer.exportCsv(uri, store)
+                .onSuccess { undoState.inform("Copia CSV exportada") }
+                .onFailure { undoState.inform("No se pudo exportar el CSV") }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            container.backupTransfer.previewImport(uri, store)
+                .onSuccess { pendingImportPreview = it }
+                .onFailure { undoState.inform("Archivo no válido o dañado") }
+        }
+    }
+
+    val context = LocalContext.current
+
+    InstrumentTheme(
+        theme = deviceSettings.theme,
+        hapticLevel = deviceSettings.hapticLevel,
+        motionStyle = deviceSettings.motionStyle,
+    ) {
+        val palette = LocalInstrumentPalette.current
+        CompositionLocalProvider(LocalUndo provides undoState) {
+            AppShell(
+                activeTab = activeTab,
+                compactHeaderVisible = compactVisible,
+                compactHeaderValue = compactValue,
+                undoState = undoState,
+                onSelectTab = { activeTab = it },
+                onOpenSettings = { showSettings = true },
+                onFabClick = {
+                    if (activeTab == AppTab.AHORRO) {
+                        editingSavings = true to null
+                    } else {
+                        showAddExpense = true
+                    }
+                },
+            ) { tab ->
+                when (tab) {
+                    AppTab.MES -> MesScreen(
+                        store = store,
+                        viewMonthId = viewMonthId,
+                        today = today,
+                        listState = mesListState,
+                        dismissedCloseMonth = deviceSettings.dismissedCloseMonth,
+                        dismissedSalaryPrompt = deviceSettings.dismissedSalaryPrompt,
+                        onStepMonth = { container.expenseRepository.stepViewMonth(it) },
+                        onOpenOccurrence = { selectedOccurrence = it },
+                        onTogglePaid = { occ -> undoState.show(container.expenseRepository.togglePaid(occ)) },
+                        onRestoreSkipped = { occ -> undoState.show(container.expenseRepository.restoreOccurrence(occ)) },
+                        onOpenBalanceSheet = { showBalanceSheet = true },
+                        onOpenCloseSheet = { showCloseSheet = true },
+                        onDismissCloseBanner = { m -> scope.launch { container.devicePrefs.dismissCloseMonth(m) } },
+                        onConfirmSalary = { m, amt, on ->
+                            undoState.show(container.expenseRepository.recordSalaryReceipt(m, amt, on))
+                        },
+                        onDismissSalaryPrompt = { m -> scope.launch { container.devicePrefs.dismissSalaryPrompt(m) } },
+                        onAddFirstExpense = { showAddExpense = true },
+                    )
+
+                    AppTab.AHORRO -> AhorroScreen(
+                        store = store,
+                        viewMonthId = viewMonthId,
+                        today = today,
+                        listState = ahorroListState,
+                        onStepMonth = { container.expenseRepository.stepViewMonth(it) },
+                        onOpenAddEntry = { editingSavings = true to null },
+                        onEditEntry = { entry -> editingSavings = true to entry },
+                        onRecordPrimaryBalance = { date, amt -> container.expenseRepository.recordPrimaryBalance(date, amt) },
+                        onRecordAccountBalance = { accId, date, amt ->
+                            container.expenseRepository.recordAccountBalance(accId, date, amt)
+                        },
+                        onAddAccount = { name, role -> container.expenseRepository.addBalanceAccount(name, role) },
+                    )
+
+                    AppTab.PREVISION -> PrevisionScreen(
+                        store = store,
+                        viewMonthId = viewMonthId,
+                        today = today,
+                        listState = previsionListState,
+                        onOpenSeries = { selectedSeries = it },
+                    )
+                }
+            }
+
+            // Hoja unificada de cobro.
+            selectedOccurrence?.let { occ ->
+                OccurrenceSheet(
+                    occurrence = occ,
+                    store = store,
+                    today = today,
+                    onDismiss = { selectedOccurrence = null },
+                    onTogglePaid = { undoState.show(container.expenseRepository.togglePaid(occ)) },
+                    onSavePaidDetails = { amt, paidAt ->
+                        undoState.show(container.expenseRepository.payOccurrence(occ, amt, paidAt))
+                    },
+                    onEditOccurrence = { patch ->
+                        undoState.show(container.expenseRepository.editOccurrence(occ, patch))
+                    },
+                    onSkipOrRestore = {
+                        val ticket = if (occ.status == OccurrenceStatus.SKIPPED) {
+                            container.expenseRepository.restoreOccurrence(occ)
+                        } else {
+                            container.expenseRepository.skipOccurrence(occ)
+                        }
+                        undoState.show(ticket)
+                    },
+                    onDismissReminder = {
+                        undoState.inform("Aviso silenciado para este cobro")
+                    },
+                    onOpenSeries = { tplId ->
+                        selectedSeries = store.templates.firstOrNull { it.id == tplId }
+                    },
+                )
+            }
+
+            // Hoja de serie / gasto.
+            selectedSeries?.let { tpl ->
+                SeriesSheet(
+                    template = tpl,
+                    categories = store.categories,
+                    today = today,
+                    onDismiss = { selectedSeries = null },
+                    onSave = { scopeChoice, nextAmount, transform ->
+                        undoState.show(container.expenseRepository.updateTemplate(tpl.id, scopeChoice, nextAmount, transform))
+                    },
+                    onPause = { from, to -> undoState.show(container.expenseRepository.pauseSeries(tpl.id, from, to)) },
+                    onResume = { undoState.show(container.expenseRepository.resumeSeries(tpl.id)) },
+                    onEndSeries = { endDate -> undoState.show(container.expenseRepository.endSeries(tpl.id, endDate)) },
+                    onDelete = { undoState.show(container.expenseRepository.deleteTemplate(tpl.id)) },
+                )
+            }
+
+            // Hoja de alta con borrador persistido.
+            if (showAddExpense) {
+                AddExpenseSheet(
+                    draft = draft,
+                    categories = store.categories,
+                    today = today,
+                    onDraftChange = { container.expenseRepository.updateDraft(it) },
+                    onClearDraft = { container.expenseRepository.clearDraft() },
+                    onSave = { built, status ->
+                        undoState.show(container.expenseRepository.addExpense(built, status))
+                    },
+                    onDismiss = { showAddExpense = false },
+                )
+            }
+
+            // Hoja de balance del mes («Libre según el plan»).
+            if (showBalanceSheet) {
+                val plan = remember(store, viewMonthId, today, cycle, activeMonthId) {
+                    BudgetMonth.buildMonthPlan(store, viewMonthId, today, cycle, activeMonthId, AppLanguage.ES)
+                }
+                MonthBalanceSheet(plan = plan, onDismiss = { showBalanceSheet = false })
+            }
+
+            // Hoja de cierre de mes (siempre ofrece ahorro si está vacío).
+            if (showCloseSheet) {
+                val status = remember(mesOccs, viewMonthId, cycle) {
+                    BudgetMonth.monthCloseStatus(mesOccs, viewMonthId, cycle)
+                }
+                MonthCloseSheet(
+                    status = status,
+                    store = store,
+                    onDismiss = { showCloseSheet = false },
+                    onPayLeftover = { occ -> undoState.show(container.expenseRepository.togglePaid(occ)) },
+                    onSkipLeftover = { occ -> undoState.show(container.expenseRepository.skipOccurrence(occ)) },
+                    onLogSavings = {
+                        activeTab = AppTab.AHORRO
+                        editingSavings = true to null
+                    },
+                    onCloseMonth = { undoState.show(container.expenseRepository.closeMonth(viewMonthId)) },
+                )
+            }
+
+            // Hoja de apunte de ahorro (aportación / retirada).
+            if (editingSavings.first) {
+                val existing = editingSavings.second
+                val defaultDate = BudgetMonth.defaultDateInMonth(viewMonthId, today, cycle)
+                SavingsEntrySheet(
+                    existing = existing,
+                    defaultDate = defaultDate,
+                    onDismiss = { editingSavings = false to null },
+                    onSave = { date, signed, note ->
+                        val ticket = if (existing == null) {
+                            container.expenseRepository.addSavingsEntry(viewMonthId, date, signed, note)
+                        } else {
+                            container.expenseRepository.updateSavingsEntry(existing.id, date, signed, note)
+                        }
+                        undoState.show(ticket)
+                    },
+                    onDelete = existing?.let { entry ->
+                        { undoState.show(container.expenseRepository.deleteSavingsEntry(entry.id)) }
+                    },
+                )
+            }
+
+            // Hoja de Ajustes agrupados.
+            if (showSettings) {
+                val snapshots = remember(snapshotRefreshTick, store) { container.expenseRepository.listSnapshots() }
+                AjustesSheet(
+                    store = store,
+                    viewMonthId = viewMonthId,
+                    deviceSettings = deviceSettings,
+                    authState = authState,
+                    syncStatus = syncStatus,
+                    snapshots = snapshots,
+                    onDismiss = { showSettings = false },
+                    onUpdateSalary = { amt, day ->
+                        container.expenseRepository.updateMonthlySalary(viewMonthId, amt, day)
+                        undoState.inform("Sueldo actualizado")
+                    },
+                    onUpdateSavingsTarget = { target ->
+                        container.expenseRepository.updateSavingsTarget(viewMonthId, target)
+                        undoState.inform("Objetivo guardado")
+                    },
+                    onUpdateCycle = { anchor -> container.expenseRepository.updateBudgetCycle(anchor) },
+                    onUpdateReminders = { container.expenseRepository.updateReminderPreferences(it) },
+                    onTestNotification = {
+                        onTestNotification()
+                        undoState.inform("Aviso local enviado si el permiso está activo")
+                    },
+                    onOpenBatterySettings = onOpenBatterySettings,
+                    onSelectTheme = { theme -> scope.launch { container.devicePrefs.setTheme(theme) } },
+                    onSelectHaptic = { lvl -> scope.launch { container.devicePrefs.setHapticLevel(lvl) } },
+                    onSelectMotion = { st -> scope.launch { container.devicePrefs.setMotionStyle(st) } },
+                    onExportJson = { exportJsonLauncher.launch(BackupFile.fileName(BackupFormat.JSON)) },
+                    onExportCsv = { exportCsvLauncher.launch(BackupFile.fileName(BackupFormat.CSV)) },
+                    onImportBackup = { importLauncher.launch(arrayOf("application/json", "text/csv", "text/plain", "*/*")) },
+                    onCreateSnapshot = {
+                        container.expenseRepository.createManualSnapshot()
+                        snapshotRefreshTick++
+                        undoState.inform("Instantánea local creada")
+                    },
+                    onRestoreSnapshot = { id ->
+                        if (container.expenseRepository.restoreSnapshot(id)) {
+                            undoState.inform("Instantánea restaurada")
+                        }
+                    },
+                    onLoadDebugDemo = {
+                        container.expenseRepository.loadDebugDemoData()
+                        undoState.inform("Datos de ejemplo cargados")
+                    },
+                    onSignInGoogle = {
+                        scope.launch { container.authRepository.signInWithGoogle() }
+                    },
+                    onSyncNow = {
+                        container.authRepository.currentUserId?.let { uid ->
+                            scope.launch { container.syncEngine.syncNow(uid, forcePull = true) }
+                        }
+                    },
+                    onSignOut = { wipe ->
+                        scope.launch { container.authRepository.signOut(wipe) }
+                    },
+                    onWipeLocal = {
+                        container.expenseRepository.wipeLocalData()
+                        undoState.inform("Datos locales borrados")
+                    },
+                )
+            }
+
+            // Vista previa de importación de copia (Fusionar / Reemplazar).
+            pendingImportPreview?.let { preview ->
+                AlertDialog(
+                    onDismissRequest = { pendingImportPreview = null },
+                    containerColor = palette.surfaceVariant,
+                    title = { Text("Importar copia ${preview.format.name}", color = palette.textPrimary) },
+                    text = {
+                        Text(
+                            "${preview.templateCount} gastos · ${preview.overrideCount} ajustes · ${preview.savingsEntryCount} apuntes de ahorro. Se guardará una instantánea previa.",
+                            color = palette.textSecondary,
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                container.expenseRepository.applyImport(preview, replace = false)
+                                pendingImportPreview = null
+                                undoState.inform("Copia fusionada")
+                            },
+                        ) { Text("Fusionar", color = palette.accentText) }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                container.expenseRepository.applyImport(preview, replace = true)
+                                pendingImportPreview = null
+                                undoState.inform("Copia restaurada")
+                            },
+                        ) { Text("Reemplazar", color = palette.statusWarning) }
+                    },
+                )
+            }
+
+            // Aviso de recuperación ante archivo local corrupto.
+            corruptFile?.let { file ->
+                AlertDialog(
+                    onDismissRequest = { container.expenseRepository.dismissCorruptNotice() },
+                    containerColor = palette.surfaceVariant,
+                    title = { Text("Recuperación local", color = palette.textPrimary) },
+                    text = {
+                        Text(
+                            "Se detectó un archivo local dañado y se apartó en ${file.name}. Puedes restaurar una instantánea o sincronizar desde la nube.",
+                            color = palette.textSecondary,
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { container.expenseRepository.dismissCorruptNotice() }) {
+                            Text("Entendido", color = palette.accentText)
+                        }
+                    },
                 )
             }
         }
     }
+    @Suppress("UNUSED_VARIABLE")
+    val ignoredContext = context
 }

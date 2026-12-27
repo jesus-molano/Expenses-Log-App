@@ -44,12 +44,11 @@ object ExpenseDetailsHelper {
     private fun cleanText(
         value: String?,
         maxLength: Int,
-    ): String? =
-        value
-            ?.trim()
-            ?.take(maxLength)
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
+    ): String? = value
+        ?.trim()
+        ?.take(maxLength)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
 
     fun sanitize(
         notes: String?,

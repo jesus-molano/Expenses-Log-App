@@ -43,21 +43,19 @@ object BudgetCycles {
         monthId: String,
     ): Int? = configuredPayday(finance.monthlySalary, monthId)
 
-    fun resolve(finance: FinanceStore): BudgetCycle =
-        if (finance.budgetCycle?.anchor == BudgetCycleAnchor.PAYDAY) {
-            BudgetCycle.Payday(finance.monthlySalary)
-        } else {
-            BudgetCycle.Calendar
-        }
+    fun resolve(finance: FinanceStore): BudgetCycle = if (finance.budgetCycle?.anchor == BudgetCycleAnchor.PAYDAY) {
+        BudgetCycle.Payday(finance.monthlySalary)
+    } else {
+        BudgetCycle.Calendar
+    }
 
     fun cyclePayday(
         cycle: BudgetCycle,
         monthId: String,
-    ): Int? =
-        when (cycle) {
-            BudgetCycle.Calendar -> null
-            is BudgetCycle.Payday -> configuredPayday(cycle.monthlySalary, monthId)
-        }
+    ): Int? = when (cycle) {
+        BudgetCycle.Calendar -> null
+        is BudgetCycle.Payday -> configuredPayday(cycle.monthlySalary, monthId)
+    }
 
     fun periodStart(
         monthId: String,

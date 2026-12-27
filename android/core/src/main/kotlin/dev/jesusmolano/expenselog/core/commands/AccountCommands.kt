@@ -96,10 +96,10 @@ object AccountCommands {
         val existing = store.finance.accountCheckins[key]
         return store.copy(
             finance =
-                store.finance.copy(
-                    accountCheckins =
-                        store.finance.accountCheckins + (key to BalanceCheckin(rounded, IsoTimestamps.after(existing?.updatedAt, now))),
-                ),
+            store.finance.copy(
+                accountCheckins =
+                store.finance.accountCheckins + (key to BalanceCheckin(rounded, IsoTimestamps.after(existing?.updatedAt, now))),
+            ),
         )
     }
 
@@ -114,9 +114,9 @@ object AccountCommands {
             if (next === store || accountId in store.finance.balanceAccounts) return next
             return next.copy(
                 finance =
-                    next.finance.copy(
-                        balanceAccounts = next.finance.balanceAccounts + (accountId to BalanceAccounts.implicitPrimaryAccount()),
-                    ),
+                next.finance.copy(
+                    balanceAccounts = next.finance.balanceAccounts + (accountId to BalanceAccounts.implicitPrimaryAccount()),
+                ),
             )
         }
         val key = BalanceAccounts.accountCheckinKey(accountId, date)
@@ -125,9 +125,9 @@ object AccountCommands {
         val stamp = IsoTimestamps.after(existing.updatedAt, now)
         return store.copy(
             finance =
-                store.finance.copy(
-                    accountCheckins = store.finance.accountCheckins + (key to existing.copy(deletedAt = stamp, updatedAt = stamp)),
-                ),
+            store.finance.copy(
+                accountCheckins = store.finance.accountCheckins + (key to existing.copy(deletedAt = stamp, updatedAt = stamp)),
+            ),
         )
     }
 

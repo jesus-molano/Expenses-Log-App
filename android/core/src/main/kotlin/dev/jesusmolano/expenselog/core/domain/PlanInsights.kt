@@ -139,11 +139,10 @@ object PlanInsights {
         monthId: String,
         cycle: BudgetCycle = BudgetCycle.Calendar,
         months: Int = COST_WINDOW_MONTHS,
-    ): DateRange =
-        DateRange(
-            start = BudgetCycles.periodRange(monthId, cycle).start,
-            end = BudgetCycles.periodRange(BudgetCycles.addMonthId(monthId, months - 1), cycle).end,
-        )
+    ): DateRange = DateRange(
+        start = BudgetCycles.periodRange(monthId, cycle).start,
+        end = BudgetCycles.periodRange(BudgetCycles.addMonthId(monthId, months - 1), cycle).end,
+    )
 
     fun isLongCycleRule(rule: RecurrenceRule): Boolean {
         val interval = maxOf(rule.interval ?: 1, 1)

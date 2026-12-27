@@ -51,9 +51,9 @@ object Pending {
             count = allItems.size,
             items = allItems,
             spillToNextMonthTotal =
-                MoneyMath.roundCents(
-                    monthItems.filter { it.estimatedChargeDate > range.end }.sumOf { it.template.amount },
-                ),
+            MoneyMath.roundCents(
+                monthItems.filter { it.estimatedChargeDate > range.end }.sumOf { it.template.amount },
+            ),
             monthTotal = monthTotal,
             overdueCarryOverTotal = carryTotal,
             overdueCarryOverCount = carryOverItems.size,

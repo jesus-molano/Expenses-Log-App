@@ -205,381 +205,372 @@ object StoreCodec {
         }
     }
 
-    fun toJsonObject(store: ExpenseStore): JsonObject =
-        buildJsonObject {
-            for ((k, v) in store.extras) put(k, v)
-            put("schemaVersion", store.schemaVersion)
-            put("categories", buildJsonArray { store.categories.forEach { add(encodeCategory(it)) } })
-            put("templates", buildJsonArray { store.templates.forEach { add(encodeTemplate(it)) } })
-            put("overrides", buildJsonArray { store.overrides.forEach { add(encodeOverride(it)) } })
-            put("occurrenceRecords", buildJsonArray { store.occurrenceRecords.forEach { add(encodeRecord(it)) } })
-            put("finance", encodeFinance(store.finance))
-            put("deleted", encodeDeleted(store.deleted))
-            put("preferences", encodePreferences(store.preferences))
-        }
+    fun toJsonObject(store: ExpenseStore): JsonObject = buildJsonObject {
+        for ((k, v) in store.extras) put(k, v)
+        put("schemaVersion", store.schemaVersion)
+        put("categories", buildJsonArray { store.categories.forEach { add(encodeCategory(it)) } })
+        put("templates", buildJsonArray { store.templates.forEach { add(encodeTemplate(it)) } })
+        put("overrides", buildJsonArray { store.overrides.forEach { add(encodeOverride(it)) } })
+        put("occurrenceRecords", buildJsonArray { store.occurrenceRecords.forEach { add(encodeRecord(it)) } })
+        put("finance", encodeFinance(store.finance))
+        put("deleted", encodeDeleted(store.deleted))
+        put("preferences", encodePreferences(store.preferences))
+    }
 
-    private fun encodeCategory(cat: ExpenseCategory): JsonObject =
-        buildJsonObject {
-            for ((k, v) in cat.extras) put(k, v)
-            put("id", cat.id)
-            put("userId", cat.userId)
-            put("name", cat.name)
-            put("icon", cat.icon)
-            put("tone", cat.tone.wire)
-            cat.updatedAt?.let { put("updatedAt", it) }
-        }
+    private fun encodeCategory(cat: ExpenseCategory): JsonObject = buildJsonObject {
+        for ((k, v) in cat.extras) put(k, v)
+        put("id", cat.id)
+        put("userId", cat.userId)
+        put("name", cat.name)
+        put("icon", cat.icon)
+        put("tone", cat.tone.wire)
+        cat.updatedAt?.let { put("updatedAt", it) }
+    }
 
-    private fun encodeTemplate(t: ExpenseTemplate): JsonObject =
-        buildJsonObject {
-            for ((k, v) in t.extras) put(k, v)
-            put("id", t.id)
-            put("userId", t.userId)
-            put("name", t.name)
-            put("description", t.description)
-            put("amount", t.amount)
-            put("currency", t.currency)
-            put("categoryId", t.categoryId)
-            put("startDate", t.startDate)
-            t.endDate?.let { put("endDate", it) }
-            put("dueDay", t.dueDay)
+    private fun encodeTemplate(t: ExpenseTemplate): JsonObject = buildJsonObject {
+        for ((k, v) in t.extras) put(k, v)
+        put("id", t.id)
+        put("userId", t.userId)
+        put("name", t.name)
+        put("description", t.description)
+        put("amount", t.amount)
+        put("currency", t.currency)
+        put("categoryId", t.categoryId)
+        put("startDate", t.startDate)
+        t.endDate?.let { put("endDate", it) }
+        put("dueDay", t.dueDay)
+        put(
+            "recurrence",
+            buildJsonObject {
+                put("frequency", t.recurrence.frequency.wire)
+                t.recurrence.interval?.let { put("interval", it) }
+                t.recurrence.unit?.let { put("unit", it.wire) }
+                t.recurrence.rrule?.let { put("rrule", it) }
+                t.recurrence.annualMonth?.let { put("annualMonth", it) }
+            },
+        )
+        t.reminder?.let { r ->
             put(
-                "recurrence",
+                "reminder",
                 buildJsonObject {
-                    put("frequency", t.recurrence.frequency.wire)
-                    t.recurrence.interval?.let { put("interval", it) }
-                    t.recurrence.unit?.let { put("unit", it.wire) }
-                    t.recurrence.rrule?.let { put("rrule", it) }
-                    t.recurrence.annualMonth?.let { put("annualMonth", it) }
+                    put("enabled", r.enabled)
+                    put("daysBeforeCharge", r.daysBeforeCharge)
                 },
             )
-            t.reminder?.let { r ->
-                put(
-                    "reminder",
-                    buildJsonObject {
-                        put("enabled", r.enabled)
-                        put("daysBeforeCharge", r.daysBeforeCharge)
-                    },
-                )
-            }
-            t.amountChanges?.takeIf { it.isNotEmpty() }?.let { list ->
-                put(
-                    "amountChanges",
-                    buildJsonArray {
-                        list.forEach { ch ->
-                            add(
-                                buildJsonObject {
-                                    put("from", ch.from)
-                                    put("amount", ch.amount)
-                                },
-                            )
-                        }
-                    },
-                )
-            }
-            t.pauses?.takeIf { it.isNotEmpty() }?.let { list ->
-                put(
-                    "pauses",
-                    buildJsonArray {
-                        list.forEach { p ->
-                            add(
-                                buildJsonObject {
-                                    put("from", p.from)
-                                    p.to?.let { put("to", it) }
-                                },
-                            )
-                        }
-                    },
-                )
-            }
-            put("active", t.active)
-            t.notes?.let { put("notes", it) }
-            t.cancellationUrl?.let { put("cancellationUrl", it) }
-            t.commitmentEndDate?.let { put("commitmentEndDate", it) }
-            t.paymentMethod?.let { put("paymentMethod", it.wire) }
-            t.paymentMethodDetail?.let { put("paymentMethodDetail", it) }
-            put("createdAt", t.createdAt)
-            put("updatedAt", t.updatedAt)
         }
-
-    private fun encodeOverride(o: ExpenseOccurrenceOverride): JsonObject =
-        buildJsonObject {
-            for ((k, v) in o.extras) put(k, v)
-            put("id", o.id)
-            put("userId", o.userId)
-            put("templateId", o.templateId)
-            put("occurrenceDate", o.occurrenceDate)
-            o.dueDate?.let { put("dueDate", it) }
-            o.sortOrder?.let { put("sortOrder", it) }
-            put("status", o.status.wire)
-            o.name?.let { put("name", it) }
-            o.amount?.let { put("amount", it) }
-            o.categoryId?.let { put("categoryId", it) }
-            o.paidAt?.let { put("paidAt", it) }
-            o.amountPaid?.let { put("amountPaid", it) }
-            o.note?.let { put("note", it) }
-            o.reminderDismissedAt?.let { put("reminderDismissedAt", it) }
-            o.reminderDismissedChargeDate?.let { put("reminderDismissedChargeDate", it) }
-            o.updatedAt?.let { put("updatedAt", it) }
-            o.statusUpdatedAt?.let { put("statusUpdatedAt", it) }
-        }
-
-    private fun encodeRecord(r: ExpenseOccurrenceRecord): JsonObject =
-        buildJsonObject {
-            for ((k, v) in r.extras) put(k, v)
-            put("id", r.id)
-            put("userId", r.userId)
-            put("templateId", r.templateId)
-            put("occurrenceDate", r.occurrenceDate)
-            put("monthId", r.monthId)
-            put("dueDate", r.dueDate)
-            put("name", r.name)
-            put("description", r.description)
-            put("plannedAmount", r.plannedAmount)
-            put("currency", r.currency)
-            put("categoryId", r.categoryId)
-            put("categoryName", r.categoryName)
-            put("status", r.status.wire)
-            put("sortOrder", r.sortOrder)
-            r.paidAt?.let { put("paidAt", it) }
-            r.amountPaid?.let { put("amountPaid", it) }
-            put("source", r.source)
-            put("createdAt", r.createdAt)
-            put("updatedAt", r.updatedAt)
-        }
-
-    private fun encodeFinance(f: FinanceStore): JsonObject =
-        buildJsonObject {
-            for ((k, v) in f.extras) put(k, v)
+        t.amountChanges?.takeIf { it.isNotEmpty() }?.let { list ->
             put(
-                "incomeEvents",
+                "amountChanges",
                 buildJsonArray {
-                    f.incomeEvents.forEach { ev ->
+                    list.forEach { ch ->
                         add(
                             buildJsonObject {
-                                for ((k, v) in ev.extras) put(k, v)
-                                put("id", ev.id)
-                                put("userId", ev.userId)
-                                put("name", ev.name)
-                                put("amount", ev.amount)
-                                put("currency", ev.currency)
-                                put("receivedAt", ev.receivedAt)
-                                ev.note?.let { put("note", it) }
-                                put("createdAt", ev.createdAt)
-                                put("updatedAt", ev.updatedAt)
+                                put("from", ch.from)
+                                put("amount", ch.amount)
                             },
                         )
                     }
                 },
             )
+        }
+        t.pauses?.takeIf { it.isNotEmpty() }?.let { list ->
             put(
-                "monthlySalary",
-                buildJsonObject {
-                    for ((monthId, s) in f.monthlySalary) {
-                        put(
-                            monthId,
+                "pauses",
+                buildJsonArray {
+                    list.forEach { p ->
+                        add(
                             buildJsonObject {
-                                put("amount", s.amount)
-                                put("dayOfMonth", s.dayOfMonth)
-                                s.updatedAt?.let { put("updatedAt", it) }
-                                if (s.onlyThisMonth == true) put("onlyThisMonth", true)
+                                put("from", p.from)
+                                p.to?.let { put("to", it) }
                             },
                         )
                     }
                 },
             )
+        }
+        put("active", t.active)
+        t.notes?.let { put("notes", it) }
+        t.cancellationUrl?.let { put("cancellationUrl", it) }
+        t.commitmentEndDate?.let { put("commitmentEndDate", it) }
+        t.paymentMethod?.let { put("paymentMethod", it.wire) }
+        t.paymentMethodDetail?.let { put("paymentMethodDetail", it) }
+        put("createdAt", t.createdAt)
+        put("updatedAt", t.updatedAt)
+    }
+
+    private fun encodeOverride(o: ExpenseOccurrenceOverride): JsonObject = buildJsonObject {
+        for ((k, v) in o.extras) put(k, v)
+        put("id", o.id)
+        put("userId", o.userId)
+        put("templateId", o.templateId)
+        put("occurrenceDate", o.occurrenceDate)
+        o.dueDate?.let { put("dueDate", it) }
+        o.sortOrder?.let { put("sortOrder", it) }
+        put("status", o.status.wire)
+        o.name?.let { put("name", it) }
+        o.amount?.let { put("amount", it) }
+        o.categoryId?.let { put("categoryId", it) }
+        o.paidAt?.let { put("paidAt", it) }
+        o.amountPaid?.let { put("amountPaid", it) }
+        o.note?.let { put("note", it) }
+        o.reminderDismissedAt?.let { put("reminderDismissedAt", it) }
+        o.reminderDismissedChargeDate?.let { put("reminderDismissedChargeDate", it) }
+        o.updatedAt?.let { put("updatedAt", it) }
+        o.statusUpdatedAt?.let { put("statusUpdatedAt", it) }
+    }
+
+    private fun encodeRecord(r: ExpenseOccurrenceRecord): JsonObject = buildJsonObject {
+        for ((k, v) in r.extras) put(k, v)
+        put("id", r.id)
+        put("userId", r.userId)
+        put("templateId", r.templateId)
+        put("occurrenceDate", r.occurrenceDate)
+        put("monthId", r.monthId)
+        put("dueDate", r.dueDate)
+        put("name", r.name)
+        put("description", r.description)
+        put("plannedAmount", r.plannedAmount)
+        put("currency", r.currency)
+        put("categoryId", r.categoryId)
+        put("categoryName", r.categoryName)
+        put("status", r.status.wire)
+        put("sortOrder", r.sortOrder)
+        r.paidAt?.let { put("paidAt", it) }
+        r.amountPaid?.let { put("amountPaid", it) }
+        put("source", r.source)
+        put("createdAt", r.createdAt)
+        put("updatedAt", r.updatedAt)
+    }
+
+    private fun encodeFinance(f: FinanceStore): JsonObject = buildJsonObject {
+        for ((k, v) in f.extras) put(k, v)
+        put(
+            "incomeEvents",
+            buildJsonArray {
+                f.incomeEvents.forEach { ev ->
+                    add(
+                        buildJsonObject {
+                            for ((k, v) in ev.extras) put(k, v)
+                            put("id", ev.id)
+                            put("userId", ev.userId)
+                            put("name", ev.name)
+                            put("amount", ev.amount)
+                            put("currency", ev.currency)
+                            put("receivedAt", ev.receivedAt)
+                            ev.note?.let { put("note", it) }
+                            put("createdAt", ev.createdAt)
+                            put("updatedAt", ev.updatedAt)
+                        },
+                    )
+                }
+            },
+        )
+        put(
+            "monthlySalary",
+            buildJsonObject {
+                for ((monthId, s) in f.monthlySalary) {
+                    put(
+                        monthId,
+                        buildJsonObject {
+                            put("amount", s.amount)
+                            put("dayOfMonth", s.dayOfMonth)
+                            s.updatedAt?.let { put("updatedAt", it) }
+                            if (s.onlyThisMonth == true) put("onlyThisMonth", true)
+                        },
+                    )
+                }
+            },
+        )
+        put(
+            "monthlySavingsTargets",
+            buildJsonObject {
+                for ((monthId, t) in f.monthlySavingsTargets) {
+                    put(
+                        monthId,
+                        buildJsonObject {
+                            put("amount", t.amount)
+                            put("updatedAt", t.updatedAt)
+                        },
+                    )
+                }
+            },
+        )
+        put(
+            "monthlySavingsContributions",
+            buildJsonObject {
+                for ((monthId, c) in f.monthlySavingsContributions) {
+                    put(
+                        monthId,
+                        buildJsonObject {
+                            put("id", c.id)
+                            put("userId", c.userId)
+                            put("monthId", c.monthId)
+                            put("amount", c.amount)
+                            c.transferredAt?.let { put("transferredAt", it) }
+                            put("source", c.source)
+                            put("createdAt", c.createdAt)
+                            put("updatedAt", c.updatedAt)
+                        },
+                    )
+                }
+            },
+        )
+        if (f.savingsEntries.isNotEmpty()) {
             put(
-                "monthlySavingsTargets",
+                "savingsEntries",
                 buildJsonObject {
-                    for ((monthId, t) in f.monthlySavingsTargets) {
+                    for ((id, e) in f.savingsEntries) {
                         put(
-                            monthId,
+                            id,
                             buildJsonObject {
-                                put("amount", t.amount)
-                                put("updatedAt", t.updatedAt)
+                                for ((k, v) in e.extras) put(k, v)
+                                put("id", e.id)
+                                put("monthId", e.monthId)
+                                put("date", e.date)
+                                put("amount", e.amount)
+                                e.note?.let { put("note", it) }
+                                put("createdAt", e.createdAt)
+                                put("updatedAt", e.updatedAt)
+                                e.deletedAt?.let { put("deletedAt", it) }
                             },
                         )
                     }
                 },
             )
+        }
+        if (f.monthClosures.isNotEmpty()) {
             put(
-                "monthlySavingsContributions",
+                "monthClosures",
                 buildJsonObject {
-                    for ((monthId, c) in f.monthlySavingsContributions) {
+                    for ((m, c) in f.monthClosures) {
                         put(
-                            monthId,
+                            m,
                             buildJsonObject {
-                                put("id", c.id)
-                                put("userId", c.userId)
-                                put("monthId", c.monthId)
-                                put("amount", c.amount)
-                                c.transferredAt?.let { put("transferredAt", it) }
-                                put("source", c.source)
-                                put("createdAt", c.createdAt)
+                                put("closedAt", c.closedAt)
                                 put("updatedAt", c.updatedAt)
+                                c.reopenedAt?.let { put("reopenedAt", it) }
                             },
                         )
                     }
                 },
             )
-            if (f.savingsEntries.isNotEmpty()) {
-                put(
-                    "savingsEntries",
-                    buildJsonObject {
-                        for ((id, e) in f.savingsEntries) {
-                            put(
-                                id,
-                                buildJsonObject {
-                                    for ((k, v) in e.extras) put(k, v)
-                                    put("id", e.id)
-                                    put("monthId", e.monthId)
-                                    put("date", e.date)
-                                    put("amount", e.amount)
-                                    e.note?.let { put("note", it) }
-                                    put("createdAt", e.createdAt)
-                                    put("updatedAt", e.updatedAt)
-                                    e.deletedAt?.let { put("deletedAt", it) }
-                                },
-                            )
-                        }
-                    },
-                )
-            }
-            if (f.monthClosures.isNotEmpty()) {
-                put(
-                    "monthClosures",
-                    buildJsonObject {
-                        for ((m, c) in f.monthClosures) {
-                            put(
-                                m,
-                                buildJsonObject {
-                                    put("closedAt", c.closedAt)
-                                    put("updatedAt", c.updatedAt)
-                                    c.reopenedAt?.let { put("reopenedAt", it) }
-                                },
-                            )
-                        }
-                    },
-                )
-            }
-            f.budgetCycle?.let { bc ->
-                put(
-                    "budgetCycle",
-                    buildJsonObject {
-                        put("anchor", bc.anchor.wire)
-                        put("updatedAt", bc.updatedAt)
-                    },
-                )
-            }
-            if (f.balanceCheckins.isNotEmpty()) put("balanceCheckins", encodeCheckins(f.balanceCheckins))
-            if (f.balanceAccounts.isNotEmpty()) {
-                put(
-                    "balanceAccounts",
-                    buildJsonObject {
-                        for ((id, a) in f.balanceAccounts) {
-                            put(
-                                id,
-                                buildJsonObject {
-                                    for ((k, v) in a.extras) put(k, v)
-                                    put("name", a.name)
-                                    put("role", a.role.wire)
-                                    put("order", a.order)
-                                    put("createdAt", a.createdAt)
-                                    put("updatedAt", a.updatedAt)
-                                    a.deletedAt?.let { put("deletedAt", it) }
-                                },
-                            )
-                        }
-                    },
-                )
-            }
-            if (f.accountCheckins.isNotEmpty()) put("accountCheckins", encodeCheckins(f.accountCheckins))
-            if (f.salaryExtraPays.isNotEmpty()) {
-                put(
-                    "salaryExtraPays",
-                    buildJsonObject {
-                        for ((m, ep) in f.salaryExtraPays) {
-                            put(
-                                m,
-                                buildJsonObject {
-                                    put("months", buildJsonArray { ep.months.forEach { add(JsonPrimitive(it)) } })
-                                    ep.amount?.let { put("amount", it) }
-                                    put("updatedAt", ep.updatedAt)
-                                },
-                            )
-                        }
-                    },
-                )
-            }
-            if (f.salaryReceipts.isNotEmpty()) {
-                put(
-                    "salaryReceipts",
-                    buildJsonObject {
-                        for ((m, sr) in f.salaryReceipts) {
-                            put(
-                                m,
-                                buildJsonObject {
-                                    put("amount", sr.amount)
-                                    put("receivedOn", sr.receivedOn)
-                                    put("updatedAt", sr.updatedAt)
-                                    if (sr.undone == true) put("undone", true)
-                                },
-                            )
-                        }
-                    },
-                )
-            }
         }
+        f.budgetCycle?.let { bc ->
+            put(
+                "budgetCycle",
+                buildJsonObject {
+                    put("anchor", bc.anchor.wire)
+                    put("updatedAt", bc.updatedAt)
+                },
+            )
+        }
+        if (f.balanceCheckins.isNotEmpty()) put("balanceCheckins", encodeCheckins(f.balanceCheckins))
+        if (f.balanceAccounts.isNotEmpty()) {
+            put(
+                "balanceAccounts",
+                buildJsonObject {
+                    for ((id, a) in f.balanceAccounts) {
+                        put(
+                            id,
+                            buildJsonObject {
+                                for ((k, v) in a.extras) put(k, v)
+                                put("name", a.name)
+                                put("role", a.role.wire)
+                                put("order", a.order)
+                                put("createdAt", a.createdAt)
+                                put("updatedAt", a.updatedAt)
+                                a.deletedAt?.let { put("deletedAt", it) }
+                            },
+                        )
+                    }
+                },
+            )
+        }
+        if (f.accountCheckins.isNotEmpty()) put("accountCheckins", encodeCheckins(f.accountCheckins))
+        if (f.salaryExtraPays.isNotEmpty()) {
+            put(
+                "salaryExtraPays",
+                buildJsonObject {
+                    for ((m, ep) in f.salaryExtraPays) {
+                        put(
+                            m,
+                            buildJsonObject {
+                                put("months", buildJsonArray { ep.months.forEach { add(JsonPrimitive(it)) } })
+                                ep.amount?.let { put("amount", it) }
+                                put("updatedAt", ep.updatedAt)
+                            },
+                        )
+                    }
+                },
+            )
+        }
+        if (f.salaryReceipts.isNotEmpty()) {
+            put(
+                "salaryReceipts",
+                buildJsonObject {
+                    for ((m, sr) in f.salaryReceipts) {
+                        put(
+                            m,
+                            buildJsonObject {
+                                put("amount", sr.amount)
+                                put("receivedOn", sr.receivedOn)
+                                put("updatedAt", sr.updatedAt)
+                                if (sr.undone == true) put("undone", true)
+                            },
+                        )
+                    }
+                },
+            )
+        }
+    }
 
-    private fun encodeCheckins(map: Map<String, BalanceCheckin>): JsonObject =
-        buildJsonObject {
-            for ((key, c) in map) {
-                put(
-                    key,
-                    buildJsonObject {
-                        put("amount", c.amount)
-                        put("updatedAt", c.updatedAt)
-                        c.deletedAt?.let { put("deletedAt", it) }
-                    },
-                )
-            }
+    private fun encodeCheckins(map: Map<String, BalanceCheckin>): JsonObject = buildJsonObject {
+        for ((key, c) in map) {
+            put(
+                key,
+                buildJsonObject {
+                    put("amount", c.amount)
+                    put("updatedAt", c.updatedAt)
+                    c.deletedAt?.let { put("deletedAt", it) }
+                },
+            )
         }
+    }
 
-    private fun encodeDeleted(d: DeletedIds): JsonObject =
-        buildJsonObject {
-            for ((k, v) in d.extras) put(k, v)
-            put("categories", buildJsonArray { d.categories.forEach { add(JsonPrimitive(it)) } })
-            put("templates", buildJsonArray { d.templates.forEach { add(JsonPrimitive(it)) } })
-            put("overrides", buildJsonArray { d.overrides.forEach { add(JsonPrimitive(it)) } })
-            put("incomeEvents", buildJsonArray { d.incomeEvents.forEach { add(JsonPrimitive(it)) } })
-            put("occurrenceRecords", buildJsonArray { d.occurrenceRecords.forEach { add(JsonPrimitive(it)) } })
-            put("savingsContributions", buildJsonArray { d.savingsContributions.forEach { add(JsonPrimitive(it)) } })
-            put("monthlySalary", buildJsonArray { d.monthlySalary.forEach { add(JsonPrimitive(it)) } })
-        }
+    private fun encodeDeleted(d: DeletedIds): JsonObject = buildJsonObject {
+        for ((k, v) in d.extras) put(k, v)
+        put("categories", buildJsonArray { d.categories.forEach { add(JsonPrimitive(it)) } })
+        put("templates", buildJsonArray { d.templates.forEach { add(JsonPrimitive(it)) } })
+        put("overrides", buildJsonArray { d.overrides.forEach { add(JsonPrimitive(it)) } })
+        put("incomeEvents", buildJsonArray { d.incomeEvents.forEach { add(JsonPrimitive(it)) } })
+        put("occurrenceRecords", buildJsonArray { d.occurrenceRecords.forEach { add(JsonPrimitive(it)) } })
+        put("savingsContributions", buildJsonArray { d.savingsContributions.forEach { add(JsonPrimitive(it)) } })
+        put("monthlySalary", buildJsonArray { d.monthlySalary.forEach { add(JsonPrimitive(it)) } })
+    }
 
-    private fun encodePreferences(p: StorePreferences): JsonObject =
-        buildJsonObject {
-            for ((k, v) in p.extras) put(k, v)
-            put("theme", p.themeRaw)
-            put("language", p.language.wire)
-            p.reminders?.let { r ->
-                put(
-                    "reminders",
-                    buildJsonObject {
-                        for ((k, v) in r.extras) put(k, v)
-                        put("defaultEnabled", r.defaultEnabled)
-                        put("defaultDaysBefore", r.defaultDaysBefore)
-                        put("longCycleDaysBefore", r.longCycleDaysBefore)
-                        put("onChargeDay", r.onChargeDay)
-                        put("askIfCharged", r.askIfCharged)
-                        put("monthClose", r.monthClose)
-                        put("payday", r.payday)
-                        put("pushHour", r.pushHour)
-                        put("timeZone", r.timeZone)
-                        put("updatedAt", r.updatedAt)
-                    },
-                )
-            }
+    private fun encodePreferences(p: StorePreferences): JsonObject = buildJsonObject {
+        for ((k, v) in p.extras) put(k, v)
+        put("theme", p.themeRaw)
+        put("language", p.language.wire)
+        p.reminders?.let { r ->
+            put(
+                "reminders",
+                buildJsonObject {
+                    for ((k, v) in r.extras) put(k, v)
+                    put("defaultEnabled", r.defaultEnabled)
+                    put("defaultDaysBefore", r.defaultDaysBefore)
+                    put("longCycleDaysBefore", r.longCycleDaysBefore)
+                    put("onChargeDay", r.onChargeDay)
+                    put("askIfCharged", r.askIfCharged)
+                    put("monthClose", r.monthClose)
+                    put("payday", r.payday)
+                    put("pushHour", r.pushHour)
+                    put("timeZone", r.timeZone)
+                    put("updatedAt", r.updatedAt)
+                },
+            )
         }
+    }
 
     fun fromJsonObject(obj: JsonObject): ExpenseStore {
         val schemaVersion = obj.int("schemaVersion") ?: 1
@@ -952,15 +943,14 @@ object StoreCodec {
         )
     }
 
-    private fun decodeCheckins(obj: JsonObject?): Map<String, BalanceCheckin> =
-        buildMap {
-            obj?.forEach { (key, el) ->
-                val o = el as? JsonObject ?: return@forEach
-                val amount = o.double("amount") ?: return@forEach
-                val updatedAt = o.str("updatedAt") ?: return@forEach
-                put(key, BalanceCheckin(amount, updatedAt, o.str("deletedAt")))
-            }
+    private fun decodeCheckins(obj: JsonObject?): Map<String, BalanceCheckin> = buildMap {
+        obj?.forEach { (key, el) ->
+            val o = el as? JsonObject ?: return@forEach
+            val amount = o.double("amount") ?: return@forEach
+            val updatedAt = o.str("updatedAt") ?: return@forEach
+            put(key, BalanceCheckin(amount, updatedAt, o.str("deletedAt")))
         }
+    }
 
     private fun decodeDeleted(
         obj: JsonObject?,

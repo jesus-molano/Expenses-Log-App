@@ -82,19 +82,18 @@ object Holidays {
         return LocalDate.of(year, month, day).toString()
     }
 
-    fun spanishBankHolidays(year: Int): List<BankHoliday> =
-        cache.getOrPut(year) {
-            val easter = LocalDate.parse(easterSunday(year))
-            val fixed =
-                fixedHolidays.map {
-                    BankHoliday(LocalDate.of(year, it.month, it.day).toString(), it.key, it.kind)
-                }
-            val movable =
-                easterOffsets.map { (offset, key, kind) ->
-                    BankHoliday(easter.plusDays(offset).toString(), key, kind)
-                }
-            (fixed + movable).sortedBy { it.date }
-        }
+    fun spanishBankHolidays(year: Int): List<BankHoliday> = cache.getOrPut(year) {
+        val easter = LocalDate.parse(easterSunday(year))
+        val fixed =
+            fixedHolidays.map {
+                BankHoliday(LocalDate.of(year, it.month, it.day).toString(), it.key, it.kind)
+            }
+        val movable =
+            easterOffsets.map { (offset, key, kind) ->
+                BankHoliday(easter.plusDays(offset).toString(), key, kind)
+            }
+        (fixed + movable).sortedBy { it.date }
+    }
 
     fun bankHolidayOn(date: String): BankHoliday? {
         val year = date.take(4).toIntOrNull() ?: return null
