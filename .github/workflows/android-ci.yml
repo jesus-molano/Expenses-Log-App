@@ -47,4 +47,4 @@ jobs:
         env:
           TZ: Atlantic/Canary
       - name: Tests de :app, lint, spotless y APK debug
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:spotlessCheck :app:assembleDebug
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug spotlessCheck :app:assembleDebug
