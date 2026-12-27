@@ -2,6 +2,14 @@
 
 Mobile-first recurring expense tracker inspired by iPhone Reminders.
 
+## App nativa Android (`android/`)
+
+La nueva versión nativa en **Kotlin + Jetpack Compose** (dirigida a Samsung Galaxy S26 Ultra, Android 16 / 120 Hz) vive en `android/` con dos módulos Gradle (`:core` JVM puro y `:app` Compose + Material 3 + DataStore + `supabase-kt` PKCE + `WorkManager`/`AlarmManager` + widget Glance).
+
+- Diseño visual **«Instrumento de Bolsillo»** y 9 paletas oficiales Noctalia: [`DESIGN.md`](./DESIGN.md)
+- Configuración de Supabase Auth, firma release, GitHub Releases/Obtainium y checklist de corte en el S26 Ultra: [`docs/android-release-and-cutover.md`](./docs/android-release-and-cutover.md)
+- La web Next.js en la raíz se mantiene congelada hasta completar el corte (no crear `app/` en la raíz).
+
 ## Features
 
 - Month timeline (overdue, today, upcoming, paid) and an "All expenses"
