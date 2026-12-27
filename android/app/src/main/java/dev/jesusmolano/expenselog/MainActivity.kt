@@ -1,7 +1,10 @@
 package dev.jesusmolano.expenselog
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -9,12 +12,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -22,10 +27,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import dev.jesusmolano.expenselog.ai.GeminiNanoCapture
 import dev.jesusmolano.expenselog.core.domain.BudgetCycles
 import dev.jesusmolano.expenselog.core.domain.BudgetMonth
 import dev.jesusmolano.expenselog.core.domain.Finance
@@ -50,12 +59,15 @@ import dev.jesusmolano.expenselog.feature.mes.MonthCloseSheet
 import dev.jesusmolano.expenselog.feature.mes.OccurrenceSheet
 import dev.jesusmolano.expenselog.feature.mes.SeriesSheet
 import dev.jesusmolano.expenselog.feature.prevision.PrevisionScreen
+import dev.jesusmolano.expenselog.reminders.ReminderAlarmScheduler
 import dev.jesusmolano.expenselog.ui.components.LocalUndo
 import dev.jesusmolano.expenselog.ui.components.rememberUndoState
 import dev.jesusmolano.expenselog.ui.navigation.AppShell
 import dev.jesusmolano.expenselog.ui.navigation.AppTab
 import dev.jesusmolano.expenselog.ui.theme.InstrumentTheme
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
+import dev.jesusmolano.expenselog.voice.VoiceCaptureIconButton
+import dev.jesusmolano.expenselog.widget.ExpenseGlanceWidget
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -72,13 +84,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         container = ExpenseAppContainer.get(this)
+        container.onDataChangedHook = { store ->
+            container.scope.launch {
+                val prefs = container.devicePrefs.current()
+                ReminderAlarmScheduler.reconcile(applicationContext, store, prefs.deliveredReminders)
+                ExpenseGlanceWidget.refreshAll(applicationContext)
+            }
+        }
+        ReminderAlarmScheduler.ensureChannels(this)
+        ReminderAlarmScheduler.scheduleDailyReconcile(this)
         container.authRepository.handleAuthCallback(intent)
         ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundObserver)
 
         setContent {
             ExpenseLogApp(
                 container = container,
-                onTestNotification = { showPendingPhase5Hook() },
+                onTestNotification = { ReminderAlarmScheduler.sendTestNotification(this) },
                 onOpenBatterySettings = { openBatterySettings() },
             )
         }
@@ -94,8 +115,6 @@ class MainActivity : ComponentActivity() {
         ProcessLifecycleOwner.get().lifecycle.removeObserver(foregroundObserver)
         super.onDestroy()
     }
-
-    protected open fun showPendingPhase5Hook() = Unit
 
     private fun openBatterySettings() {
         val pkgIntent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
@@ -196,6 +215,33 @@ private fun ExpenseLogApp(
     }
 
     val context = LocalContext.current
+    var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            pendingNotificationAction?.invoke()
+        } else {
+            undoState.inform("Permiso de notificaciones denegado")
+        }
+        pendingNotificationAction = null
+    }
+    val requestNotificationPermissionIfNeeded: (onGranted: () -> Unit) -> Unit = { action ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingNotificationAction = action
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            action()
+        }
+    }
+    val geminiNano = remember { GeminiNanoCapture() }
+    val nanoAvailable by geminiNano.isAvailable.collectAsState()
+    LaunchedEffect(Unit) {
+        geminiNano.checkAvailability()
+    }
 
     InstrumentTheme(
         theme = deviceSettings.theme,
@@ -289,7 +335,7 @@ private fun ExpenseLogApp(
                         undoState.show(ticket)
                     },
                     onDismissReminder = {
-                        undoState.inform("Aviso silenciado para este cobro")
+                        undoState.show(container.expenseRepository.dismissOccurrenceReminder(occ))
                     },
                     onOpenSeries = { tplId ->
                         selectedSeries = store.templates.firstOrNull { it.id == tplId }
@@ -314,7 +360,7 @@ private fun ExpenseLogApp(
                 )
             }
 
-            // Hoja de alta con borrador persistido.
+            // Hoja de alta con borrador persistido, dictado por voz y Gemini Nano opcional.
             if (showAddExpense) {
                 AddExpenseSheet(
                     draft = draft,
@@ -326,6 +372,29 @@ private fun ExpenseLogApp(
                         undoState.show(container.expenseRepository.addExpense(built, status))
                     },
                     onDismiss = { showAddExpense = false },
+                    voiceSlot = { onTranscript ->
+                        VoiceCaptureIconButton(
+                            onTranscript = onTranscript,
+                            onUnavailable = { undoState.inform("Dictado por voz no disponible en este dispositivo") },
+                        )
+                    },
+                    aiSlot = if (nanoAvailable) {
+                        { inputText, onParsed ->
+                            TextButton(
+                                onClick = {
+                                    scope.launch {
+                                        val parsed = geminiNano.parseExpense(inputText, today)
+                                        if (parsed != null) onParsed(parsed) else undoState.inform("Gemini Nano no pudo interpretar la frase")
+                                    }
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Entender con Gemini Nano", color = palette.accentText)
+                            }
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
 
@@ -398,13 +467,23 @@ private fun ExpenseLogApp(
                         undoState.inform("Objetivo guardado")
                     },
                     onUpdateCycle = { anchor -> container.expenseRepository.updateBudgetCycle(anchor) },
-                    onUpdateReminders = { container.expenseRepository.updateReminderPreferences(it) },
+                    onUpdateReminders = { transform ->
+                        container.expenseRepository.updateReminderPreferences(transform)
+                        requestNotificationPermissionIfNeeded {}
+                    },
                     onTestNotification = {
-                        onTestNotification()
-                        undoState.inform("Aviso local enviado si el permiso está activo")
+                        requestNotificationPermissionIfNeeded {
+                            onTestNotification()
+                            undoState.inform("Aviso local enviado")
+                        }
                     },
                     onOpenBatterySettings = onOpenBatterySettings,
-                    onSelectTheme = { theme -> scope.launch { container.devicePrefs.setTheme(theme) } },
+                    onSelectTheme = { theme ->
+                        scope.launch {
+                            container.devicePrefs.setTheme(theme)
+                            ExpenseGlanceWidget.refreshAll(context)
+                        }
+                    },
                     onSelectHaptic = { lvl -> scope.launch { container.devicePrefs.setHapticLevel(lvl) } },
                     onSelectMotion = { st -> scope.launch { container.devicePrefs.setMotionStyle(st) } },
                     onExportJson = { exportJsonLauncher.launch(BackupFile.fileName(BackupFormat.JSON)) },

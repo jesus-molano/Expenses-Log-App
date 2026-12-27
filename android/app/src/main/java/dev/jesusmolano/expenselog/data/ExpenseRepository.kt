@@ -210,6 +210,14 @@ class ExpenseRepository(
         return UndoTicket("Restaurado: ${occurrence.template.name}") { restoreUndoSnapshot(snapshot) }
     }
 
+    fun dismissOccurrenceReminder(occurrence: ExpenseOccurrence): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, occurrence)
+        val next = ExpenseCommands.dismissLastChanceReminder(current, occurrence, IsoTimestamps.format(nowProvider()))
+        commit(next)
+        return UndoTicket("Aviso silenciado: ${occurrence.template.name}") { restoreUndoSnapshot(snapshot) }
+    }
+
     fun editOccurrence(
         occurrence: ExpenseOccurrence,
         patch: OccurrenceEditPatch,

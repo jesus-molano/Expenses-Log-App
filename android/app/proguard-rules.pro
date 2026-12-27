@@ -22,3 +22,10 @@
 -dontwarn io.ktor.**
 -dontwarn org.slf4j.**
 -dontwarn java.lang.management.**
+
+# WorkManager / Glance / Receivers
+-keep class dev.jesusmolano.expenselog.reminders.ReminderReconcileWorker { *; }
+-keep class dev.jesusmolano.expenselog.reminders.ReminderActionReceiver { *; }
+-keep class dev.jesusmolano.expenselog.reminders.ReminderRescheduleReceiver { *; }
+-keep class dev.jesusmolano.expenselog.widget.ExpenseGlanceWidgetReceiver { *; }
+-dontwarn com.google.mlkit.genai.**

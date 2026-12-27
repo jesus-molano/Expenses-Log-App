@@ -26,11 +26,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -61,7 +61,7 @@ import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
 enum class AppTab(val label: String, val icon: ImageVector) {
     MES("Mes", Icons.Filled.CalendarMonth),
     AHORRO("Ahorro", Icons.Filled.Savings),
-    PREVISION("Previsión", Icons.Filled.ShowChart),
+    PREVISION("Previsión", Icons.AutoMirrored.Filled.ShowChart),
 }
 
 /**
