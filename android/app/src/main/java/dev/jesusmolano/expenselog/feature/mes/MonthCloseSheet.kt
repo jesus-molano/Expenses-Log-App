@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +27,7 @@ import dev.jesusmolano.expenselog.core.domain.MonthCloseStatus
 import dev.jesusmolano.expenselog.core.model.ExpenseOccurrence
 import dev.jesusmolano.expenselog.core.model.ExpenseStore
 import dev.jesusmolano.expenselog.core.util.MoneyMath
+import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
 import dev.jesusmolano.expenselog.ui.components.formatMonthTitle
@@ -80,7 +80,7 @@ fun MonthCloseSheet(
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
                 )
                 status.leftovers.forEachIndexed { idx, occ ->
-                    if (idx > 0) HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    if (idx > 0) InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -99,7 +99,7 @@ fun MonthCloseSheet(
                         }
                     }
                 }
-                HorizontalDivider(color = palette.borderHairline)
+                InstrumentDivider()
             }
 
             if (askSavings) {

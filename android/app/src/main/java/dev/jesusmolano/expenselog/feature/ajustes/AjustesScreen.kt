@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -62,6 +61,7 @@ import dev.jesusmolano.expenselog.data.DeviceSettings
 import dev.jesusmolano.expenselog.data.HapticLevel
 import dev.jesusmolano.expenselog.data.MotionStyle
 import dev.jesusmolano.expenselog.data.SyncStatus
+import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
@@ -138,19 +138,19 @@ fun AjustesSheet(
                         value = "${MoneyMath.formatEur(salary.amount)} · día ${salary.dayOfMonth}",
                         onClick = { showSalaryDialog = true },
                     )
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     SettingsValueRow(
                         title = "Objetivo de ahorro",
                         value = MoneyMath.formatEur(savingsTarget),
                         onClick = { showTargetDialog = true },
                     )
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     SettingsValueRow(
                         title = "Categorías",
                         value = "${store.categories.size} configuradas",
                         onClick = onOpenCategories,
                     )
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     Column(
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -176,13 +176,13 @@ fun AjustesSheet(
                         checked = reminders.defaultEnabled,
                         onCheckedChange = { on -> onUpdateReminders { it.copy(defaultEnabled = on) } },
                     )
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     SwitchRow(
                         title = "Recordatorio día de cobro",
                         checked = reminders.onChargeDay,
                         onCheckedChange = { on -> onUpdateReminders { it.copy(onChargeDay = on) } },
                     )
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     SwitchRow(
                         title = "Aviso cierre de mes y nómina",
                         checked = reminders.monthClose || reminders.payday,
@@ -307,14 +307,14 @@ fun AjustesSheet(
             item("datos") {
                 GroupSection("Datos y copias") {
                     ActionRow(icon = Icons.Outlined.FileDownload, title = "Exportar copia JSON", onClick = onExportJson)
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     ActionRow(icon = Icons.Outlined.Description, title = "Exportar CSV", onClick = onExportCsv)
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     ActionRow(icon = Icons.Outlined.FileUpload, title = "Importar copia", onClick = onImportBackup)
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     ActionRow(icon = Icons.Outlined.History, title = "Crear instantánea local", onClick = onCreateSnapshot)
                     if (snapshots.isNotEmpty()) {
-                        HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                        InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                         snapshots.take(3).forEach { snap ->
                             Row(
                                 modifier = Modifier
@@ -334,7 +334,7 @@ fun AjustesSheet(
                         }
                     }
                     if (BuildConfig.DEBUG) {
-                        HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                        InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                         TextButton(
                             onClick = {
                                 onLoadDebugDemo()
@@ -425,7 +425,7 @@ fun AjustesSheet(
 
             // Zona de peligro aislada.
             item("danger") {
-                HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(top = 8.dp))
+                InstrumentDivider(subtle = true, modifier = Modifier.padding(top = 12.dp))
                 TextButton(
                     onClick = { confirmWipe = true },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp),
@@ -584,7 +584,7 @@ private fun GroupSection(
     val palette = LocalInstrumentPalette.current
     Column(modifier = Modifier.fillMaxWidth()) {
         if (showTopDivider) {
-            HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(top = 10.dp))
+            InstrumentDivider(modifier = Modifier.padding(top = 16.dp))
         }
         Text(
             text = title,

@@ -27,7 +27,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
@@ -53,6 +52,7 @@ import dev.jesusmolano.expenselog.core.model.ExpenseStore
 import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
 import dev.jesusmolano.expenselog.core.model.RecurrenceFrequency
 import dev.jesusmolano.expenselog.core.util.MoneyMath
+import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
@@ -321,7 +321,7 @@ fun OccurrenceSheet(
                 }
             }
 
-            HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(top = 6.dp))
+            InstrumentDivider(modifier = Modifier.padding(top = 6.dp))
 
             // Importe real y fecha de pago.
             if (!isSkipped) {
@@ -396,7 +396,7 @@ fun OccurrenceSheet(
                 }
 
                 if (!isPaid) {
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -444,7 +444,7 @@ fun OccurrenceSheet(
                         }
                     }
                 }
-                HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
             }
 
             // Historial de cobros desplegable.
@@ -477,7 +477,7 @@ fun OccurrenceSheet(
                         }
                     }
                 }
-                HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
             }
 
             // Enlace a la serie si sigue activa.

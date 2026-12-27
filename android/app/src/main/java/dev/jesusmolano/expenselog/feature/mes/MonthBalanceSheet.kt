@@ -22,7 +22,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +46,7 @@ import dev.jesusmolano.expenselog.core.model.ExpenseStore
 import dev.jesusmolano.expenselog.core.model.IncomeEvent
 import dev.jesusmolano.expenselog.core.model.MonthlyMoneyPlan
 import dev.jesusmolano.expenselog.core.util.MoneyMath
+import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
@@ -176,20 +176,18 @@ fun MonthBalanceSheet(
                 }
             }
 
-            HorizontalDivider(color = palette.borderHairline)
+            InstrumentDivider()
 
-            // Ecuación contable plana.
+            // Ecuación contable plana: único divisor sutil encima del resultado.
             BalanceRow("Ingresos previstos", plan.incomeTotal, palette.textPrimary)
             BalanceRow("Nómina", plan.salaryIncomeTotal, palette.textSecondary, indent = true)
             if (plan.extraIncomeTotal > 0.0) {
                 BalanceRow("Ingresos extra", plan.extraIncomeTotal, palette.statusPaid, indent = true)
             }
-            HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
             BalanceRow("Gastos pagados", -plan.paidExpensesTotal, palette.textSecondary)
             BalanceRow("Gastos pendientes", -plan.pendingExpensesTotal, palette.accentText)
-            HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
             BalanceRow("Ahorro reservado", -plan.savingsReserved, palette.statusInfo)
-            HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+            InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
             BalanceRow(
                 "Resultado",
                 plan.rawFreeAccordingToPlan,
@@ -214,7 +212,7 @@ fun MonthBalanceSheet(
 
             // Previsión hasta la próxima nómina (PaydayOutlook).
             if (paydayOutlook != null) {
-                HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(top = 8.dp))
+                InstrumentDivider(modifier = Modifier.padding(top = 8.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -253,7 +251,7 @@ fun MonthBalanceSheet(
             }
 
             // Ingresos extra del mes (CRUD completo).
-            HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(top = 8.dp))
+            InstrumentDivider(modifier = Modifier.padding(top = 8.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -361,7 +359,7 @@ fun MonthBalanceSheet(
                 )
             } else {
                 monthIncomes.forEachIndexed { idx, ev ->
-                    if (idx > 0) HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    if (idx > 0) InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

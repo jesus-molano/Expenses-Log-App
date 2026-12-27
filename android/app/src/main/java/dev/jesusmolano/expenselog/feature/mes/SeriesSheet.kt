@@ -18,7 +18,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +42,7 @@ import dev.jesusmolano.expenselog.core.model.ExpenseTemplate
 import dev.jesusmolano.expenselog.core.model.RecurrenceFrequency
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.ui.components.CategoryIcons
+import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
@@ -211,7 +211,7 @@ fun SeriesSheet(
                 }
             }
 
-            HorizontalDivider(color = palette.borderHairline)
+            InstrumentDivider(subtle = true)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -232,7 +232,7 @@ fun SeriesSheet(
                     shape = RoundedCornerShape(palette.radiusBase),
                 )
             }
-            HorizontalDivider(color = palette.borderHairline)
+            InstrumentDivider(subtle = true)
 
             OutlinedTextField(
                 value = notes,
@@ -277,7 +277,7 @@ fun SeriesSheet(
                 Text("Guardar cambios", style = MaterialTheme.typography.labelLarge)
             }
 
-            HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(vertical = 4.dp))
+            InstrumentDivider(modifier = Modifier.padding(vertical = 4.dp))
 
             // Ciclo de vida: Pausar / Finalizar.
             Row(

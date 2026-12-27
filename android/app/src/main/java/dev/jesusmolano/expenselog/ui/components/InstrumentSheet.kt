@@ -80,9 +80,9 @@ fun InstrumentSheet(
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = palette.borderHairline,
+                    color = palette.borderHairline.copy(alpha = 0.6f),
                 ) {
-                    Spacer(Modifier.size(1.dp))
+                    Spacer(Modifier.size(0.5.dp))
                 }
                 Box(
                     Modifier
@@ -179,7 +179,20 @@ fun SheetTitle(
             if (trailing != null) trailing()
         }
         if (showDivider) {
-            HorizontalDivider(color = palette.borderHairline)
+            InstrumentDivider()
         }
     }
+}
+
+@Composable
+fun InstrumentDivider(
+    modifier: Modifier = Modifier,
+    subtle: Boolean = false,
+) {
+    val palette = LocalInstrumentPalette.current
+    HorizontalDivider(
+        modifier = modifier,
+        thickness = 0.5.dp,
+        color = palette.borderHairline.copy(alpha = if (subtle) 0.42f else 0.72f),
+    )
 }

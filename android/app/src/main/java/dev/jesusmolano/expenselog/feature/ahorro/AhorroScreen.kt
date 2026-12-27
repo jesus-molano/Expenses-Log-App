@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +56,7 @@ import dev.jesusmolano.expenselog.core.model.ExpenseStore
 import dev.jesusmolano.expenselog.core.model.SavingsEntry
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.ui.components.AnimatedMoneyText
+import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SavingsMeter
 import dev.jesusmolano.expenselog.ui.components.formatMonthTitle
@@ -228,7 +228,7 @@ fun AhorroScreen(
         // Puente directo desde el sobrante del mes actual hacia ahorros.
         if (monthPlan.rawFreeAccordingToPlan > 0.0) {
             item("surplus-bridge") {
-                HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(top = 12.dp))
+                InstrumentDivider(subtle = true, modifier = Modifier.padding(top = 12.dp, start = 20.dp, end = 20.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -262,7 +262,7 @@ fun AhorroScreen(
 
         // Resumen acumulado anual frente al objetivo anual acumulado.
         item("year-summary") {
-            HorizontalDivider(color = palette.borderHairline)
+            InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -305,7 +305,6 @@ fun AhorroScreen(
                     )
                 }
             }
-            HorizontalDivider(color = palette.borderHairline)
         }
 
         item("entries-hdr") {
@@ -313,7 +312,7 @@ fun AhorroScreen(
                 text = "Movimientos del mes (${monthEntries.size})",
                 style = MaterialTheme.typography.labelLarge,
                 color = palette.textMuted,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp),
             )
         }
 
@@ -327,7 +326,7 @@ fun AhorroScreen(
                 )
             }
         } else {
-            items(monthEntries, key = { it.id }) { entry ->
+            itemsIndexed(monthEntries, key = { _, it -> it.id }) { idx, entry ->
                 val isWithdrawal = entry.amount < 0.0
                 Column(
                     modifier = Modifier
@@ -356,7 +355,9 @@ fun AhorroScreen(
                             color = if (isWithdrawal) palette.statusError else palette.statusPaid,
                         )
                     }
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    if (idx < monthEntries.lastIndex) {
+                        InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
+                    }
                 }
             }
         }
@@ -364,7 +365,7 @@ fun AhorroScreen(
         // Saldos manuales opcionales planos con separadores finos.
         item("balances-toggle") {
             Column(modifier = Modifier.padding(top = 16.dp)) {
-                HorizontalDivider(color = palette.borderHairline)
+                InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -389,7 +390,6 @@ fun AhorroScreen(
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        HorizontalDivider(color = palette.borderHairline)
                         val primaryLatest = BalanceAccounts.activeEntries(store.finance, BalanceAccounts.PRIMARY_ACCOUNT_ID).lastOrNull()
                         Row(
                             modifier = Modifier
@@ -408,7 +408,7 @@ fun AhorroScreen(
                         }
                         accounts.filter { it.id != BalanceAccounts.PRIMARY_ACCOUNT_ID }.forEach { acc ->
                             val latest = BalanceAccounts.activeEntries(store.finance, acc.id).lastOrNull()
-                            HorizontalDivider(color = palette.borderHairline)
+                            InstrumentDivider(subtle = true)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

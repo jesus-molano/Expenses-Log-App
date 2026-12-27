@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +61,7 @@ import dev.jesusmolano.expenselog.core.model.ExpenseTemplate
 import dev.jesusmolano.expenselog.core.model.PlanPhase
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.ui.components.CategoryIcons
+import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.formatShortDate
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
@@ -136,7 +136,7 @@ fun PrevisionScreen(
                     color = palette.textPrimary,
                 )
             }
-            HorizontalDivider(color = palette.borderHairline)
+            InstrumentDivider()
             Row(modifier = Modifier.fillMaxWidth()) {
                 val shareLabel = costs.salaryShare?.let { "${(it * 100.0).roundToInt()} %" } ?: "—"
                 KpiCell(
@@ -144,28 +144,28 @@ fun PrevisionScreen(
                     value = shareLabel,
                     modifier = Modifier.weight(1f),
                 )
-                Box(modifier = Modifier.width(1.dp).height(64.dp).background(palette.borderHairline))
+                Box(modifier = Modifier.width(0.5.dp).height(64.dp).background(palette.borderHairline.copy(alpha = 0.72f)))
                 KpiCell(
                     label = "Media mensual",
                     value = MoneyMath.formatEur(costs.monthlyAverage),
                     modifier = Modifier.weight(1f),
                 )
             }
-            HorizontalDivider(color = palette.borderHairline)
+            InstrumentDivider()
             Row(modifier = Modifier.fillMaxWidth()) {
                 KpiCell(
                     label = "Coste anual",
                     value = MoneyMath.formatEur(costs.annualTotal),
                     modifier = Modifier.weight(1f),
                 )
-                Box(modifier = Modifier.width(1.dp).height(64.dp).background(palette.borderHairline))
+                Box(modifier = Modifier.width(0.5.dp).height(64.dp).background(palette.borderHairline.copy(alpha = 0.72f)))
                 KpiCell(
                     label = "Hucha anual",
                     value = MoneyMath.formatEur(provision.annualTotal),
                     modifier = Modifier.weight(1f),
                 )
             }
-            HorizontalDivider(color = palette.borderHairline)
+            InstrumentDivider()
         }
 
         // Mapa interactivo de los 12 meses del año con salto directo a Mes.
@@ -246,7 +246,7 @@ fun PrevisionScreen(
                         PlanPhase.CURRENT -> "Actual"
                         PlanPhase.PROJECTED -> "Previsto"
                     }
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -291,7 +291,7 @@ fun PrevisionScreen(
                         }
                     }
                 }
-                HorizontalDivider(color = palette.borderHairline)
+                InstrumentDivider()
             }
         }
 
@@ -355,7 +355,7 @@ fun PrevisionScreen(
                     }
                 }
             }
-            HorizontalDivider(color = palette.borderHairline)
+            InstrumentDivider()
         }
 
         // Desglose de la hucha / provisión (`provision.items`).
@@ -365,10 +365,10 @@ fun PrevisionScreen(
                     "Desglose de la hucha (${provision.items.size})",
                     style = MaterialTheme.typography.labelLarge,
                     color = palette.textMuted,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp),
                 )
             }
-            items(provision.items, key = { "prov-${it.template.id}" }) { item ->
+            itemsIndexed(provision.items, key = { _, it -> "prov-${it.template.id}" }) { idx, item ->
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -401,7 +401,9 @@ fun PrevisionScreen(
                             color = palette.accentText,
                         )
                     }
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    if (idx < provision.items.lastIndex) {
+                        InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
+                    }
                 }
             }
         }
@@ -413,10 +415,10 @@ fun PrevisionScreen(
                     "Próximos recibos grandes (${largeBills.items.size})",
                     style = MaterialTheme.typography.labelLarge,
                     color = palette.textMuted,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp),
                 )
             }
-            items(largeBills.items, key = { "large-${it.occurrenceId}" }) { bill ->
+            itemsIndexed(largeBills.items, key = { _, it -> "large-${it.occurrenceId}" }) { idx, bill ->
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
@@ -435,7 +437,9 @@ fun PrevisionScreen(
                         }
                         Text(MoneyMath.formatEur(bill.amount), style = MonoBodyStyle, color = palette.textPrimary)
                     }
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    if (idx < largeBills.items.lastIndex) {
+                        InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
+                    }
                 }
             }
         }
@@ -447,10 +451,10 @@ fun PrevisionScreen(
                     "Por categoría (anual)",
                     style = MaterialTheme.typography.labelLarge,
                     color = palette.textMuted,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp),
                 )
             }
-            items(costs.categories, key = { "cat-${it.categoryId}" }) { cat ->
+            itemsIndexed(costs.categories, key = { _, it -> "cat-${it.categoryId}" }) { idx, cat ->
                 val tone = cat.category?.tone ?: CategoryTone.SLATE
                 val displayName = Categories.label(cat.category?.name ?: "General", AppLanguage.ES)
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -485,7 +489,9 @@ fun PrevisionScreen(
                         }
                         Text(MoneyMath.formatEur(cat.annual), style = MonoBodyStyle, color = palette.textPrimary)
                     }
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    if (idx < costs.categories.lastIndex) {
+                        InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
+                    }
                 }
             }
         }
@@ -496,12 +502,13 @@ fun PrevisionScreen(
                 "Todos los gastos (${store.templates.size})",
                 style = MaterialTheme.typography.labelLarge,
                 color = palette.textMuted,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp),
             )
         }
         val annualById = costs.categories.flatMap { it.expenses }.associateBy { it.templateId }
         val categoriesById = store.categories.associateBy { it.id }
-        items(store.templates.sortedBy { it.name.lowercase() }, key = { it.id }) { tpl ->
+        val sortedTemplates = store.templates.sortedBy { it.name.lowercase() }
+        itemsIndexed(sortedTemplates, key = { _, it -> it.id }) { idx, tpl ->
             val annual = annualById[tpl.id]?.annual
             val cat = categoriesById[tpl.categoryId]
             Column(
@@ -543,7 +550,9 @@ fun PrevisionScreen(
                     }
                     Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(18.dp))
                 }
-                HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                if (idx < sortedTemplates.lastIndex) {
+                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
+                }
             }
         }
     }

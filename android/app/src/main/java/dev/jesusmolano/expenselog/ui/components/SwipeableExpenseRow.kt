@@ -26,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -86,6 +85,7 @@ fun SwipeableExpenseRow(
     showTimelineRail: Boolean = false,
     railColor: Color? = null,
     showDateInSubtitle: Boolean = false,
+    showBottomDivider: Boolean = true,
 ) {
     val palette = LocalInstrumentPalette.current
     val view = LocalView.current
@@ -348,11 +348,12 @@ fun SwipeableExpenseRow(
                     }
                 }
             }
-            HorizontalDivider(
-                color = palette.borderHairline,
-                thickness = 1.dp,
-                modifier = Modifier.padding(start = if (showTimelineRail) 28.dp else 16.dp, end = 16.dp),
-            )
+            if (showBottomDivider) {
+                InstrumentDivider(
+                    subtle = true,
+                    modifier = Modifier.padding(start = if (showTimelineRail) 28.dp else 16.dp, end = 16.dp),
+                )
+            }
         }
     }
 }

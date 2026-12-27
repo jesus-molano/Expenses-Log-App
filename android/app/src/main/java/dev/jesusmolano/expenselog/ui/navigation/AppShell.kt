@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +49,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.UndoBar
 import dev.jesusmolano.expenselog.ui.components.UndoState
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
@@ -131,7 +131,7 @@ fun AppShell(
                         )
                     }
                 }
-                HorizontalDivider(color = palette.borderHairline, thickness = 1.dp)
+                InstrumentDivider()
             }
         },
         bottomBar = {
@@ -141,7 +141,7 @@ fun AppShell(
                     .background(palette.surface)
                     .navigationBarsPadding(),
             ) {
-                HorizontalDivider(color = palette.borderHairline, thickness = 1.dp)
+                InstrumentDivider()
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(64.dp)) {
                     val tabWidth = maxWidth / AppTab.entries.size
                     val targetX = tabWidth * activeTab.ordinal

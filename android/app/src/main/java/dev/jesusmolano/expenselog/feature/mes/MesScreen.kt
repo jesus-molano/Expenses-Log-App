@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -77,6 +77,7 @@ import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.ui.components.AnimatedMoneyText
 import dev.jesusmolano.expenselog.ui.components.CycleRuler
+import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
 import dev.jesusmolano.expenselog.ui.components.SwipeableExpenseRow
 import dev.jesusmolano.expenselog.ui.components.formatMonthTitle
@@ -472,7 +473,7 @@ fun MesScreen(
                                 color = if (pendingSummary.total > 0.0) palette.textPrimary else palette.statusPaid,
                             )
                         }
-                        HorizontalDivider(color = palette.borderHairline)
+                        InstrumentDivider(subtle = true)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -524,9 +525,9 @@ fun MesScreen(
 
                         Box(
                             modifier = Modifier
-                                .width(1.dp)
+                                .width(0.5.dp)
                                 .height(42.dp)
-                                .background(palette.borderHairline),
+                                .background(palette.borderHairline.copy(alpha = 0.65f)),
                         )
 
                         Row(
@@ -757,7 +758,7 @@ fun MesScreen(
                         showRail = useRail,
                     )
                 }
-                items(section.items, key = { "${section.id}-${it.id}" }) { occ ->
+                itemsIndexed(section.items, key = { _, it -> "${section.id}-${it.id}" }) { idx, occ ->
                     val cat = categoriesById[occ.template.categoryId]
                     val reminderOn = occ.template.reminder?.enabled ?: globalRemindersEnabled
                     val railColor = when (section.kind) {
@@ -775,6 +776,7 @@ fun MesScreen(
                         showTimelineRail = useRail,
                         railColor = railColor,
                         showDateInSubtitle = section.kind == TimelineSectionKind.CARRY_OVER,
+                        showBottomDivider = idx < section.items.lastIndex,
                         today = today,
                         onOpen = { onOpenOccurrence(occ) },
                         onTogglePaid = { onTogglePaid(occ) },
@@ -797,11 +799,11 @@ fun MesScreen(
                 }
             }
 
-            // Bloque plegable «Saltados (n)» plano con divisores finos.
+            // Bloque plegable «Saltados (n)»: un único filete sutil arriba para cerrar el eje temporal.
             if (skipped.isNotEmpty()) {
                 item("skipped-section") {
-                    Column(modifier = Modifier.padding(top = 12.dp)) {
-                        HorizontalDivider(color = palette.borderHairline)
+                    Column(modifier = Modifier.padding(top = 16.dp)) {
+                        InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -820,8 +822,10 @@ fun MesScreen(
                         }
                         AnimatedVisibility(visible = showSkipped) {
                             Column {
-                                skipped.forEach { occ ->
-                                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                                skipped.forEachIndexed { idx, occ ->
+                                    if (idx > 0) {
+                                        InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
+                                    }
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -848,7 +852,7 @@ fun MesScreen(
                 }
             }
 
-            // Vista previa del mes siguiente (NextMonthPreview) al final del mes activo.
+            // Vista previa del mes siguiente (NextMonthPreview): bloque tonal plano sin bordes ni divisores.
             if (nextMonthOccs.isNotEmpty()) {
                 item("next-month-preview") {
                     val nextTotal = remember(nextMonthOccs) { MoneyMath.roundCents(nextMonthOccs.sumOf { it.template.amount }) }
@@ -857,60 +861,56 @@ fun MesScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .clip(RoundedCornerShape(palette.radiusBase))
+                            .background(palette.surfaceVariant)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        HorizontalDivider(color = palette.borderHairline)
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "Llega en $nextMonthName (${nextMonthOccs.size})",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = palette.textSecondary,
-                                )
-                                Text(
-                                    text = MoneyMath.formatEur(nextTotal),
-                                    style = MonoBodyStyle,
-                                    color = palette.textPrimary,
-                                )
-                            }
                             Text(
-                                text = names,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                text = "Llega en $nextMonthName (${nextMonthOccs.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.textSecondary,
                             )
-                            Button(
-                                onClick = { onStepMonth(1) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = palette.surfaceVariant,
-                                    contentColor = palette.textPrimary,
-                                ),
-                                shape = RoundedCornerShape(palette.radiusBase),
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text("Ver $nextMonthName")
-                                Spacer(Modifier.width(6.dp))
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
-                            }
+                            Text(
+                                text = MoneyMath.formatEur(nextTotal),
+                                style = MonoBodyStyle,
+                                color = palette.textPrimary,
+                            )
+                        }
+                        Text(
+                            text = names,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Button(
+                            onClick = { onStepMonth(1) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (palette.isLight) palette.surface else palette.surfaceHover,
+                                contentColor = palette.textPrimary,
+                            ),
+                            shape = RoundedCornerShape(palette.radiusBase),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text("Ver $nextMonthName")
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
             }
 
-            // Enlace manual para cerrar el mes.
+            // Enlace manual para cerrar el mes, respirando sobre el fondo sin divisor.
             if (viewMonthId == activeMonthId && !BudgetMonth.isMonthClosed(store.finance.monthClosures, viewMonthId)) {
                 item("manual-close") {
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(top = 6.dp))
+                    Spacer(Modifier.height(4.dp))
                     TextButton(
                         onClick = onOpenCloseSheet,
                         modifier = Modifier
@@ -977,7 +977,7 @@ private fun TimelineDayHeader(
                     Modifier
                 },
             )
-            .padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+            .padding(start = 12.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -1001,7 +1001,11 @@ private fun TimelineDayHeader(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (section.isTodayAnchor && section.items.isEmpty()) {
-                    HorizontalDivider(color = palette.accent.copy(alpha = 0.45f), modifier = Modifier.weight(1f))
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = palette.accent.copy(alpha = 0.45f),
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
             if (!section.subtitle.isNullOrBlank()) {

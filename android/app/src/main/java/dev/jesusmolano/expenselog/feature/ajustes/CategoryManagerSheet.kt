@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +49,7 @@ import dev.jesusmolano.expenselog.core.model.AppLanguage
 import dev.jesusmolano.expenselog.core.model.CategoryTone
 import dev.jesusmolano.expenselog.core.model.ExpenseStore
 import dev.jesusmolano.expenselog.ui.components.CategoryIcons
+import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
@@ -138,10 +138,10 @@ fun CategoryManagerSheet(
                         Text("Crear categoría")
                     }
                 }
-                HorizontalDivider(color = palette.borderHairline)
+                InstrumentDivider()
             }
 
-            items(options, key = { "${it.custom}-${it.name}" }) { opt ->
+            itemsIndexed(options, key = { _, it -> "${it.custom}-${it.name}" }) { idx, opt ->
                 val usage = remember(store, opt.id) {
                     opt.id?.let { Categories.usage(store, it) }
                 }
@@ -189,7 +189,9 @@ fun CategoryManagerSheet(
                             }
                         }
                     }
-                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    if (idx < options.lastIndex) {
+                        InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
+                    }
                 }
             }
         }

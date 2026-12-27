@@ -21,7 +21,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -58,6 +57,7 @@ import dev.jesusmolano.expenselog.core.model.RecurrenceRule
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.data.AddExpenseDraftState
 import dev.jesusmolano.expenselog.ui.components.CategoryIcons
+import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
@@ -330,7 +330,7 @@ fun AddExpenseSheet(
                                 }
                             }
                         }
-                        HorizontalDivider(color = palette.borderHairline)
+                        InstrumentDivider(subtle = true)
                     }
                     val runnable = parsedCommands.mapIndexedNotNull { idx, rawRes ->
                         val res = chosenTemplateIds[idx]?.let { tplId ->
@@ -385,7 +385,7 @@ fun AddExpenseSheet(
                             }
                             Text(MoneyMath.formatEur(d.amount), style = MonoCaptionStyle, color = palette.textPrimary)
                         }
-                        HorizontalDivider(color = palette.borderHairline)
+                        InstrumentDivider(subtle = true)
                     }
                     val chosen = parsedMultiDrafts.filterIndexed { idx, _ -> selectedDraftIndices[idx] == true }.map { it.draft }
                     Button(
@@ -531,7 +531,7 @@ fun AddExpenseSheet(
                 }
             }
 
-            HorizontalDivider(color = palette.borderHairline)
+            InstrumentDivider(subtle = true)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
