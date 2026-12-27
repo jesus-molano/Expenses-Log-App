@@ -341,13 +341,7 @@ class ExpenseRepository(
     ): UndoTicket {
         val current = storeFlow.value
         val snapshot = ExpenseCommands.captureUndoSnapshot(current, templateId = templateId)
-        val prepared =
-            if (amountScope != null && nextAmount != null) {
-                ExpenseCommands.keepAmountBeforeSeriesChange(current, templateId, nextAmount, amountScope, todayProvider())
-            } else {
-                current
-            }
-        val next = ExpenseCommands.updateTemplate(prepared, templateId, todayProvider(), transform)
+        val next = SeriesCommands.updateSeries(current, templateId, amountScope, nextAmount, todayProvider(), transform)
         commit(next)
         val name = next.templates.firstOrNull { it.id == templateId }?.name ?: "Serie"
         return UndoTicket("Serie actualizada: $name") { restoreUndoSnapshot(snapshot) }

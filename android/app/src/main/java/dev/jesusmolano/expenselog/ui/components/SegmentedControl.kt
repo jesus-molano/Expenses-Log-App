@@ -52,7 +52,7 @@ fun <T> SegmentedControl(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(42.dp),
+            .height(48.dp),
         shape = RoundedCornerShape(palette.radiusBase),
         color = palette.surfaceVariant,
     ) {

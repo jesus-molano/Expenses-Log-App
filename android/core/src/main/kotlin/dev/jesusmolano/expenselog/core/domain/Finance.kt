@@ -333,6 +333,31 @@ object Finance {
         return (inRange + movedIn).sortedWith(compareBy({ it.dueDate }, { it.sortOrder }))
     }
 
+    /**
+     * Looks up a single occurrence by template id and occurrence date, including closed-month records
+     * moved to another month and historical one-off templates outside the current window.
+     */
+    fun findOccurrence(
+        store: ExpenseStore,
+        templateId: String,
+        occurrenceDate: String,
+        language: AppLanguage = AppLanguage.ES,
+    ): ExpenseOccurrence? {
+        val key = Overrides.occurrenceKeyOf(templateId, occurrenceDate)
+        val override = store.overrides.firstOrNull { Overrides.occurrenceKeyOf(it) == key }
+        val record =
+            store.occurrenceRecords.firstOrNull {
+                it.templateId == templateId && it.occurrenceDate == occurrenceDate
+            }
+        if (record != null) {
+            return occurrenceFromRecord(record, override, language)
+        }
+        val template = store.templates.firstOrNull { it.id == templateId } ?: return null
+        return Recurrence
+            .generateOccurrences(listOf(template), store.overrides, occurrenceDate, occurrenceDate, language)
+            .firstOrNull { it.occurrenceDate == occurrenceDate }
+    }
+
     fun materializeClosedOccurrenceRecords(
         store: ExpenseStore,
         today: LocalDate,

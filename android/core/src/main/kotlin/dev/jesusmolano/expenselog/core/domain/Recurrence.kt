@@ -19,6 +19,7 @@ import org.dmfs.rfc5545.DateTime
 import org.dmfs.rfc5545.recur.Freq
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import org.dmfs.rfc5545.recur.RecurrenceRule as RfcRecurrenceRule
 
 data class ScheduleSpec(
@@ -214,15 +215,69 @@ object Recurrence {
             else -> {
                 val dates = mutableListOf<String>()
                 var cursor = dateForRule(start, spec)
-                var guard = 0
-                while (cursor.isBefore(from) && guard < 500) {
-                    cursor = dateForRule(nextDate(cursor, spec.recurrence), spec)
-                    guard += 1
+                val interval = maxOf(spec.recurrence.interval ?: 1, 1).toLong()
+                // Fast-forward in O(1) so multi-year daily/weekly series never exhaust loop guards.
+                if (cursor.isBefore(from)) {
+                    cursor =
+                        when (spec.recurrence.frequency) {
+                            RecurrenceFrequency.CUSTOM -> {
+                                when (spec.recurrence.unit ?: CustomRecurrenceUnit.MONTH) {
+                                    CustomRecurrenceUnit.DAY -> {
+                                        val skip = (ChronoUnit.DAYS.between(cursor, from) / interval) * interval
+                                        cursor.plusDays(skip)
+                                    }
+
+                                    CustomRecurrenceUnit.WEEK -> {
+                                        val stepDays = interval * 7L
+                                        val skip = (ChronoUnit.DAYS.between(cursor, from) / stepDays) * stepDays
+                                        cursor.plusDays(skip)
+                                    }
+
+                                    CustomRecurrenceUnit.MONTH -> {
+                                        val monthGap = (ChronoUnit.MONTHS.between(cursor.withDayOfMonth(1), from.withDayOfMonth(1)) - 1).coerceAtLeast(0L)
+                                        val skip = (monthGap / interval) * interval
+                                        dateForRule(cursor.plusMonths(skip), spec)
+                                    }
+
+                                    CustomRecurrenceUnit.YEAR -> {
+                                        val yearGap = (from.year - cursor.year - 1).coerceAtLeast(0).toLong()
+                                        val skip = (yearGap / interval) * interval
+                                        dateForRule(cursor.plusYears(skip), spec)
+                                    }
+                                }
+                            }
+
+                            RecurrenceFrequency.MONTHLY -> {
+                                val monthGap = (ChronoUnit.MONTHS.between(cursor.withDayOfMonth(1), from.withDayOfMonth(1)) - 1).coerceAtLeast(0L)
+                                val skip = (monthGap / interval) * interval
+                                dateForRule(cursor.plusMonths(skip), spec)
+                            }
+
+                            RecurrenceFrequency.QUARTERLY -> {
+                                val stepMonths = interval * 3L
+                                val monthGap = (ChronoUnit.MONTHS.between(cursor.withDayOfMonth(1), from.withDayOfMonth(1)) - 1).coerceAtLeast(0L)
+                                val skip = (monthGap / stepMonths) * stepMonths
+                                dateForRule(cursor.plusMonths(skip), spec)
+                            }
+
+                            RecurrenceFrequency.ONCE,
+                            RecurrenceFrequency.YEARLY,
+                            RecurrenceFrequency.RRULE,
+                            -> {
+                                cursor
+                            }
+                        }
                 }
-                while (!cursor.isAfter(to) && guard < 1000) {
-                    dates += cursor.toString()
+                var skipGuard = 0
+                while (cursor.isBefore(from) && skipGuard < 100) {
                     cursor = dateForRule(nextDate(cursor, spec.recurrence), spec)
-                    guard += 1
+                    skipGuard += 1
+                }
+                while (!cursor.isAfter(to) && dates.size < 2000) {
+                    if (!cursor.isBefore(from)) {
+                        dates += cursor.toString()
+                    }
+                    cursor = dateForRule(nextDate(cursor, spec.recurrence), spec)
                 }
                 dates
             }

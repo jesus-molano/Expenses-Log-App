@@ -9,12 +9,35 @@ import dev.jesusmolano.expenselog.core.domain.SeriesLifecycle
 import dev.jesusmolano.expenselog.core.model.ExpenseAmountChange
 import dev.jesusmolano.expenselog.core.model.ExpensePause
 import dev.jesusmolano.expenselog.core.model.ExpenseStore
+import dev.jesusmolano.expenselog.core.model.ExpenseTemplate
 import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
+import dev.jesusmolano.expenselog.core.model.RecurrenceFrequency
 import dev.jesusmolano.expenselog.core.util.IsoTimestamps
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import java.time.LocalDate
 
 object SeriesCommands {
+    /**
+     * Updates a series atomically: when a new amount and scope are supplied, applies [setSeriesAmount]
+     * first so past/paid charges keep their amount and overlapping `amountChanges` are cleared.
+     */
+    fun updateSeries(
+        store: ExpenseStore,
+        templateId: String,
+        amountScope: SeriesAmountScope? = null,
+        nextAmount: Double? = null,
+        today: LocalDate = LocalDate.now(),
+        transform: (ExpenseTemplate) -> ExpenseTemplate,
+    ): ExpenseStore {
+        val priced =
+            if (amountScope != null && nextAmount != null) {
+                setSeriesAmount(store, templateId, nextAmount, amountScope, today)
+            } else {
+                store
+            }
+        return ExpenseCommands.updateTemplate(priced, templateId, today, transform)
+    }
+
     fun setSeriesAmount(
         store: ExpenseStore,
         templateId: String,
@@ -87,6 +110,9 @@ object SeriesCommands {
     ): ExpenseStore {
         val tpl = store.templates.firstOrNull { it.id == templateId } ?: return store
         val endDate = tpl.endDate ?: return store
+        if (tpl.recurrence.frequency == RecurrenceFrequency.ONCE) {
+            return ExpenseCommands.updateTemplate(store, templateId, today) { it.copy(endDate = null) }
+        }
         val yesterday = today.minusDays(1).toString()
         val gapFrom = if (Calendar.isValidDateOnly(endDate)) Calendar.parseDate(endDate).plusDays(1).toString() else null
         val pauses =
@@ -126,8 +152,17 @@ object SeriesCommands {
     ): ExpenseStore {
         val tpl = store.templates.firstOrNull { it.id == templateId } ?: return store
         if (tpl.pauses.isNullOrEmpty()) return store
+        val nextPauses =
+            if (tpl.recurrence.frequency == RecurrenceFrequency.ONCE) {
+                tpl.pauses
+                    .filter { !Recurrence.isPausedOn(listOf(it), tpl.startDate) }
+                    .let { remaining -> Recurrence.resumePausesOn(remaining, today.toString()) }
+                    .takeIf { it.isNotEmpty() }
+            } else {
+                Recurrence.resumePausesOn(tpl.pauses, today.toString()).takeIf { it.isNotEmpty() }
+            }
         return ExpenseCommands.updateTemplate(store, templateId, today) {
-            it.copy(pauses = Recurrence.resumePausesOn(it.pauses, today.toString()).takeIf { l -> l.isNotEmpty() })
+            it.copy(pauses = nextPauses)
         }
     }
 

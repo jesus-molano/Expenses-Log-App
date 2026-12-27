@@ -44,6 +44,8 @@ import dev.jesusmolano.expenselog.core.capture.CaptureIntent
 import dev.jesusmolano.expenselog.core.commands.SeriesAmountScope
 import dev.jesusmolano.expenselog.core.domain.BudgetCycles
 import dev.jesusmolano.expenselog.core.domain.BudgetMonth
+import dev.jesusmolano.expenselog.core.domain.CatalogSegment
+import dev.jesusmolano.expenselog.core.domain.ExpenseCatalogBuilder
 import dev.jesusmolano.expenselog.core.domain.Finance
 import dev.jesusmolano.expenselog.core.domain.Pending
 import dev.jesusmolano.expenselog.core.domain.SeriesAmountPrompt
@@ -69,6 +71,7 @@ import dev.jesusmolano.expenselog.feature.mes.MonthCloseSheet
 import dev.jesusmolano.expenselog.feature.mes.OccurrenceSheet
 import dev.jesusmolano.expenselog.feature.mes.SeriesAmountPromptSheet
 import dev.jesusmolano.expenselog.feature.mes.SeriesSheet
+import dev.jesusmolano.expenselog.feature.prevision.CatalogSheet
 import dev.jesusmolano.expenselog.feature.prevision.PrevisionScreen
 import dev.jesusmolano.expenselog.reminders.ReminderAlarmScheduler
 import dev.jesusmolano.expenselog.ui.components.LocalUndo
@@ -163,6 +166,10 @@ private fun ExpenseLogApp(
     val activeTab = remember(activeTabName) { AppTab.entries.firstOrNull { it.name == activeTabName } ?: AppTab.MES }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showCategories by rememberSaveable { mutableStateOf(false) }
+    var showCatalog by rememberSaveable { mutableStateOf(false) }
+    var catalogCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
+    var catalogSegmentName by rememberSaveable { mutableStateOf(CatalogSegment.FIXED.name) }
+    var catalogQuery by rememberSaveable { mutableStateOf("") }
     var showAddExpense by rememberSaveable { mutableStateOf(false) }
     var selectedOccurrenceKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSeriesId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -207,10 +214,18 @@ private fun ExpenseLogApp(
         Pending.monthPendingSummary(mesCarry + mesOccs, viewMonthId, mesRange, includeCarryOver = true).total
     }
     val savedMonthTotal = remember(store.finance, viewMonthId) { Finance.getMonthlySavingsAmount(store.finance, viewMonthId) }
+    val previsionCatalog =
+        remember(store, activeMonthId, today, cycle, activeTab, showCatalog) {
+            if (activeTab == AppTab.PREVISION || showCatalog) {
+                ExpenseCatalogBuilder.build(store, activeMonthId, today, cycle, AppLanguage.ES)
+            } else {
+                null
+            }
+        }
     val compactValue = when (activeTab) {
         AppTab.MES -> MoneyMath.formatEur(pendingTotal)
         AppTab.AHORRO -> MoneyMath.formatEur(savedMonthTotal, signed = savedMonthTotal < 0.0)
-        AppTab.PREVISION -> viewMonthId.take(4)
+        AppTab.PREVISION -> activeMonthId.take(4)
     }
 
     // SAF launchers para copias JSON/CSV.
@@ -347,21 +362,76 @@ private fun ExpenseLogApp(
                         onAddAccount = { name, role -> container.expenseRepository.addBalanceAccount(name, role) },
                     )
 
-                    AppTab.PREVISION -> PrevisionScreen(
-                        store = store,
-                        viewMonthId = viewMonthId,
-                        today = today,
-                        listState = previsionListState,
-                        onOpenSeries = { selectedSeriesId = it.id },
-                        onOpenMonth = { monthId ->
-                            container.expenseRepository.setViewMonth(monthId)
-                            activeTabName = AppTab.MES.name
-                        },
-                    )
+                    AppTab.PREVISION -> {
+                        val catalog =
+                            previsionCatalog
+                                ?: remember(store, activeMonthId, today, cycle) {
+                                    ExpenseCatalogBuilder.build(store, activeMonthId, today, cycle, AppLanguage.ES)
+                                }
+                        PrevisionScreen(
+                            store = store,
+                            catalog = catalog,
+                            today = today,
+                            listState = previsionListState,
+                            onOpenSeries = { selectedSeriesId = it.id },
+                            onOpenOccurrenceKey = { selectedOccurrenceKey = it },
+                            onOpenCatalog = { categoryId ->
+                                val scoped = ExpenseCatalogBuilder.filter(catalog, categoryId)
+                                val initialSegment =
+                                    when {
+                                        scoped.fixed.isNotEmpty() -> CatalogSegment.FIXED
+                                        scoped.finished.isNotEmpty() -> CatalogSegment.FINISHED
+                                        scoped.oneOffs.isNotEmpty() -> CatalogSegment.ONE_OFF
+                                        else -> CatalogSegment.FIXED
+                                    }
+                                catalogCategoryId = categoryId
+                                catalogSegmentName = initialSegment.name
+                                catalogQuery = ""
+                                showCatalog = true
+                            },
+                            onOpenMonth = { monthId ->
+                                container.expenseRepository.setViewMonth(monthId)
+                                activeTabName = AppTab.MES.name
+                            },
+                        )
+                    }
                 }
             }
 
-            // Resuelve la ocurrencia viva desde el store actual (evita referencias obsoletas al rotar).
+            // Compose CatalogSheet before OccurrenceSheet/SeriesSheet so editors stack on top and preserve filters on back.
+            if (showCatalog) {
+                val catalog =
+                    previsionCatalog
+                        ?: remember(store, activeMonthId, today, cycle) {
+                            ExpenseCatalogBuilder.build(store, activeMonthId, today, cycle, AppLanguage.ES)
+                        }
+                val catalogSegment =
+                    remember(catalogSegmentName) {
+                        CatalogSegment.entries.firstOrNull { it.name == catalogSegmentName } ?: CatalogSegment.FIXED
+                    }
+                CatalogSheet(
+                    catalog = catalog,
+                    store = store,
+                    today = today,
+                    selectedCategoryId = catalogCategoryId,
+                    selectedSegment = catalogSegment,
+                    query = catalogQuery,
+                    onClearCategory = { catalogCategoryId = null },
+                    onSelectSegment = { catalogSegmentName = it.name },
+                    onQueryChange = { catalogQuery = it },
+                    onOpenSeries = { selectedSeriesId = it.id },
+                    onOpenOneOff = { tplId, occDate ->
+                        if (Finance.findOccurrence(store, tplId, occDate, AppLanguage.ES) != null) {
+                            selectedOccurrenceKey = "$tplId|$occDate"
+                        } else {
+                            selectedSeriesId = tplId
+                        }
+                    },
+                    onDismiss = { showCatalog = false },
+                )
+            }
+
+            // Resuelve la ocurrencia viva desde el store actual (incluye registros cerrados movidos y puntuales antiguos).
             val selectedOccurrence = remember(selectedOccurrenceKey, mesCarry, mesOccs, store) {
                 val key = selectedOccurrenceKey ?: return@remember null
                 val parts = key.split("|")
@@ -369,8 +439,7 @@ private fun ExpenseLogApp(
                 val tplId = parts[0]
                 val occDate = parts[1]
                 (mesCarry + mesOccs).firstOrNull { it.template.id == tplId && it.occurrenceDate == occDate }
-                    ?: Finance.generateStoreOccurrences(store, occDate, occDate, AppLanguage.ES)
-                        .firstOrNull { it.template.id == tplId && it.occurrenceDate == occDate }
+                    ?: Finance.findOccurrence(store, tplId, occDate, AppLanguage.ES)
             }
 
             selectedOccurrence?.let { occ ->
@@ -413,11 +482,9 @@ private fun ExpenseLogApp(
                 selectedSeriesId?.let { id -> store.templates.firstOrNull { it.id == id } }
             }
             selectedSeries?.let { tpl ->
-                val globalDefaultReminder = store.preferences.reminders?.defaultEnabled ?: false
                 SeriesSheet(
                     template = tpl,
-                    categories = store.categories,
-                    globalReminderDefault = globalDefaultReminder,
+                    store = store,
                     today = today,
                     onDismiss = { selectedSeriesId = null },
                     onSave = { scopeChoice, nextAmount, transform ->
