@@ -47,6 +47,7 @@ import dev.jesusmolano.expenselog.core.domain.BudgetMonth
 import dev.jesusmolano.expenselog.core.domain.CatalogSegment
 import dev.jesusmolano.expenselog.core.domain.ExpenseCatalogBuilder
 import dev.jesusmolano.expenselog.core.domain.Finance
+import dev.jesusmolano.expenselog.core.domain.SavingsInsights
 import dev.jesusmolano.expenselog.core.domain.SeriesAmountPrompt
 import dev.jesusmolano.expenselog.core.domain.SeriesLifecycle
 import dev.jesusmolano.expenselog.core.model.AppLanguage
@@ -60,7 +61,11 @@ import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.data.BackupImportPreview
 import dev.jesusmolano.expenselog.data.DeviceSettings
 import dev.jesusmolano.expenselog.feature.ahorro.AhorroScreen
+import dev.jesusmolano.expenselog.feature.ahorro.SalarySavingsPromptSheet
+import dev.jesusmolano.expenselog.feature.ahorro.SavingsEntryMonthContext
 import dev.jesusmolano.expenselog.feature.ahorro.SavingsEntrySheet
+import dev.jesusmolano.expenselog.feature.ahorro.SavingsTargetSheet
+import dev.jesusmolano.expenselog.feature.ahorro.SavingsVaultSheet
 import dev.jesusmolano.expenselog.feature.ajustes.AjustesSheet
 import dev.jesusmolano.expenselog.feature.ajustes.CategoryManagerSheet
 import dev.jesusmolano.expenselog.feature.mes.AddExpenseSheet
@@ -74,6 +79,7 @@ import dev.jesusmolano.expenselog.feature.prevision.CatalogSheet
 import dev.jesusmolano.expenselog.feature.prevision.PrevisionScreen
 import dev.jesusmolano.expenselog.reminders.ReminderAlarmScheduler
 import dev.jesusmolano.expenselog.ui.components.LocalUndo
+import dev.jesusmolano.expenselog.ui.components.formatMonthTitle
 import dev.jesusmolano.expenselog.ui.components.rememberUndoState
 import dev.jesusmolano.expenselog.ui.navigation.AppShell
 import dev.jesusmolano.expenselog.ui.navigation.AppTab
@@ -175,6 +181,9 @@ private fun ExpenseLogApp(
     var showBalanceSheet by rememberSaveable { mutableStateOf(false) }
     var showCloseSheet by rememberSaveable { mutableStateOf(false) }
     var showSavingsSheet by rememberSaveable { mutableStateOf(false) }
+    var showSavingsTargetSheet by rememberSaveable { mutableStateOf(false) }
+    var showSavingsVaultSheet by rememberSaveable { mutableStateOf(false) }
+    var postSalaryPromptMonthId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingSavingsId by rememberSaveable { mutableStateOf<String?>(null) }
     var prefillSavingsAmount by remember { mutableStateOf<Double?>(null) }
     var prefillSavingsNote by remember { mutableStateOf<String?>(null) }
@@ -294,6 +303,8 @@ private fun ExpenseLogApp(
                 onFabClick = {
                     if (activeTab == AppTab.AHORRO) {
                         editingSavingsId = null
+                        prefillSavingsAmount = null
+                        prefillSavingsNote = null
                         showSavingsSheet = true
                     } else {
                         showAddExpense = true
@@ -322,6 +333,18 @@ private fun ExpenseLogApp(
                         onDismissCloseBanner = { m -> scope.launch { container.devicePrefs.dismissCloseMonth(m) } },
                         onConfirmSalary = { m, amt, on ->
                             undoState.show(container.expenseRepository.recordSalaryReceipt(m, amt, on))
+                            val insight =
+                                SavingsInsights.buildMonthInsight(
+                                    store = container.expenseRepository.store.value,
+                                    monthId = m,
+                                    today = today,
+                                    cycle = cycle,
+                                    activeMonthId = activeMonthId,
+                                    language = AppLanguage.ES,
+                                )
+                            if (insight.target > 0.0 && insight.remainingToTarget > 0.0 && insight.availableToSetAside > 0.0) {
+                                postSalaryPromptMonthId = m
+                            }
                         },
                         onDismissSalaryPrompt = { m -> scope.launch { container.devicePrefs.dismissSalaryPrompt(m) } },
                         onOpenSettings = { showSettings = true },
@@ -334,6 +357,7 @@ private fun ExpenseLogApp(
                         today = today,
                         listState = ahorroListState,
                         onStepMonth = { container.expenseRepository.stepViewMonth(it) },
+                        onSelectMonth = { container.expenseRepository.setViewMonth(it) },
                         onResetToActiveMonth = { container.expenseRepository.resetViewMonthToActive() },
                         onOpenAddEntry = {
                             editingSavingsId = null
@@ -353,11 +377,8 @@ private fun ExpenseLogApp(
                             prefillSavingsNote = null
                             showSavingsSheet = true
                         },
-                        onRecordPrimaryBalance = { date, amt -> container.expenseRepository.recordPrimaryBalance(date, amt) },
-                        onRecordAccountBalance = { accId, date, amt ->
-                            container.expenseRepository.recordAccountBalance(accId, date, amt)
-                        },
-                        onAddAccount = { name, role -> container.expenseRepository.addBalanceAccount(name, role) },
+                        onOpenTargetSheet = { showSavingsTargetSheet = true },
+                        onOpenVaultSheet = { showSavingsVaultSheet = true },
                     )
 
                     AppTab.PREVISION -> {
@@ -588,7 +609,7 @@ private fun ExpenseLogApp(
                 )
             }
 
-            // Hoja de cierre de mes (siempre ofrece ahorro si está vacío).
+            // Hoja de cierre de mes en una sola vista (cierre y ahorro atómicos).
             if (showCloseSheet) {
                 val status = remember(mesOccs, viewMonthId, cycle) {
                     BudgetMonth.monthCloseStatus(mesOccs, viewMonthId, cycle)
@@ -596,27 +617,59 @@ private fun ExpenseLogApp(
                 MonthCloseSheet(
                     status = status,
                     store = store,
+                    today = today,
                     onDismiss = { showCloseSheet = false },
                     onPayLeftover = { occ -> undoState.show(container.expenseRepository.togglePaid(occ)) },
                     onSkipLeftover = { occ -> undoState.show(container.expenseRepository.skipOccurrence(occ)) },
-                    onLogSavings = {
-                        activeTabName = AppTab.AHORRO.name
-                        editingSavingsId = null
-                        showSavingsSheet = true
+                    onCloseMonth = { savingsDate, savingsAmount ->
+                        undoState.show(
+                            container.expenseRepository.closeMonthWithSavings(
+                                monthId = viewMonthId,
+                                savingsDate = savingsDate,
+                                savingsAmount = savingsAmount,
+                            ),
+                        )
                     },
-                    onCloseMonth = { undoState.show(container.expenseRepository.closeMonth(viewMonthId)) },
                 )
             }
 
             // Hoja de apunte de ahorro (aportación / retirada).
             if (showSavingsSheet) {
                 val existing = editingSavingsId?.let { id -> store.finance.savingsEntries[id] }
-                val defaultDate = BudgetMonth.defaultDateInMonth(viewMonthId, today, cycle)
+                val targetMonthId = existing?.monthId ?: viewMonthId
+                val defaultDate = BudgetMonth.defaultDateInMonth(targetMonthId, today, cycle)
+                val insight =
+                    remember(store, targetMonthId, today, cycle, activeMonthId) {
+                        SavingsInsights.buildMonthInsight(store, targetMonthId, today, cycle, activeMonthId, AppLanguage.ES)
+                    }
                 SavingsEntrySheet(
                     existing = existing,
                     defaultDate = defaultDate,
+                    monthTitle = formatMonthTitle(targetMonthId),
+                    currentMonthNet = insight.netSaved,
+                    monthTarget = insight.target,
+                    availableToSetAside = insight.availableToSetAside,
                     prefillAmount = prefillSavingsAmount,
                     prefillNote = prefillSavingsNote,
+                    resolveMonthContext = { pickedDate ->
+                        val resolvedMonth = BudgetCycles.periodIdOf(pickedDate, cycle)
+                        val pickedInsight =
+                            SavingsInsights.buildMonthInsight(
+                                store = store,
+                                monthId = resolvedMonth,
+                                today = today,
+                                cycle = cycle,
+                                activeMonthId = activeMonthId,
+                                language = AppLanguage.ES,
+                            )
+                        SavingsEntryMonthContext(
+                            monthId = resolvedMonth,
+                            monthTitle = formatMonthTitle(resolvedMonth),
+                            currentMonthNet = pickedInsight.netSaved,
+                            monthTarget = pickedInsight.target,
+                            availableToSetAside = pickedInsight.availableToSetAside,
+                        )
+                    },
                     onDismiss = {
                         showSavingsSheet = false
                         editingSavingsId = null
@@ -635,6 +688,88 @@ private fun ExpenseLogApp(
                         { undoState.show(container.expenseRepository.deleteSavingsEntry(entry.id)) }
                     },
                 )
+            }
+
+            if (showSavingsTargetSheet) {
+                val currentTarget = remember(store.finance, activeMonthId) {
+                    Finance.getMonthlySavingsTarget(store.finance, activeMonthId)
+                }
+                val monthlySalary = remember(store.finance, activeMonthId) {
+                    Finance.getMonthSalary(store.finance, activeMonthId)
+                }
+                SavingsTargetSheet(
+                    activeMonthId = activeMonthId,
+                    currentTarget = currentTarget,
+                    monthlySalary = monthlySalary,
+                    onDismiss = { showSavingsTargetSheet = false },
+                    onSave = { nextTarget ->
+                        undoState.show(container.expenseRepository.updateSavingsTarget(activeMonthId, nextTarget))
+                    },
+                )
+            }
+
+            if (showSavingsVaultSheet) {
+                val vault = remember(store, activeMonthId, cycle) {
+                    SavingsInsights.buildVaultSummary(store, activeMonthId, cycle, AppLanguage.ES)
+                }
+                SavingsVaultSheet(
+                    vault = vault,
+                    today = today,
+                    monthLabel = formatMonthTitle(activeMonthId),
+                    onDismiss = { showSavingsVaultSheet = false },
+                    onRecordBalance = { accId, date, amt ->
+                        undoState.show(container.expenseRepository.recordAccountBalance(accId, date, amt))
+                    },
+                    onDeleteBalance = { accId, date ->
+                        undoState.show(container.expenseRepository.deleteAccountBalance(accId, date))
+                    },
+                    onAddAccount = { name, role ->
+                        undoState.show(container.expenseRepository.addBalanceAccount(name, role))
+                    },
+                    onUpdateAccount = { accId, name ->
+                        undoState.show(container.expenseRepository.updateBalanceAccount(accId, name = name))
+                    },
+                    onDeleteAccount = { accId ->
+                        container.expenseRepository.deleteBalanceAccount(accId)
+                        undoState.inform("Cuenta eliminada")
+                    },
+                    onApplyReconciliation = { date, diff ->
+                        undoState.show(container.expenseRepository.addSavingsEntry(activeMonthId, date, diff, "Ajuste de saldo"))
+                    },
+                )
+            }
+
+            postSalaryPromptMonthId?.let { salaryMonthId ->
+                val insight = remember(store, salaryMonthId, today, cycle, activeMonthId) {
+                    SavingsInsights.buildMonthInsight(store, salaryMonthId, today, cycle, activeMonthId, AppLanguage.ES)
+                }
+                val suggested = minOf(insight.remainingToTarget, insight.availableToSetAside)
+                LaunchedEffect(salaryMonthId, insight.target, insight.remainingToTarget, insight.availableToSetAside) {
+                    if (insight.target <= 0.0 || insight.remainingToTarget <= 0.0 || insight.availableToSetAside <= 0.0) {
+                        postSalaryPromptMonthId = null
+                    }
+                }
+                if (insight.target > 0.0 && insight.remainingToTarget > 0.0 && insight.availableToSetAside > 0.0) {
+                    SalarySavingsPromptSheet(
+                        monthId = salaryMonthId,
+                        target = insight.target,
+                        remainingToTarget = insight.remainingToTarget,
+                        availableToSetAside = insight.availableToSetAside,
+                        suggestedAmount = suggested,
+                        onSaveQuick = { amt ->
+                            undoState.show(container.expenseRepository.addSavingsEntry(salaryMonthId, today, amt, "Traspaso nómina"))
+                        },
+                        onOpenCustom = { amt ->
+                            container.expenseRepository.setViewMonth(salaryMonthId)
+                            activeTabName = AppTab.AHORRO.name
+                            editingSavingsId = null
+                            prefillSavingsAmount = amt
+                            prefillSavingsNote = "Traspaso nómina"
+                            showSavingsSheet = true
+                        },
+                        onDismiss = { postSalaryPromptMonthId = null },
+                    )
+                }
             }
 
             seriesAmountPrompt?.let { prompt ->
@@ -681,8 +816,7 @@ private fun ExpenseLogApp(
                         undoState.inform("Sueldo actualizado")
                     },
                     onUpdateSavingsTarget = { target ->
-                        container.expenseRepository.updateSavingsTarget(activeMonthId, target)
-                        undoState.inform("Objetivo guardado")
+                        undoState.show(container.expenseRepository.updateSavingsTarget(activeMonthId, target))
                     },
                     onOpenCategories = { showCategories = true },
                     onUpdateCycle = { anchor -> container.expenseRepository.updateBudgetCycle(anchor) },

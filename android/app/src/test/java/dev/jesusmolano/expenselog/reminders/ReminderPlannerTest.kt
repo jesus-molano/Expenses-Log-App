@@ -126,4 +126,49 @@ class ReminderPlannerTest {
         val afterPaid = ReminderPlanner.plan(paid, now, emptySet(), ZoneId.of("UTC"))
         assertTrue("paid occurrence must not be reminded", afterPaid.none { it.title == "Internet" })
     }
+
+    @Test
+    fun remindsToSaveAndCloseWhenMonthIsSettledWithoutSavings() {
+        val base = storeWithUpcomingAndPayday()
+        val occ =
+            dev.jesusmolano.expenselog.core.domain.Finance
+                .occurrencesDueBetween(base, "2026-10-01", "2026-10-31")
+                .first()
+        val now = Instant.parse("2026-10-29T07:00:00.000Z")
+        val settledNoTarget = ExpenseCommands.togglePaid(base, occ, now)
+        val noTargetPlanned = ReminderPlanner.plan(settledNoTarget, now, emptySet(), ZoneId.of("UTC"))
+        assertTrue(
+            "must not remind without a savings target",
+            noTargetPlanned.none { it.dedupeKey == "month-close-savings:2026-10" },
+        )
+
+        val settled =
+            dev.jesusmolano.expenselog.core.commands.FinanceCommands.updateSavingsTarget(
+                settledNoTarget,
+                "2026-10",
+                300.0,
+                now,
+            )
+        val planned = ReminderPlanner.plan(settled, now, emptySet(), ZoneId.of("UTC"))
+        assertTrue(
+            "must remind to save when month is settled with target and no savings",
+            planned.any { it.dedupeKey == "month-close-savings:2026-10" },
+        )
+
+        val withSavings =
+            dev.jesusmolano.expenselog.core.commands.FinanceCommands.addSavingsEntry(
+                store = settled,
+                monthId = "2026-10",
+                date = "2026-10-29",
+                amount = 200.0,
+                note = "Nómina",
+                id = "sav-1",
+                now = now,
+            )
+        val afterSavings = ReminderPlanner.plan(withSavings, now, emptySet(), ZoneId.of("UTC"))
+        assertTrue(
+            "must not remind once savings exist",
+            afterSavings.none { it.dedupeKey == "month-close-savings:2026-10" },
+        )
+    }
 }

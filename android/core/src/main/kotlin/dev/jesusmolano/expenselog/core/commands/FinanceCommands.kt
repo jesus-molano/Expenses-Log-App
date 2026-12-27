@@ -111,10 +111,13 @@ object FinanceCommands {
         )
     }
 
-    /** Añade un apunte incremental de ahorro (negativo = retirada) y sincroniza la suma derivada en `monthlySavingsContributions`. */
+    /**
+     * Añade un apunte incremental de ahorro (negativo = retirada) y sincroniza la suma derivada en
+     * `monthlySavingsContributions`. El mes se deriva siempre de `date` según el ciclo activo.
+     */
     fun addSavingsEntry(
         store: ExpenseStore,
-        monthId: String,
+        @Suppress("UNUSED_PARAMETER") monthId: String,
         date: String,
         amount: Double,
         note: String? = null,
@@ -123,12 +126,12 @@ object FinanceCommands {
     ): ExpenseStore {
         val rounded = MoneyMath.roundCents(amount)
         if (!rounded.isFinite() || rounded == 0.0 || !Calendar.isValidDateOnly(date)) return store
-        val normalizedMonth = Finance.toMonthId(monthId)
+        val resolvedMonth = BudgetCycles.periodIdOf(date, BudgetCycles.resolve(store.finance))
         val stamp = IsoTimestamps.format(now)
         val entry =
             SavingsEntry(
                 id = id,
-                monthId = normalizedMonth,
+                monthId = resolvedMonth,
                 date = date,
                 amount = rounded,
                 note = note?.trim()?.takeIf { it.isNotEmpty() },
@@ -137,11 +140,17 @@ object FinanceCommands {
             )
         return syncDerivedContribution(
             store.copy(finance = store.finance.copy(savingsEntries = store.finance.savingsEntries + (id to entry))),
-            normalizedMonth,
+            resolvedMonth,
             stamp,
         )
     }
 
+    /**
+     * Actualiza un apunte de ahorro. Si la fecha no cambia, conserva su `monthId` original (evita
+     * mover apuntes heredados al editar solo nota o importe). Si cambia a otro mes del ciclo, deja
+     * una lápida en el mes de origen y crea un nuevo apunte en el destino para que el merge entre
+     * dispositivos no confunda la bajada del mes origen con una edición de la web.
+     */
     fun updateSavingsEntry(
         store: ExpenseStore,
         entryId: String,
@@ -149,24 +158,57 @@ object FinanceCommands {
         amount: Double,
         note: String?,
         now: Instant = Instant.now(),
+        movedEntryId: String = "sav-${UUID.randomUUID()}",
     ): ExpenseStore {
         val existing = store.finance.savingsEntries[entryId] ?: return store
         val rounded = MoneyMath.roundCents(amount)
         if (!rounded.isFinite() || rounded == 0.0 || !Calendar.isValidDateOnly(date)) return store
+        val targetMonth =
+            if (date == existing.date) {
+                existing.monthId
+            } else {
+                BudgetCycles.periodIdOf(date, BudgetCycles.resolve(store.finance))
+            }
         val stamp = IsoTimestamps.after(existing.updatedAt, now)
-        val updated =
-            existing.copy(
+        val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }
+
+        if (targetMonth == existing.monthId) {
+            val updated =
+                existing.copy(
+                    date = date,
+                    amount = rounded,
+                    note = cleanNote,
+                    updatedAt = stamp,
+                    deletedAt = null,
+                )
+            return syncDerivedContribution(
+                store.copy(finance = store.finance.copy(savingsEntries = store.finance.savingsEntries + (entryId to updated))),
+                existing.monthId,
+                stamp,
+            )
+        }
+
+        val tombstonedOld = existing.copy(deletedAt = stamp, updatedAt = stamp)
+        val createdNew =
+            SavingsEntry(
+                id = movedEntryId,
+                monthId = targetMonth,
                 date = date,
                 amount = rounded,
-                note = note?.trim()?.takeIf { it.isNotEmpty() },
+                note = cleanNote,
+                createdAt = stamp,
                 updatedAt = stamp,
-                deletedAt = null,
             )
-        return syncDerivedContribution(
-            store.copy(finance = store.finance.copy(savingsEntries = store.finance.savingsEntries + (entryId to updated))),
-            existing.monthId,
-            stamp,
-        )
+        val withBoth =
+            store.copy(
+                finance =
+                store.finance.copy(
+                    savingsEntries =
+                    store.finance.savingsEntries + (entryId to tombstonedOld) + (movedEntryId to createdNew),
+                ),
+            )
+        val afterOrigin = syncDerivedContribution(withBoth, existing.monthId, stamp)
+        return syncDerivedContribution(afterOrigin, targetMonth, stamp)
     }
 
     fun deleteSavingsEntry(
@@ -193,11 +235,17 @@ object FinanceCommands {
         val current = store.finance.savingsEntries[previous.id]
         val stamp = IsoTimestamps.after(current?.updatedAt ?: previous.updatedAt, now)
         val restored = previous.copy(updatedAt = stamp)
-        return syncDerivedContribution(
-            store.copy(finance = store.finance.copy(savingsEntries = store.finance.savingsEntries + (previous.id to restored))),
-            previous.monthId,
-            stamp,
-        )
+        val afterPrevious =
+            syncDerivedContribution(
+                store.copy(finance = store.finance.copy(savingsEntries = store.finance.savingsEntries + (previous.id to restored))),
+                previous.monthId,
+                stamp,
+            )
+        return if (current != null && current.monthId != previous.monthId) {
+            syncDerivedContribution(afterPrevious, current.monthId, stamp)
+        } else {
+            afterPrevious
+        }
     }
 
     private fun syncDerivedContribution(

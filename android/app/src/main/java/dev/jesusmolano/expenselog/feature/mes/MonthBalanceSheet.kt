@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.domain.BudgetCycles
 import dev.jesusmolano.expenselog.core.domain.BudgetMonth
+import dev.jesusmolano.expenselog.core.domain.SavingsInsights
 import dev.jesusmolano.expenselog.core.model.AppLanguage
 import dev.jesusmolano.expenselog.core.model.ExpenseStore
 import dev.jesusmolano.expenselog.core.model.IncomeEvent
@@ -84,6 +85,14 @@ fun MonthBalanceSheet(
     val view = LocalView.current
     val isDeficit = plan.rawFreeAccordingToPlan < 0.0
     val cycle = remember(store.finance) { BudgetCycles.resolve(store.finance) }
+    val activeMonthId =
+        remember(store.finance, today, cycle) {
+            BudgetMonth.resolveActiveMonth(today, store.finance.monthClosures, cycle)
+        }
+    val savingsInsight =
+        remember(store, plan.month, today, cycle, activeMonthId) {
+            SavingsInsights.buildMonthInsight(store, plan.month, today, cycle, activeMonthId, AppLanguage.ES)
+        }
     val range = remember(plan.month, cycle) { BudgetCycles.periodRange(plan.month, cycle) }
     val defaultDate = remember(plan.month, today, cycle) { BudgetMonth.defaultDateInMonth(plan.month, today, cycle) }
     val monthIncomes = remember(store.finance.incomeEvents, range) {
@@ -155,12 +164,19 @@ fun MonthBalanceSheet(
                     style = MonoHeroStyle,
                     color = if (isDeficit) palette.statusError else palette.statusPaid,
                 )
-                if (plan.rawFreeAccordingToPlan > 0.0) {
+                if (savingsInsight.isActiveMonth && savingsInsight.availableToSetAside > 0.0) {
+                    if (savingsInsight.remainingToTarget > 0.0) {
+                        Text(
+                            text = "Incluye ${MoneyMath.formatEur(savingsInsight.remainingToTarget)} pendientes de tu objetivo mensual.",
+                            style = MonoCaptionStyle,
+                            color = palette.textSecondary,
+                        )
+                    }
                     Button(
                         onClick = {
                             InstrumentHaptics.done(view)
                             onDismiss()
-                            onTransferSurplusToSavings(plan.rawFreeAccordingToPlan)
+                            onTransferSurplusToSavings(savingsInsight.availableToSetAside)
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = RoundedCornerShape(palette.radiusBase),
@@ -171,8 +187,18 @@ fun MonthBalanceSheet(
                     ) {
                         Icon(Icons.Filled.Savings, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Meter sobrante en ahorros", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            "Apartar ${MoneyMath.formatEur(savingsInsight.availableToSetAside)} en ahorros",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
                     }
+                }
+                if (savingsInsight.isActiveMonth && savingsInsight.provisionMonthly > 0.0) {
+                    Text(
+                        text = "Apartable descontando provisión anual de ${MoneyMath.formatEur(savingsInsight.provisionMonthly)}.",
+                        style = MonoCaptionStyle,
+                        color = palette.textMuted,
+                    )
                 }
             }
 
