@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.model.AppTheme
+import dev.jesusmolano.expenselog.core.model.CategoryTone
 
 /**
  * Tokens cromáticos y geométricos de cada una de las 9 paletas oficiales Noctalia.
@@ -36,6 +37,16 @@ data class InstrumentPalette(
     val radiusBase: Dp get() = radiusBaseDp.dp
     val radiusSheet: Dp get() = (radiusBaseDp + 8).dp
     val radiusSmall: Dp get() = maxOf(radiusBaseDp - 2, 2).dp
+
+    /** Tonos mate calibrados por categoría para barras cromáticas mínimas de 3 dp. */
+    fun categoryToneColor(tone: CategoryTone): Color = when (tone) {
+        CategoryTone.GREEN -> statusPaid
+        CategoryTone.BLUE -> statusInfo
+        CategoryTone.ORANGE -> statusWarning
+        CategoryTone.ROSE -> statusError
+        CategoryTone.VIOLET -> if (isLight) Color(0xFF6B4E8E) else Color(0xFF9F86C0)
+        CategoryTone.SLATE -> borderControl
+    }
 }
 
 object NoctaliaPalettes {

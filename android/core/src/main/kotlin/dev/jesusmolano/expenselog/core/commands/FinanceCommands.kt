@@ -311,6 +311,36 @@ object FinanceCommands {
         return store.copy(finance = store.finance.copy(incomeEvents = listOf(event) + store.finance.incomeEvents))
     }
 
+    fun updateIncomeEvent(
+        store: ExpenseStore,
+        eventId: String,
+        name: String,
+        amount: Double,
+        receivedAt: String,
+        note: String? = null,
+        now: Instant = Instant.now(),
+    ): ExpenseStore {
+        val existing = store.finance.incomeEvents.firstOrNull { it.id == eventId } ?: return store
+        val cleanName = name.trim()
+        val rounded = MoneyMath.roundCents(amount)
+        if (cleanName.isEmpty() || !rounded.isFinite() || rounded <= 0.0 || !Calendar.isValidDateOnly(receivedAt)) return store
+        val stamp = IsoTimestamps.after(existing.updatedAt, now)
+        val updated =
+            existing.copy(
+                name = cleanName,
+                amount = rounded,
+                receivedAt = receivedAt,
+                note = note?.trim()?.takeIf { it.isNotEmpty() },
+                updatedAt = stamp,
+            )
+        return store.copy(
+            finance =
+            store.finance.copy(
+                incomeEvents = store.finance.incomeEvents.map { if (it.id == eventId) updated else it },
+            ),
+        )
+    }
+
     fun deleteIncomeEvent(
         store: ExpenseStore,
         eventId: String,
@@ -318,6 +348,26 @@ object FinanceCommands {
         finance = store.finance.copy(incomeEvents = store.finance.incomeEvents.filter { it.id != eventId }),
         deleted = store.deleted.copy(incomeEvents = (store.deleted.incomeEvents + eventId).distinct()),
     )
+
+    fun restoreIncomeEvent(
+        store: ExpenseStore,
+        previous: dev.jesusmolano.expenselog.core.model.IncomeEvent,
+        now: Instant = Instant.now(),
+    ): ExpenseStore {
+        val current = store.finance.incomeEvents.firstOrNull { it.id == previous.id }
+        val stamp = IsoTimestamps.after(current?.updatedAt ?: previous.updatedAt, now)
+        val restored = previous.copy(updatedAt = stamp)
+        val nextList =
+            if (current != null) {
+                store.finance.incomeEvents.map { if (it.id == previous.id) restored else it }
+            } else {
+                listOf(restored) + store.finance.incomeEvents
+            }
+        return store.copy(
+            finance = store.finance.copy(incomeEvents = nextList),
+            deleted = store.deleted.copy(incomeEvents = store.deleted.incomeEvents.filter { it != previous.id }),
+        )
+    }
 
     fun closeMonth(
         store: ExpenseStore,

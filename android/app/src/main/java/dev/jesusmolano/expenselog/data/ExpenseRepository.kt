@@ -1,6 +1,8 @@
 package dev.jesusmolano.expenselog.data
 
 import dev.jesusmolano.expenselog.BuildConfig
+import dev.jesusmolano.expenselog.core.capture.CaptureIntent
+import dev.jesusmolano.expenselog.core.capture.ResolvedCaptureCommand
 import dev.jesusmolano.expenselog.core.commands.AccountCommands
 import dev.jesusmolano.expenselog.core.commands.BackupCommands
 import dev.jesusmolano.expenselog.core.commands.CategoryCommands
@@ -271,6 +273,66 @@ class ExpenseRepository(
         }
     }
 
+    fun addExpensesBatch(
+        drafts: List<DraftExpense>,
+        initialStatus: OccurrenceStatus = OccurrenceStatus.DUE,
+    ): UndoTicket {
+        if (drafts.isEmpty()) return UndoTicket("Sin gastos nuevos") {}
+        val current = storeFlow.value
+        val existingIds = current.templates.map { it.id }.toSet()
+        val nowIso = IsoTimestamps.format(nowProvider())
+        var next = current
+        for (draft in drafts) {
+            next =
+                ExpenseCommands.addExpense(
+                    store = next,
+                    draft = draft,
+                    initialStatus = initialStatus,
+                    today = todayProvider(),
+                    now = nowIso,
+                )
+        }
+        val createdIds = next.templates.map { it.id }.filter { it !in existingIds }
+        commit(next)
+        val label = if (drafts.size == 1) "Gasto añadido: ${drafts.first().name}" else "${drafts.size} gastos añadidos"
+        return UndoTicket(label) {
+            var after = storeFlow.value
+            createdIds.forEach { after = ExpenseCommands.deleteExpense(after, it) }
+            commit(after)
+        }
+    }
+
+    fun executeCaptureCommand(
+        resolved: ResolvedCaptureCommand,
+        moveSeries: Boolean = false,
+    ): UndoTicket? {
+        val occ = resolved.occurrence ?: return null
+        if (resolved.issue != null) return null
+        return when (resolved.command.intent) {
+            CaptureIntent.PAY -> {
+                val amount = resolved.amount ?: occ.template.amount
+                payOccurrence(occ, amount, null)
+            }
+
+            CaptureIntent.SKIP -> {
+                skipOccurrence(occ)
+            }
+
+            CaptureIntent.MOVE -> {
+                val target = resolved.newDueDate ?: return null
+                if (moveSeries && resolved.canMoveSeries) {
+                    moveOccurrenceSeries(occ, target)
+                } else {
+                    editOccurrence(occ, OccurrenceEditPatch(dueDate = target))
+                }
+            }
+
+            else -> {
+                null
+            }
+        }
+    }
+
     fun updateTemplate(
         templateId: String,
         amountScope: SeriesAmountScope? = null,
@@ -472,31 +534,125 @@ class ExpenseRepository(
         commit(AccountCommands.deleteAccount(storeFlow.value, accountId, nowProvider()))
     }
 
+    fun addIncomeEvent(
+        name: String,
+        amount: Double,
+        receivedAt: String,
+        note: String? = null,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val existingIds = current.finance.incomeEvents.map { it.id }.toSet()
+        val next = FinanceCommands.addIncomeEvent(current, name, amount, receivedAt, note)
+        val createdId = next.finance.incomeEvents.firstOrNull { it.id !in existingIds }?.id
+        commit(next)
+        return UndoTicket("Ingreso añadido: $name") {
+            createdId?.let { commit(FinanceCommands.deleteIncomeEvent(storeFlow.value, it)) }
+        }
+    }
+
+    fun updateIncomeEvent(
+        eventId: String,
+        name: String,
+        amount: Double,
+        receivedAt: String,
+        note: String? = null,
+    ): UndoTicket {
+        val previous = storeFlow.value.finance.incomeEvents.firstOrNull { it.id == eventId }
+        val next = FinanceCommands.updateIncomeEvent(storeFlow.value, eventId, name, amount, receivedAt, note, nowProvider())
+        commit(next)
+        return UndoTicket("Ingreso actualizado: $name") {
+            previous?.let { commit(FinanceCommands.restoreIncomeEvent(storeFlow.value, it, nowProvider())) }
+        }
+    }
+
+    fun deleteIncomeEvent(eventId: String): UndoTicket {
+        val previous = storeFlow.value.finance.incomeEvents.firstOrNull { it.id == eventId }
+        commit(FinanceCommands.deleteIncomeEvent(storeFlow.value, eventId))
+        return UndoTicket("Ingreso eliminado") {
+            previous?.let { commit(FinanceCommands.restoreIncomeEvent(storeFlow.value, it, nowProvider())) }
+        }
+    }
+
     fun addCategory(
         name: String,
         tone: CategoryTone,
-    ) {
-        val (next, _) =
+        icon: String? = null,
+    ): UndoTicket {
+        val nowIso = IsoTimestamps.format(nowProvider())
+        val (next, createdId) =
             CategoryCommands.create(
                 storeFlow.value,
-                CategoryInput(name = name, tone = tone),
-                IsoTimestamps.format(nowProvider()),
+                CategoryInput(name = name, tone = tone, icon = icon),
+                nowIso,
             )
         commit(next)
+        return UndoTicket("Categoría creada: $name") {
+            createdId?.let { id ->
+                commit(CategoryCommands.delete(storeFlow.value, id, "General", IsoTimestamps.format(nowProvider())))
+            }
+        }
+    }
+
+    fun updateCategory(
+        categoryId: String,
+        name: String?,
+        tone: CategoryTone?,
+        icon: String? = null,
+    ): UndoTicket {
+        val previous = storeFlow.value.categories.firstOrNull { it.id == categoryId }
+        val nowIso = IsoTimestamps.format(nowProvider())
+        commit(CategoryCommands.update(storeFlow.value, categoryId, name, tone, icon, nowIso))
+        return UndoTicket("Categoría actualizada") {
+            previous?.let {
+                commit(CategoryCommands.update(storeFlow.value, it.id, it.name, it.tone, it.icon, IsoTimestamps.format(nowProvider())))
+            }
+        }
+    }
+
+    fun setPresetCategoryTone(
+        presetName: String,
+        tone: CategoryTone,
+        icon: String? = null,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val nowIso = IsoTimestamps.format(nowProvider())
+        val (withCat, id) = ExpenseCommands.findOrCreateCategory(current, presetName, nowIso)
+        val previous = withCat.categories.firstOrNull { it.id == id }
+        val updated = CategoryCommands.update(withCat, id, name = null, tone = tone, icon = icon, now = nowIso)
+        commit(updated)
+        return UndoTicket("Categoría actualizada") {
+            if (previous != null) {
+                commit(
+                    CategoryCommands.update(
+                        storeFlow.value,
+                        id,
+                        name = null,
+                        tone = previous.tone,
+                        icon = previous.icon,
+                        now = IsoTimestamps.format(nowProvider()),
+                    ),
+                )
+            }
+        }
     }
 
     fun deleteCategory(
         categoryId: String,
         replacementName: String = "General",
-    ) {
+    ): UndoTicket {
+        val before = storeFlow.value
+        val name = before.categories.firstOrNull { it.id == categoryId }?.name ?: "Categoría"
         commit(
             CategoryCommands.delete(
-                storeFlow.value,
+                before,
                 categoryId,
                 replacementName,
                 IsoTimestamps.format(nowProvider()),
             ),
         )
+        return UndoTicket("Categoría eliminada: $name") {
+            commit(before)
+        }
     }
 
     fun updateReminderPreferences(transform: (ReminderPreferences) -> ReminderPreferences) {

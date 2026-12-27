@@ -29,7 +29,7 @@ object CategoryCommands {
         val name = input.name.trim().take(Categories.CATEGORY_NAME_MAX_LENGTH)
         ExpenseCommands.findCategoryByName(store.categories, name)?.let { return store to it.id }
         if (Categories.validateName(store.categories, name) != null) return store to null
-        val (resolvedName, icon, tone) = Categories.newCategoryFields(name, input.tone)
+        val (resolvedName, icon, tone) = Categories.newCategoryFields(name, input.tone, input.icon)
         val cat = ExpenseCategory("cat-${UUID.randomUUID()}", "demo", resolvedName, icon, tone, now)
         return store.copy(categories = store.categories + cat) to cat.id
     }
@@ -39,17 +39,19 @@ object CategoryCommands {
         categoryId: String,
         name: String? = null,
         tone: CategoryTone? = null,
+        icon: String? = null,
         now: String = IsoTimestamps.now(),
     ): ExpenseStore {
         val prev = store.categories.firstOrNull { it.id == categoryId } ?: return store
         val nextName = name?.trim() ?: prev.name
         if (nextName != prev.name && Categories.validateName(store.categories, nextName, categoryId) != null) return store
         val nextTone = tone ?: prev.tone
-        if (nextName == prev.name && nextTone == prev.tone) return store
+        val nextIcon = icon?.trim()?.takeIf { it.isNotEmpty() } ?: prev.icon
+        if (nextName == prev.name && nextTone == prev.tone && nextIcon == prev.icon) return store
         return store.copy(
             categories =
             store.categories.map {
-                if (it.id == categoryId) it.copy(name = nextName, tone = nextTone, updatedAt = now) else it
+                if (it.id == categoryId) it.copy(name = nextName, tone = nextTone, icon = nextIcon, updatedAt = now) else it
             },
         )
     }

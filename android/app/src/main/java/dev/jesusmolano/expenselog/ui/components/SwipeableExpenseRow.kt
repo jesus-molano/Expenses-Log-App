@@ -12,16 +12,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +38,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
@@ -41,8 +49,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.jesusmolano.expenselog.core.domain.Categories
 import dev.jesusmolano.expenselog.core.domain.Finance
 import dev.jesusmolano.expenselog.core.domain.Pending
+import dev.jesusmolano.expenselog.core.model.AppLanguage
+import dev.jesusmolano.expenselog.core.model.CategoryTone
 import dev.jesusmolano.expenselog.core.model.ExpenseOccurrence
 import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
 import dev.jesusmolano.expenselog.core.util.MoneyMath
@@ -57,9 +68,9 @@ import kotlin.math.roundToInt
 private enum class RowDragAnchor { SETTLED, ARMED }
 
 /**
- * Fila de cobro con deslizamiento `AnchoredDraggable` (zona muerta del borde implícita via padding
- * táctil y botón explícito ≥ 48 dp de un toque). Muestra importe previsto y pagado por separado
- * cuando difieren, sin triple atenuación en pagados.
+ * Fila de cobro con deslizamiento izquierdo `AnchoredDraggable` (`settledValue`), botón explícito
+ * de 48 dp, barra vertical mínima de 3 dp por categoría, icono de campana discreto y raíl temporal
+ * opcional de 1 dp para la agrupación por días de `MesScreen`.
  */
 @Composable
 fun SwipeableExpenseRow(
@@ -69,6 +80,12 @@ fun SwipeableExpenseRow(
     onOpen: () -> Unit,
     onTogglePaid: () -> Unit,
     modifier: Modifier = Modifier,
+    categoryTone: CategoryTone = CategoryTone.SLATE,
+    categoryIcon: String? = null,
+    hasActiveReminder: Boolean = false,
+    showTimelineRail: Boolean = false,
+    railColor: Color? = null,
+    showDateInSubtitle: Boolean = false,
 ) {
     val palette = LocalInstrumentPalette.current
     val view = LocalView.current
@@ -81,6 +98,10 @@ fun SwipeableExpenseRow(
     val plannedAmount = occurrence.template.amount
     val paidAmount = Finance.paidAmount(occurrence)
     val hasDifferentPaid = isPaid && abs(paidAmount - plannedAmount) >= 0.005
+    val localizedCategory = Categories.label(categoryName, AppLanguage.ES)
+    val effectiveRailColor = railColor ?: palette.borderHairline
+    val barColor = palette.categoryToneColor(categoryTone).copy(alpha = if (isPaid) 0.45f else 1f)
+    val showShiftedCharge = !isPaid && !isSkipped && occurrence.estimatedChargeDate != occurrence.dueDate
 
     val dragState = remember(occurrence.id, thresholdPx) {
         AnchoredDraggableState(
@@ -110,7 +131,7 @@ fun SwipeableExpenseRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.surface),
+            .background(palette.bg),
     ) {
         // Fondo revelado al deslizar hacia la izquierda (solo si no está saltado).
         if (!isSkipped) {
@@ -147,7 +168,22 @@ fun SwipeableExpenseRow(
                     val x = if (isSkipped || dragState.offset.isNaN()) 0 else dragState.offset.roundToInt().coerceAtMost(0)
                     IntOffset(x, 0)
                 }
-                .background(palette.surface)
+                .background(palette.bg)
+                .then(
+                    if (showTimelineRail) {
+                        Modifier.drawBehind {
+                            val railX = 16.dp.toPx()
+                            drawLine(
+                                color = effectiveRailColor,
+                                start = Offset(railX, 0f),
+                                end = Offset(railX, size.height),
+                                strokeWidth = 1.dp.toPx(),
+                            )
+                        }
+                    } else {
+                        Modifier
+                    },
+                )
                 .then(
                     if (!isSkipped) {
                         Modifier.anchoredDraggable(dragState, Orientation.Horizontal)
@@ -160,38 +196,76 @@ fun SwipeableExpenseRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-                    // Margen lateral ≥ 16 dp que respeta el gesto atrás del borde.
-                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    .heightIn(min = 54.dp)
+                    .padding(
+                        start = if (showTimelineRail) 28.dp else 16.dp,
+                        end = 8.dp,
+                        top = 6.dp,
+                        bottom = 6.dp,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = occurrence.template.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (isPaid) palette.textSecondary else palette.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(26.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(barColor),
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier.width(20.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = CategoryIcons.resolve(categoryIcon, categoryName),
+                        contentDescription = null,
+                        tint = barColor,
+                        modifier = Modifier.size(17.dp),
                     )
+                }
+                Spacer(Modifier.width(8.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Text(
-                            text = formatShortDate(occurrence.dueDate),
-                            style = MonoCaptionStyle,
-                            color = when {
-                                isOverdue -> palette.statusWarning
-                                else -> palette.textMuted
-                            },
+                            text = occurrence.template.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (isPaid) palette.textSecondary else palette.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
-                        Text("·", style = MonoCaptionStyle, color = palette.textMuted)
+                        if (hasActiveReminder && !isPaid && !isSkipped) {
+                            Icon(
+                                imageVector = Icons.Outlined.Notifications,
+                                contentDescription = "Aviso activo",
+                                tint = palette.textMuted,
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (showDateInSubtitle) {
+                            Text(
+                                text = formatShortDate(occurrence.dueDate),
+                                style = MonoCaptionStyle,
+                                color = if (isOverdue) palette.statusWarning else palette.textMuted,
+                            )
+                            Text("·", style = MonoCaptionStyle, color = palette.textMuted)
+                        }
                         Text(
                             text = when {
                                 isOverdue -> "Atrasado"
                                 isSkipped -> "Saltado"
                                 isPaid -> "Pagado"
-                                else -> categoryName
+                                else -> localizedCategory
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = when {
@@ -202,12 +276,22 @@ fun SwipeableExpenseRow(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (showShiftedCharge) {
+                            Text("·", style = MonoCaptionStyle, color = palette.textMuted)
+                            Text(
+                                text = "Cargo ${formatShortDate(occurrence.estimatedChargeDate)}",
+                                style = MonoCaptionStyle,
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
 
                 Column(
                     horizontalAlignment = Alignment.End,
-                    modifier = Modifier.padding(end = 6.dp),
+                    modifier = Modifier.padding(end = 4.dp),
                 ) {
                     Text(
                         text = MoneyMath.formatEur(if (isPaid) paidAmount else plannedAmount),
@@ -242,7 +326,7 @@ fun SwipeableExpenseRow(
                             },
                     ) {
                         Surface(
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(26.dp),
                             shape = RoundedCornerShape(palette.radiusSmall),
                             color = if (isPaid) palette.statusPaid.copy(alpha = 0.2f) else palette.surfaceVariant,
                             border = BorderStroke(
@@ -264,7 +348,11 @@ fun SwipeableExpenseRow(
                     }
                 }
             }
-            HorizontalDivider(color = palette.borderHairline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+            HorizontalDivider(
+                color = palette.borderHairline,
+                thickness = 1.dp,
+                modifier = Modifier.padding(start = if (showTimelineRail) 28.dp else 16.dp, end = 16.dp),
+            )
         }
     }
 }

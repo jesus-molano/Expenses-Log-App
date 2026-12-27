@@ -17,6 +17,7 @@ data class PresetExpenseCategory(
 data class CategoryInput(
     val name: String,
     val tone: CategoryTone,
+    val icon: String? = null,
 )
 
 enum class CategoryNameError { EMPTY, TOO_LONG, DUPLICATE }
@@ -114,11 +115,12 @@ object Categories {
     fun newCategoryFields(
         name: String,
         tone: CategoryTone? = null,
+        icon: String? = null,
     ): Triple<String, String, CategoryTone> {
         val preset = findPreset(name)
         return Triple(
             preset?.name ?: name.trim().take(CATEGORY_NAME_MAX_LENGTH),
-            preset?.icon ?: CUSTOM_CATEGORY_ICON,
+            icon?.trim()?.takeIf { it.isNotEmpty() } ?: preset?.icon ?: CUSTOM_CATEGORY_ICON,
             tone ?: preset?.tone ?: CategoryTone.SLATE,
         )
     }

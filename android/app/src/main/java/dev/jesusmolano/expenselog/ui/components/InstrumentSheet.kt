@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -134,65 +135,51 @@ fun SheetTitle(
     title: String,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    showDivider: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val palette = LocalInstrumentPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .padding(start = if (onBack != null) 8.dp else 20.dp, end = 16.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Volver",
-                    tint = palette.textPrimary,
-                )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(start = if (onBack != null) 8.dp else 20.dp, end = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Volver",
+                        tint = palette.textPrimary,
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
             }
-            Spacer(Modifier.width(4.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                color = palette.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
-            )
-            if (!subtitle.isNullOrBlank()) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textMuted,
-                    maxLines = 1,
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = palette.textPrimary,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
                 )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+            if (trailing != null) trailing()
         }
-        if (trailing != null) trailing()
-    }
-}
-
-/**
- * Contenedor mate con borde fino de 1 px para bloques de detalle o grupos de ajustes.
- */
-@Composable
-fun InstrumentPanel(
-    modifier: Modifier = Modifier,
-    elevated: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val palette = LocalInstrumentPalette.current
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(palette.radiusBase),
-        color = if (elevated) palette.surfaceVariant else palette.surface,
-        border = BorderStroke(1.dp, palette.borderHairline),
-    ) {
-        Column(content = content)
+        if (showDivider) {
+            HorizontalDivider(color = palette.borderHairline)
+        }
     }
 }

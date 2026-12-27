@@ -1,7 +1,6 @@
 package dev.jesusmolano.expenselog.ui.components
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -36,7 +35,7 @@ import dev.jesusmolano.expenselog.ui.theme.LocalAnimationsOn
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 
 /**
- * Control segmentado mate con indicador deslizante sobre `offset`.
+ * Control segmentado mate sin bordes anidados: carril tonal plano con indicador deslizante y muesca inferior.
  */
 @Composable
 fun <T> SegmentedControl(
@@ -53,10 +52,9 @@ fun <T> SegmentedControl(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp),
+            .height(42.dp),
         shape = RoundedCornerShape(palette.radiusBase),
         color = palette.surfaceVariant,
-        border = BorderStroke(1.dp, palette.borderHairline),
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -70,15 +68,22 @@ fun <T> SegmentedControl(
                 animationSpec = if (animationsOn) InstrumentMotion.move() else InstrumentMotion.fast(),
                 label = "segmentIndicator",
             )
-            Surface(
+            Box(
                 modifier = Modifier
                     .offset(x = if (animationsOn) animatedOffset else targetOffset)
                     .width(segmentWidth)
-                    .fillMaxHeight(),
-                shape = RoundedCornerShape(palette.radiusSmall),
-                color = if (palette.isLight) palette.surface else palette.surfaceHover,
-                border = BorderStroke(1.dp, palette.borderControl),
-            ) {}
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(palette.radiusSmall))
+                    .background(if (palette.isLight) palette.surface else palette.surfaceHover),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(0.4f)
+                        .height(2.dp)
+                        .background(palette.accent),
+                )
+            }
             Row(modifier = Modifier.fillMaxSize()) {
                 options.forEach { (value, label) ->
                     val isSelected = value == selected

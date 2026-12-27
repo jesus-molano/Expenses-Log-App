@@ -5,6 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DatePickerColors
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -48,6 +51,43 @@ val MonoHeroStyle = TextStyle(
     letterSpacing = (-0.8).sp,
     fontFeatureSettings = "tnum",
 )
+
+val MonoDualHeroStyle = TextStyle(
+    fontFamily = JetBrainsMono,
+    fontWeight = FontWeight.Medium,
+    fontSize = 24.sp,
+    lineHeight = 28.sp,
+    letterSpacing = (-0.5).sp,
+    fontFeatureSettings = "tnum",
+)
+
+/** Colores de `DatePicker` alineados con la paleta Noctalia activa (sin tonos morados base de M3). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun instrumentDatePickerColors(): DatePickerColors {
+    val palette = LocalInstrumentPalette.current
+    return DatePickerDefaults.colors(
+        containerColor = palette.surface,
+        titleContentColor = palette.textMuted,
+        headlineContentColor = palette.textPrimary,
+        weekdayContentColor = palette.textMuted,
+        subheadContentColor = palette.textSecondary,
+        navigationContentColor = palette.textPrimary,
+        yearContentColor = palette.textSecondary,
+        currentYearContentColor = palette.accentText,
+        selectedYearContentColor = palette.onAccent,
+        selectedYearContainerColor = palette.accent,
+        dayContentColor = palette.textPrimary,
+        disabledDayContentColor = palette.textMuted.copy(alpha = 0.38f),
+        selectedDayContentColor = palette.onAccent,
+        selectedDayContainerColor = palette.accent,
+        todayContentColor = palette.accentText,
+        todayDateBorderColor = palette.accentText,
+        dayInSelectionRangeContentColor = palette.textPrimary,
+        dayInSelectionRangeContainerColor = palette.surfaceVariant,
+        dividerColor = palette.borderHairline,
+    )
+}
 
 val MonoMediumStyle = TextStyle(
     fontFamily = JetBrainsMono,

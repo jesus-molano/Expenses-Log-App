@@ -12,12 +12,56 @@ val localProps =
         if (file.isFile) file.inputStream().use { load(it) }
     }
 
+val allowedPublicEnvKeys =
+    setOf(
+        "NEXT_PUBLIC_SUPABASE_URL",
+        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+        "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    )
+
+// Reutiliza solo las claves públicas de Supabase del `.env.local` de la WebApp (nunca claves privadas).
+val envLocalPublic: Map<String, String> =
+    buildMap {
+        val envFile = rootProject.file("../.env.local")
+        if (!envFile.isFile) return@buildMap
+        envFile.forEachLine(Charsets.UTF_8) { rawLine ->
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("#")) return@forEachLine
+            val sep = line.indexOf('=')
+            if (sep <= 0) return@forEachLine
+            val key = line.substring(0, sep).trim()
+            if (key !in allowedPublicEnvKeys) return@forEachLine
+            val value =
+                line
+                    .substring(sep + 1)
+                    .trim()
+                    .removeSurrounding("\"")
+                    .removeSurrounding("'")
+            if (value.isNotEmpty()) put(key, value)
+        }
+    }
+
 fun configValue(name: String): String =
     (
         System.getenv(name)
             ?: localProps.getProperty(name)
             ?: ""
     ).trim()
+
+val supabaseUrl =
+    configValue("SUPABASE_URL")
+        .ifBlank { configValue("NEXT_PUBLIC_SUPABASE_URL") }
+        .ifBlank { envLocalPublic["NEXT_PUBLIC_SUPABASE_URL"].orEmpty() }
+
+val supabasePublishableKey =
+    configValue("SUPABASE_PUBLISHABLE_KEY")
+        .ifBlank { configValue("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") }
+        .ifBlank { configValue("NEXT_PUBLIC_SUPABASE_ANON_KEY") }
+        .ifBlank {
+            envLocalPublic["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"]
+                ?: envLocalPublic["NEXT_PUBLIC_SUPABASE_ANON_KEY"]
+                ?: ""
+        }
 
 fun String.asBuildConfigString(): String = "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
@@ -49,11 +93,11 @@ android {
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "SUPABASE_URL", configValue("SUPABASE_URL").asBuildConfigString())
+        buildConfigField("String", "SUPABASE_URL", supabaseUrl.asBuildConfigString())
         buildConfigField(
             "String",
             "SUPABASE_PUBLISHABLE_KEY",
-            configValue("SUPABASE_PUBLISHABLE_KEY").asBuildConfigString(),
+            supabasePublishableKey.asBuildConfigString(),
         )
     }
 

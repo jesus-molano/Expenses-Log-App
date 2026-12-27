@@ -1,6 +1,7 @@
 package dev.jesusmolano.expenselog.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +43,7 @@ import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
 import java.time.LocalDate
-import kotlin.math.sqrt
+import kotlin.math.pow
 
 private data class RulerDay(
     val date: String,
@@ -53,9 +55,9 @@ private data class RulerDay(
 )
 
 /**
- * Regla graduada del ciclo (`DESIGN.md`): segmentos apilados proporcionales cuando un día mezcla
- * cobros pagados y pendientes (L1), escala raíz cuadrada para que recibos pequeños sigan legibles,
- * cursor «hoy» y elipsis con importe fijo a la derecha (L2).
+ * Regla graduada compacta e interactiva del ciclo (`DESIGN.md`): segmentos apilados proporcionales
+ * (`pow(0.78)` para que 10 € no parezca un tercio de 100 €), cursor «hoy» y salto/scrubbing
+ * conectado con la lista de `MesScreen`.
  */
 @Composable
 fun CycleRuler(
@@ -63,6 +65,8 @@ fun CycleRuler(
     occurrences: List<ExpenseOccurrence>,
     today: String,
     modifier: Modifier = Modifier,
+    onSelectDay: (date: String, items: List<ExpenseOccurrence>) -> Unit = { _, _ -> },
+    onInspectCaptionClick: (date: String, items: List<ExpenseOccurrence>) -> Unit = { _, _ -> },
 ) {
     val palette = LocalInstrumentPalette.current
     val view = LocalView.current
@@ -94,9 +98,9 @@ fun CycleRuler(
             }
         }
 
-    val maxSqrtTotal =
+    val maxScaledTotal =
         remember(days) {
-            days.maxOfOrNull { sqrt(it.dueTotal + it.paidTotal + it.overdueTotal) }?.coerceAtLeast(1.0) ?: 1.0
+            days.maxOfOrNull { (it.dueTotal + it.paidTotal + it.overdueTotal).pow(0.78) }?.coerceAtLeast(1.0) ?: 1.0
         }
     val todayIdx = remember(days, today) { days.indexOfFirst { it.date == today } }
     var inspectedIdx by remember(range) { mutableStateOf<Int?>(null) }
@@ -118,13 +122,19 @@ fun CycleRuler(
             modifier =
             Modifier
                 .fillMaxWidth()
-                .height(84.dp)
+                .height(58.dp)
                 .pointerInput(days) {
                     detectTapGestures { offset ->
                         val idx = ((offset.x / size.width) * days.size).toInt().coerceIn(0, days.lastIndex)
+                        val day = days[idx]
                         if (inspectedIdx != idx) {
                             inspectedIdx = idx
                             InstrumentHaptics.step(view)
+                            if (day.items.isNotEmpty()) {
+                                onSelectDay(day.date, day.items)
+                            }
+                        } else if (day.items.isNotEmpty()) {
+                            onSelectDay(day.date, day.items)
                         } else {
                             inspectedIdx = null
                         }
@@ -136,13 +146,17 @@ fun CycleRuler(
                             if (inspectedIdx != idx) {
                                 inspectedIdx = idx
                                 InstrumentHaptics.step(view)
+                                val day = days[idx]
+                                if (day.items.isNotEmpty()) {
+                                    onSelectDay(day.date, day.items)
+                                }
                             }
                         },
                     )
                 },
         ) {
-            val baseY = size.height - 20.dp.toPx()
-            val maxBarH = size.height - 32.dp.toPx()
+            val baseY = size.height - 18.dp.toPx()
+            val maxBarH = size.height - 23.dp.toPx()
             val slotW = size.width / days.size.coerceAtLeast(1)
             val barW = (slotW * 0.56f).coerceIn(3.dp.toPx(), 10.dp.toPx())
             val radius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
@@ -158,7 +172,7 @@ fun CycleRuler(
                 val cx = idx * slotW + slotW / 2f
                 val total = day.dueTotal + day.paidTotal + day.overdueTotal
 
-                val tickH = if (idx == 0 || idx == days.lastIndex || (idx + 1) % 5 == 0) 6.dp.toPx() else 3.dp.toPx()
+                val tickH = if (idx == 0 || idx == days.lastIndex || (idx + 1) % 5 == 0) 5.dp.toPx() else 2.5.dp.toPx()
                 drawLine(
                     color = if (inspectedIdx == idx) palette.accentText else palette.borderHairline,
                     start = Offset(cx, baseY),
@@ -167,13 +181,13 @@ fun CycleRuler(
                 )
 
                 if (total > 0.0) {
-                    val totalH = ((sqrt(total) / maxSqrtTotal).toFloat() * maxBarH).coerceAtLeast(8.dp.toPx())
+                    val totalH = ((total.pow(0.78) / maxScaledTotal).toFloat() * maxBarH).coerceAtLeast(5.dp.toPx())
                     val left = cx - barW / 2f
                     var cursorY = baseY
 
                     // L1: apila pagado (contorno), pendiente (acento) y atrasado (aviso) proporcionalmente.
                     if (day.paidTotal > 0.0) {
-                        val segH = (totalH * (day.paidTotal / total).toFloat()).coerceAtLeast(3.dp.toPx())
+                        val segH = (totalH * (day.paidTotal / total).toFloat()).coerceAtLeast(2.5.dp.toPx())
                         cursorY -= segH
                         drawRoundRect(
                             color = palette.statusPaid,
@@ -184,7 +198,7 @@ fun CycleRuler(
                         )
                     }
                     if (day.dueTotal > 0.0) {
-                        val segH = (totalH * (day.dueTotal / total).toFloat()).coerceAtLeast(3.dp.toPx())
+                        val segH = (totalH * (day.dueTotal / total).toFloat()).coerceAtLeast(2.5.dp.toPx())
                         cursorY -= segH
                         drawRoundRect(
                             color = palette.accent,
@@ -194,7 +208,7 @@ fun CycleRuler(
                         )
                     }
                     if (day.overdueTotal > 0.0) {
-                        val segH = (totalH * (day.overdueTotal / total).toFloat()).coerceAtLeast(3.dp.toPx())
+                        val segH = (totalH * (day.overdueTotal / total).toFloat()).coerceAtLeast(2.5.dp.toPx())
                         cursorY -= segH
                         drawRoundRect(
                             color = palette.statusWarning,
@@ -212,7 +226,7 @@ fun CycleRuler(
                             style = MonoCaptionStyle.copy(color = palette.textMuted),
                         )
                     val labelX = (cx - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width)
-                    drawText(textLayoutResult = layout, topLeft = Offset(labelX, baseY + 5.dp.toPx()))
+                    drawText(textLayoutResult = layout, topLeft = Offset(labelX, baseY + 4.dp.toPx()))
                 }
             }
 
@@ -226,8 +240,8 @@ fun CycleRuler(
                 )
                 drawCircle(
                     color = palette.accent,
-                    radius = 3.dp.toPx(),
-                    center = Offset(tx, 4.dp.toPx()),
+                    radius = 2.5.dp.toPx(),
+                    center = Offset(tx, 3.dp.toPx()),
                 )
             }
 
@@ -247,7 +261,15 @@ fun CycleRuler(
             modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = 4.dp),
+                .heightIn(min = 24.dp)
+                .then(
+                    if (activeDay != null && activeDay.items.isNotEmpty()) {
+                        Modifier.clickable { onInspectCaptionClick(activeDay.date, activeDay.items) }
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(top = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -262,10 +284,11 @@ fun CycleRuler(
                 } else {
                     val names = activeDay.items.joinToString(", ") { it.template.name }
                     val sum = activeDay.items.sumOf { it.template.amount }
+                    val hint = if (activeDay.items.size == 1) " · abrir" else " · ir"
                     Text(
-                        text = "Día ${activeDay.dayLabel} · $names",
+                        text = "Día ${activeDay.dayLabel} · $names$hint",
                         style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary,
+                        color = palette.accentText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
