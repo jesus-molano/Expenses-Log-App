@@ -42,8 +42,18 @@ yarn-error.log*
 # vercel
 .vercel
 
+# android
+/android/.gradle/
+/android/**/build/
+/android/local.properties
+/android/.kotlin/
+/android/app/release/
+*.jks
+*.keystore
+
+# oracle temp outputs
+/tools/oracle/node_modules/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-.vercel

@@ -1,0 +1,379 @@
+{
+  "templateDates": [
+    {
+      "id": "exp-rent",
+      "dates": [
+        "2026-01-01",
+        "2026-02-01",
+        "2026-03-01",
+        "2026-04-01",
+        "2026-05-01",
+        "2026-06-01",
+        "2026-07-01",
+        "2026-08-01",
+        "2026-09-01",
+        "2026-10-01",
+        "2026-11-01",
+        "2026-12-01"
+      ]
+    },
+    {
+      "id": "exp-power",
+      "dates": [
+        "2026-01-31",
+        "2026-02-28",
+        "2026-03-31",
+        "2026-04-30",
+        "2026-05-31",
+        "2026-06-30",
+        "2026-07-31",
+        "2026-08-31",
+        "2026-09-30",
+        "2026-10-31",
+        "2026-11-30",
+        "2026-12-31"
+      ]
+    },
+    {
+      "id": "exp-gym",
+      "dates": [
+        "2026-01-15",
+        "2026-02-15",
+        "2026-03-15",
+        "2026-04-15",
+        "2026-05-15",
+        "2026-06-15",
+        "2026-07-15",
+        "2026-09-15",
+        "2026-10-15",
+        "2026-11-15",
+        "2026-12-15"
+      ]
+    },
+    {
+      "id": "exp-insurance",
+      "dates": [
+        "2026-05-10"
+      ]
+    },
+    {
+      "id": "exp-water",
+      "dates": [
+        "2026-01-20",
+        "2026-04-20",
+        "2026-07-20",
+        "2026-10-20"
+      ]
+    },
+    {
+      "id": "exp-netflix",
+      "dates": [
+        "2026-01-12",
+        "2026-02-12",
+        "2026-03-12",
+        "2026-04-12",
+        "2026-05-12",
+        "2026-06-12",
+        "2026-07-12",
+        "2026-08-12",
+        "2026-09-12",
+        "2026-10-12"
+      ]
+    },
+    {
+      "id": "exp-weekly",
+      "dates": [
+        "2026-09-07",
+        "2026-09-14",
+        "2026-09-21",
+        "2026-09-28",
+        "2026-10-05",
+        "2026-10-12",
+        "2026-10-19",
+        "2026-10-26",
+        "2026-11-02",
+        "2026-11-09",
+        "2026-11-16",
+        "2026-11-23",
+        "2026-11-30",
+        "2026-12-07",
+        "2026-12-14",
+        "2026-12-21",
+        "2026-12-28"
+      ]
+    },
+    {
+      "id": "exp-once",
+      "dates": [
+        "2026-11-18"
+      ]
+    }
+  ],
+  "amountOn": [
+    {
+      "date": "2026-02-28",
+      "amount": 60
+    },
+    {
+      "date": "2026-03-01",
+      "amount": 65
+    },
+    {
+      "date": "2026-05-31",
+      "amount": 65
+    },
+    {
+      "date": "2026-06-01",
+      "amount": 72.5
+    }
+  ],
+  "isPausedOn": [
+    [
+      "2026-07-31",
+      false
+    ],
+    [
+      "2026-08-15",
+      true
+    ],
+    [
+      "2026-09-01",
+      false
+    ]
+  ],
+  "occurrencesOctToDec": [
+    {
+      "id": "exp-rent:2026-10-01",
+      "templateId": "exp-rent",
+      "occurrenceDate": "2026-10-01",
+      "dueDate": "2026-10-01",
+      "estimatedChargeDate": "2026-10-01",
+      "status": "paid",
+      "amount": 850
+    },
+    {
+      "id": "exp-weekly:2026-10-05",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-10-05",
+      "dueDate": "2026-10-05",
+      "estimatedChargeDate": "2026-10-05",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-netflix:2026-10-12",
+      "templateId": "exp-netflix",
+      "occurrenceDate": "2026-10-12",
+      "dueDate": "2026-10-12",
+      "estimatedChargeDate": "2026-10-13",
+      "status": "skipped",
+      "amount": 12.99
+    },
+    {
+      "id": "exp-weekly:2026-10-12",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-10-12",
+      "dueDate": "2026-10-12",
+      "estimatedChargeDate": "2026-10-13",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-gym:2026-10-15",
+      "templateId": "exp-gym",
+      "occurrenceDate": "2026-10-15",
+      "dueDate": "2026-10-18",
+      "estimatedChargeDate": "2026-10-19",
+      "status": "due",
+      "amount": 39.9
+    },
+    {
+      "id": "exp-weekly:2026-10-19",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-10-19",
+      "dueDate": "2026-10-19",
+      "estimatedChargeDate": "2026-10-19",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-water:2026-10-20",
+      "templateId": "exp-water",
+      "occurrenceDate": "2026-10-20",
+      "dueDate": "2026-10-20",
+      "estimatedChargeDate": "2026-10-20",
+      "status": "due",
+      "amount": 45
+    },
+    {
+      "id": "exp-weekly:2026-10-26",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-10-26",
+      "dueDate": "2026-10-26",
+      "estimatedChargeDate": "2026-10-26",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-power:2026-10-31",
+      "templateId": "exp-power",
+      "occurrenceDate": "2026-10-31",
+      "dueDate": "2026-10-31",
+      "estimatedChargeDate": "2026-11-02",
+      "status": "due",
+      "amount": 72.5
+    },
+    {
+      "id": "exp-rent:2026-11-01",
+      "templateId": "exp-rent",
+      "occurrenceDate": "2026-11-01",
+      "dueDate": "2026-11-01",
+      "estimatedChargeDate": "2026-11-02",
+      "status": "due",
+      "amount": 850
+    },
+    {
+      "id": "exp-weekly:2026-11-02",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-11-02",
+      "dueDate": "2026-11-02",
+      "estimatedChargeDate": "2026-11-02",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-weekly:2026-11-09",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-11-09",
+      "dueDate": "2026-11-09",
+      "estimatedChargeDate": "2026-11-09",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-gym:2026-11-15",
+      "templateId": "exp-gym",
+      "occurrenceDate": "2026-11-15",
+      "dueDate": "2026-11-15",
+      "estimatedChargeDate": "2026-11-16",
+      "status": "due",
+      "amount": 39.9
+    },
+    {
+      "id": "exp-weekly:2026-11-16",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-11-16",
+      "dueDate": "2026-11-16",
+      "estimatedChargeDate": "2026-11-16",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-once:2026-11-18",
+      "templateId": "exp-once",
+      "occurrenceDate": "2026-11-18",
+      "dueDate": "2026-11-18",
+      "estimatedChargeDate": "2026-11-18",
+      "status": "due",
+      "amount": 54.2
+    },
+    {
+      "id": "exp-weekly:2026-11-23",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-11-23",
+      "dueDate": "2026-11-23",
+      "estimatedChargeDate": "2026-11-23",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-power:2026-11-30",
+      "templateId": "exp-power",
+      "occurrenceDate": "2026-11-30",
+      "dueDate": "2026-11-30",
+      "estimatedChargeDate": "2026-11-30",
+      "status": "due",
+      "amount": 72.5
+    },
+    {
+      "id": "exp-weekly:2026-11-30",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-11-30",
+      "dueDate": "2026-11-30",
+      "estimatedChargeDate": "2026-11-30",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-rent:2026-12-01",
+      "templateId": "exp-rent",
+      "occurrenceDate": "2026-12-01",
+      "dueDate": "2026-12-01",
+      "estimatedChargeDate": "2026-12-01",
+      "status": "due",
+      "amount": 850
+    },
+    {
+      "id": "exp-weekly:2026-12-07",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-12-07",
+      "dueDate": "2026-12-07",
+      "estimatedChargeDate": "2026-12-07",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-weekly:2026-12-14",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-12-14",
+      "dueDate": "2026-12-14",
+      "estimatedChargeDate": "2026-12-14",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-gym:2026-12-15",
+      "templateId": "exp-gym",
+      "occurrenceDate": "2026-12-15",
+      "dueDate": "2026-12-15",
+      "estimatedChargeDate": "2026-12-15",
+      "status": "due",
+      "amount": 39.9
+    },
+    {
+      "id": "exp-weekly:2026-12-21",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-12-21",
+      "dueDate": "2026-12-21",
+      "estimatedChargeDate": "2026-12-21",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-weekly:2026-12-28",
+      "templateId": "exp-weekly",
+      "occurrenceDate": "2026-12-28",
+      "dueDate": "2026-12-28",
+      "estimatedChargeDate": "2026-12-28",
+      "status": "due",
+      "amount": 25
+    },
+    {
+      "id": "exp-power:2026-12-31",
+      "templateId": "exp-power",
+      "occurrenceDate": "2026-12-31",
+      "dueDate": "2026-12-31",
+      "estimatedChargeDate": "2026-12-31",
+      "status": "due",
+      "amount": 72.5
+    }
+  ],
+  "rruleExample": [
+    "2026-01-10",
+    "2026-03-10",
+    "2026-05-10",
+    "2026-07-10",
+    "2026-09-10",
+    "2026-11-10"
+  ]
+}

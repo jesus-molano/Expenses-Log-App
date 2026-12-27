@@ -1,0 +1,753 @@
+{
+  "easter": {
+    "2024": "2024-03-31",
+    "2025": "2025-04-20",
+    "2026": "2026-04-05",
+    "2027": "2027-03-28",
+    "2028": "2028-04-16",
+    "2029": "2029-04-01",
+    "2030": "2030-04-21"
+  },
+  "byYear": {
+    "2024": [
+      {
+        "date": "2024-01-01",
+        "key": "newYear",
+        "kind": "national"
+      },
+      {
+        "date": "2024-01-06",
+        "key": "epiphany",
+        "kind": "national"
+      },
+      {
+        "date": "2024-03-28",
+        "key": "holyThursday",
+        "kind": "easter"
+      },
+      {
+        "date": "2024-03-29",
+        "key": "goodFriday",
+        "kind": "national"
+      },
+      {
+        "date": "2024-04-01",
+        "key": "easterMonday",
+        "kind": "target"
+      },
+      {
+        "date": "2024-05-01",
+        "key": "labourDay",
+        "kind": "national"
+      },
+      {
+        "date": "2024-08-15",
+        "key": "assumption",
+        "kind": "national"
+      },
+      {
+        "date": "2024-10-12",
+        "key": "nationalDay",
+        "kind": "national"
+      },
+      {
+        "date": "2024-11-01",
+        "key": "allSaints",
+        "kind": "national"
+      },
+      {
+        "date": "2024-12-06",
+        "key": "constitution",
+        "kind": "national"
+      },
+      {
+        "date": "2024-12-08",
+        "key": "immaculateConception",
+        "kind": "national"
+      },
+      {
+        "date": "2024-12-25",
+        "key": "christmas",
+        "kind": "national"
+      },
+      {
+        "date": "2024-12-26",
+        "key": "boxingDay",
+        "kind": "target"
+      }
+    ],
+    "2025": [
+      {
+        "date": "2025-01-01",
+        "key": "newYear",
+        "kind": "national"
+      },
+      {
+        "date": "2025-01-06",
+        "key": "epiphany",
+        "kind": "national"
+      },
+      {
+        "date": "2025-04-17",
+        "key": "holyThursday",
+        "kind": "easter"
+      },
+      {
+        "date": "2025-04-18",
+        "key": "goodFriday",
+        "kind": "national"
+      },
+      {
+        "date": "2025-04-21",
+        "key": "easterMonday",
+        "kind": "target"
+      },
+      {
+        "date": "2025-05-01",
+        "key": "labourDay",
+        "kind": "national"
+      },
+      {
+        "date": "2025-08-15",
+        "key": "assumption",
+        "kind": "national"
+      },
+      {
+        "date": "2025-10-12",
+        "key": "nationalDay",
+        "kind": "national"
+      },
+      {
+        "date": "2025-11-01",
+        "key": "allSaints",
+        "kind": "national"
+      },
+      {
+        "date": "2025-12-06",
+        "key": "constitution",
+        "kind": "national"
+      },
+      {
+        "date": "2025-12-08",
+        "key": "immaculateConception",
+        "kind": "national"
+      },
+      {
+        "date": "2025-12-25",
+        "key": "christmas",
+        "kind": "national"
+      },
+      {
+        "date": "2025-12-26",
+        "key": "boxingDay",
+        "kind": "target"
+      }
+    ],
+    "2026": [
+      {
+        "date": "2026-01-01",
+        "key": "newYear",
+        "kind": "national"
+      },
+      {
+        "date": "2026-01-06",
+        "key": "epiphany",
+        "kind": "national"
+      },
+      {
+        "date": "2026-04-02",
+        "key": "holyThursday",
+        "kind": "easter"
+      },
+      {
+        "date": "2026-04-03",
+        "key": "goodFriday",
+        "kind": "national"
+      },
+      {
+        "date": "2026-04-06",
+        "key": "easterMonday",
+        "kind": "target"
+      },
+      {
+        "date": "2026-05-01",
+        "key": "labourDay",
+        "kind": "national"
+      },
+      {
+        "date": "2026-08-15",
+        "key": "assumption",
+        "kind": "national"
+      },
+      {
+        "date": "2026-10-12",
+        "key": "nationalDay",
+        "kind": "national"
+      },
+      {
+        "date": "2026-11-01",
+        "key": "allSaints",
+        "kind": "national"
+      },
+      {
+        "date": "2026-12-06",
+        "key": "constitution",
+        "kind": "national"
+      },
+      {
+        "date": "2026-12-08",
+        "key": "immaculateConception",
+        "kind": "national"
+      },
+      {
+        "date": "2026-12-25",
+        "key": "christmas",
+        "kind": "national"
+      },
+      {
+        "date": "2026-12-26",
+        "key": "boxingDay",
+        "kind": "target"
+      }
+    ],
+    "2027": [
+      {
+        "date": "2027-01-01",
+        "key": "newYear",
+        "kind": "national"
+      },
+      {
+        "date": "2027-01-06",
+        "key": "epiphany",
+        "kind": "national"
+      },
+      {
+        "date": "2027-03-25",
+        "key": "holyThursday",
+        "kind": "easter"
+      },
+      {
+        "date": "2027-03-26",
+        "key": "goodFriday",
+        "kind": "national"
+      },
+      {
+        "date": "2027-03-29",
+        "key": "easterMonday",
+        "kind": "target"
+      },
+      {
+        "date": "2027-05-01",
+        "key": "labourDay",
+        "kind": "national"
+      },
+      {
+        "date": "2027-08-15",
+        "key": "assumption",
+        "kind": "national"
+      },
+      {
+        "date": "2027-10-12",
+        "key": "nationalDay",
+        "kind": "national"
+      },
+      {
+        "date": "2027-11-01",
+        "key": "allSaints",
+        "kind": "national"
+      },
+      {
+        "date": "2027-12-06",
+        "key": "constitution",
+        "kind": "national"
+      },
+      {
+        "date": "2027-12-08",
+        "key": "immaculateConception",
+        "kind": "national"
+      },
+      {
+        "date": "2027-12-25",
+        "key": "christmas",
+        "kind": "national"
+      },
+      {
+        "date": "2027-12-26",
+        "key": "boxingDay",
+        "kind": "target"
+      }
+    ],
+    "2028": [
+      {
+        "date": "2028-01-01",
+        "key": "newYear",
+        "kind": "national"
+      },
+      {
+        "date": "2028-01-06",
+        "key": "epiphany",
+        "kind": "national"
+      },
+      {
+        "date": "2028-04-13",
+        "key": "holyThursday",
+        "kind": "easter"
+      },
+      {
+        "date": "2028-04-14",
+        "key": "goodFriday",
+        "kind": "national"
+      },
+      {
+        "date": "2028-04-17",
+        "key": "easterMonday",
+        "kind": "target"
+      },
+      {
+        "date": "2028-05-01",
+        "key": "labourDay",
+        "kind": "national"
+      },
+      {
+        "date": "2028-08-15",
+        "key": "assumption",
+        "kind": "national"
+      },
+      {
+        "date": "2028-10-12",
+        "key": "nationalDay",
+        "kind": "national"
+      },
+      {
+        "date": "2028-11-01",
+        "key": "allSaints",
+        "kind": "national"
+      },
+      {
+        "date": "2028-12-06",
+        "key": "constitution",
+        "kind": "national"
+      },
+      {
+        "date": "2028-12-08",
+        "key": "immaculateConception",
+        "kind": "national"
+      },
+      {
+        "date": "2028-12-25",
+        "key": "christmas",
+        "kind": "national"
+      },
+      {
+        "date": "2028-12-26",
+        "key": "boxingDay",
+        "kind": "target"
+      }
+    ],
+    "2029": [
+      {
+        "date": "2029-01-01",
+        "key": "newYear",
+        "kind": "national"
+      },
+      {
+        "date": "2029-01-06",
+        "key": "epiphany",
+        "kind": "national"
+      },
+      {
+        "date": "2029-03-29",
+        "key": "holyThursday",
+        "kind": "easter"
+      },
+      {
+        "date": "2029-03-30",
+        "key": "goodFriday",
+        "kind": "national"
+      },
+      {
+        "date": "2029-04-02",
+        "key": "easterMonday",
+        "kind": "target"
+      },
+      {
+        "date": "2029-05-01",
+        "key": "labourDay",
+        "kind": "national"
+      },
+      {
+        "date": "2029-08-15",
+        "key": "assumption",
+        "kind": "national"
+      },
+      {
+        "date": "2029-10-12",
+        "key": "nationalDay",
+        "kind": "national"
+      },
+      {
+        "date": "2029-11-01",
+        "key": "allSaints",
+        "kind": "national"
+      },
+      {
+        "date": "2029-12-06",
+        "key": "constitution",
+        "kind": "national"
+      },
+      {
+        "date": "2029-12-08",
+        "key": "immaculateConception",
+        "kind": "national"
+      },
+      {
+        "date": "2029-12-25",
+        "key": "christmas",
+        "kind": "national"
+      },
+      {
+        "date": "2029-12-26",
+        "key": "boxingDay",
+        "kind": "target"
+      }
+    ],
+    "2030": [
+      {
+        "date": "2030-01-01",
+        "key": "newYear",
+        "kind": "national"
+      },
+      {
+        "date": "2030-01-06",
+        "key": "epiphany",
+        "kind": "national"
+      },
+      {
+        "date": "2030-04-18",
+        "key": "holyThursday",
+        "kind": "easter"
+      },
+      {
+        "date": "2030-04-19",
+        "key": "goodFriday",
+        "kind": "national"
+      },
+      {
+        "date": "2030-04-22",
+        "key": "easterMonday",
+        "kind": "target"
+      },
+      {
+        "date": "2030-05-01",
+        "key": "labourDay",
+        "kind": "national"
+      },
+      {
+        "date": "2030-08-15",
+        "key": "assumption",
+        "kind": "national"
+      },
+      {
+        "date": "2030-10-12",
+        "key": "nationalDay",
+        "kind": "national"
+      },
+      {
+        "date": "2030-11-01",
+        "key": "allSaints",
+        "kind": "national"
+      },
+      {
+        "date": "2030-12-06",
+        "key": "constitution",
+        "kind": "national"
+      },
+      {
+        "date": "2030-12-08",
+        "key": "immaculateConception",
+        "kind": "national"
+      },
+      {
+        "date": "2030-12-25",
+        "key": "christmas",
+        "kind": "national"
+      },
+      {
+        "date": "2030-12-26",
+        "key": "boxingDay",
+        "kind": "target"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "date": "2026-01-01",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-01-02",
+      "estimateEs": {
+        "date": "2026-01-02",
+        "label": "estimado viernes 2"
+      },
+      "estimateEn": {
+        "date": "2026-01-02",
+        "label": "estimated Friday 2"
+      }
+    },
+    {
+      "date": "2026-01-06",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-01-07",
+      "estimateEs": {
+        "date": "2026-01-07",
+        "label": "estimado miércoles 7"
+      },
+      "estimateEn": {
+        "date": "2026-01-07",
+        "label": "estimated Wednesday 7"
+      }
+    },
+    {
+      "date": "2026-04-02",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-04-07",
+      "estimateEs": {
+        "date": "2026-04-07",
+        "label": "estimado martes 7"
+      },
+      "estimateEn": {
+        "date": "2026-04-07",
+        "label": "estimated Tuesday 7"
+      }
+    },
+    {
+      "date": "2026-04-03",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-04-07",
+      "estimateEs": {
+        "date": "2026-04-07",
+        "label": "estimado martes 7"
+      },
+      "estimateEn": {
+        "date": "2026-04-07",
+        "label": "estimated Tuesday 7"
+      }
+    },
+    {
+      "date": "2026-04-06",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-04-07",
+      "estimateEs": {
+        "date": "2026-04-07",
+        "label": "estimado martes 7"
+      },
+      "estimateEn": {
+        "date": "2026-04-07",
+        "label": "estimated Tuesday 7"
+      }
+    },
+    {
+      "date": "2026-05-01",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-05-04",
+      "estimateEs": {
+        "date": "2026-05-04",
+        "label": "estimado lunes 4"
+      },
+      "estimateEn": {
+        "date": "2026-05-04",
+        "label": "estimated Monday 4"
+      }
+    },
+    {
+      "date": "2026-08-15",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-08-17",
+      "estimateEs": {
+        "date": "2026-08-17",
+        "label": "estimado lunes 17"
+      },
+      "estimateEn": {
+        "date": "2026-08-17",
+        "label": "estimated Monday 17"
+      }
+    },
+    {
+      "date": "2026-10-12",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-10-13",
+      "estimateEs": {
+        "date": "2026-10-13",
+        "label": "estimado martes 13"
+      },
+      "estimateEn": {
+        "date": "2026-10-13",
+        "label": "estimated Tuesday 13"
+      }
+    },
+    {
+      "date": "2026-10-31",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-11-02",
+      "estimateEs": {
+        "date": "2026-11-02",
+        "label": "estimado lunes 2"
+      },
+      "estimateEn": {
+        "date": "2026-11-02",
+        "label": "estimated Monday 2"
+      }
+    },
+    {
+      "date": "2026-11-01",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-11-02",
+      "estimateEs": {
+        "date": "2026-11-02",
+        "label": "estimado lunes 2"
+      },
+      "estimateEn": {
+        "date": "2026-11-02",
+        "label": "estimated Monday 2"
+      }
+    },
+    {
+      "date": "2026-12-06",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-12-07",
+      "estimateEs": {
+        "date": "2026-12-07",
+        "label": "estimado lunes 7"
+      },
+      "estimateEn": {
+        "date": "2026-12-07",
+        "label": "estimated Monday 7"
+      }
+    },
+    {
+      "date": "2026-12-08",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-12-09",
+      "estimateEs": {
+        "date": "2026-12-09",
+        "label": "estimado miércoles 9"
+      },
+      "estimateEn": {
+        "date": "2026-12-09",
+        "label": "estimated Wednesday 9"
+      }
+    },
+    {
+      "date": "2026-12-25",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-12-28",
+      "estimateEs": {
+        "date": "2026-12-28",
+        "label": "estimado lunes 28"
+      },
+      "estimateEn": {
+        "date": "2026-12-28",
+        "label": "estimated Monday 28"
+      }
+    },
+    {
+      "date": "2026-12-26",
+      "isBusinessDay": false,
+      "nextBusinessDay": "2026-12-28",
+      "estimateEs": {
+        "date": "2026-12-28",
+        "label": "estimado lunes 28"
+      },
+      "estimateEn": {
+        "date": "2026-12-28",
+        "label": "estimated Monday 28"
+      }
+    },
+    {
+      "date": "2026-12-28",
+      "isBusinessDay": true,
+      "nextBusinessDay": "2026-12-28",
+      "estimateEs": {
+        "date": "2026-12-28",
+        "label": "cobro lunes 28"
+      },
+      "estimateEn": {
+        "date": "2026-12-28",
+        "label": "charges Monday 28"
+      }
+    }
+  ],
+  "normalizeDateOnly": [
+    [
+      "2026-02-31",
+      "2026-02-28"
+    ],
+    [
+      "2024-02-29",
+      "2024-02-29"
+    ],
+    [
+      "2026-11-31T15:30:00Z",
+      "2026-11-30"
+    ],
+    [
+      "2026-13-01",
+      null
+    ],
+    [
+      "invalid",
+      null
+    ],
+    [
+      "2026-04-15",
+      "2026-04-15"
+    ]
+  ],
+  "daysBetween": [
+    [
+      "2026-01-01",
+      "2026-12-31",
+      364
+    ],
+    [
+      "2026-03-28",
+      "2026-03-30",
+      2
+    ],
+    [
+      "2026-10-24",
+      "2026-10-26",
+      2
+    ]
+  ],
+  "isValidDateOnly": [
+    [
+      "2026-02-28",
+      true
+    ],
+    [
+      "2026-02-29",
+      false
+    ],
+    [
+      "2024-02-29",
+      true
+    ]
+  ],
+  "buildDateWithDay": [
+    [
+      "2026-02-01",
+      31,
+      "2026-02-28"
+    ],
+    [
+      "2024-02-01",
+      31,
+      "2024-02-29"
+    ],
+    [
+      "2026-04-01",
+      31,
+      "2026-04-29"
+    ]
+  ]
+}

@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Builds del harness sin conexión.
     ".e2e-builds/**",
+    // Proyecto Android nativo y sus reportes Gradle.
+    "android/**",
   ]),
 ]);
 

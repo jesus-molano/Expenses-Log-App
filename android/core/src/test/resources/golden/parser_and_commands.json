@@ -1,0 +1,421 @@
+{
+  "today": "2026-10-14",
+  "cases": [
+    {
+      "input": "Netflix 12,99 el 5",
+      "result": {
+        "drafts": [
+          {
+            "draft": {
+              "name": "Netflix",
+              "description": "Netflix 12,99 el 5",
+              "amount": 12.99,
+              "categoryName": "Suscripciones",
+              "startDate": "2026-10-01",
+              "dueDay": 5,
+              "recurrence": {
+                "frequency": "monthly"
+              }
+            },
+            "missingFields": [],
+            "inferredFields": [
+              "frequency"
+            ]
+          }
+        ],
+        "commands": []
+      }
+    },
+    {
+      "input": "Seguro del coche 420 al año en marzo",
+      "result": {
+        "drafts": [
+          {
+            "draft": {
+              "name": "Seguro del coche",
+              "description": "Seguro del coche 420 al año en marzo",
+              "amount": 420,
+              "categoryName": "Vehiculo",
+              "startDate": "2026-10-01",
+              "dueDay": 14,
+              "recurrence": {
+                "frequency": "yearly",
+                "annualMonth": 3
+              }
+            },
+            "missingFields": [],
+            "inferredFields": [
+              "dueDay"
+            ]
+          }
+        ],
+        "commands": []
+      }
+    },
+    {
+      "input": "Gimnasio 35 al mes el día 1 y Spotify 10,99",
+      "result": {
+        "drafts": [
+          {
+            "draft": {
+              "name": "Gimnasio",
+              "description": "Gimnasio 35 al mes el día 1",
+              "amount": 35,
+              "categoryName": "Deporte",
+              "startDate": "2026-10-01",
+              "dueDay": 1,
+              "recurrence": {
+                "frequency": "monthly"
+              }
+            },
+            "missingFields": [],
+            "inferredFields": []
+          },
+          {
+            "draft": {
+              "name": "Spotify",
+              "description": "Spotify 10,99",
+              "amount": 10.99,
+              "categoryName": "Suscripciones",
+              "startDate": "2026-10-01",
+              "dueDay": 14,
+              "recurrence": {
+                "frequency": "monthly"
+              }
+            },
+            "missingFields": [],
+            "inferredFields": [
+              "frequency",
+              "dueDay"
+            ]
+          }
+        ],
+        "commands": []
+      }
+    },
+    {
+      "input": "Luz y gas 80 y Agua 25 cada dos meses",
+      "result": {
+        "drafts": [
+          {
+            "draft": {
+              "name": "Luz y gas",
+              "description": "Luz y gas 80",
+              "amount": 80,
+              "categoryName": "Casa",
+              "startDate": "2026-10-01",
+              "dueDay": 14,
+              "recurrence": {
+                "frequency": "monthly"
+              }
+            },
+            "missingFields": [],
+            "inferredFields": [
+              "frequency",
+              "dueDay"
+            ]
+          },
+          {
+            "draft": {
+              "name": "Agua",
+              "description": "Agua 25 cada dos meses",
+              "amount": 25,
+              "categoryName": "Casa",
+              "startDate": "2026-10-01",
+              "dueDay": 14,
+              "recurrence": {
+                "frequency": "custom",
+                "interval": 2,
+                "unit": "month"
+              }
+            },
+            "missingFields": [],
+            "inferredFields": [
+              "dueDay"
+            ]
+          }
+        ],
+        "commands": []
+      }
+    },
+    {
+      "input": "Marca la luz pagada 71,20",
+      "result": {
+        "drafts": [],
+        "commands": [
+          {
+            "intent": "pay",
+            "target": "Luz",
+            "amount": 71.2,
+            "day": null,
+            "date": null,
+            "month": null
+          }
+        ]
+      }
+    },
+    {
+      "input": "Salta el gimnasio este mes",
+      "result": {
+        "drafts": [],
+        "commands": [
+          {
+            "intent": "skip",
+            "target": "Gimnasio",
+            "amount": null,
+            "day": null,
+            "date": null,
+            "month": null
+          }
+        ]
+      }
+    },
+    {
+      "input": "Mueve Netflix al 10",
+      "result": {
+        "drafts": [],
+        "commands": [
+          {
+            "intent": "move",
+            "target": "Netflix",
+            "amount": null,
+            "day": 10,
+            "date": null,
+            "month": null
+          }
+        ]
+      }
+    },
+    {
+      "input": "Car insurance 420 yearly in March",
+      "result": {
+        "drafts": [
+          {
+            "draft": {
+              "name": "Car insurance",
+              "description": "Car insurance 420 yearly in March",
+              "amount": 420,
+              "categoryName": "General",
+              "startDate": "2026-10-01",
+              "dueDay": 14,
+              "recurrence": {
+                "frequency": "yearly",
+                "annualMonth": 3
+              }
+            },
+            "missingFields": [],
+            "inferredFields": [
+              "dueDay",
+              "categoryName"
+            ]
+          }
+        ],
+        "commands": []
+      }
+    },
+    {
+      "input": "Gym 35 monthly on the 1st and Spotify 10.99",
+      "result": {
+        "drafts": [
+          {
+            "draft": {
+              "name": "Gym",
+              "description": "Gym 35 monthly on the 1st",
+              "amount": 35,
+              "categoryName": "Deporte",
+              "startDate": "2026-10-01",
+              "dueDay": 1,
+              "recurrence": {
+                "frequency": "monthly"
+              }
+            },
+            "missingFields": [],
+            "inferredFields": []
+          },
+          {
+            "draft": {
+              "name": "Spotify",
+              "description": "Spotify 10.99",
+              "amount": 10.99,
+              "categoryName": "Suscripciones",
+              "startDate": "2026-10-01",
+              "dueDay": 14,
+              "recurrence": {
+                "frequency": "monthly"
+              }
+            },
+            "missingFields": [],
+            "inferredFields": [
+              "frequency",
+              "dueDay"
+            ]
+          }
+        ],
+        "commands": []
+      }
+    },
+    {
+      "input": "Mark rent paid 850",
+      "result": {
+        "drafts": [],
+        "commands": [
+          {
+            "intent": "pay",
+            "target": "Rent",
+            "amount": 850,
+            "day": null,
+            "date": null,
+            "month": null
+          }
+        ]
+      }
+    },
+    {
+      "input": "Skip gym this month",
+      "result": {
+        "drafts": [],
+        "commands": [
+          {
+            "intent": "skip",
+            "target": "Gym",
+            "amount": null,
+            "day": null,
+            "date": null,
+            "month": null
+          }
+        ]
+      }
+    },
+    {
+      "input": "Move Netflix to the 10th",
+      "result": {
+        "drafts": [],
+        "commands": [
+          {
+            "intent": "move",
+            "target": "Netflix",
+            "amount": null,
+            "day": 10,
+            "date": null,
+            "month": null
+          }
+        ]
+      }
+    },
+    {
+      "input": "ITV 54,20 puntual el 18/11",
+      "result": {
+        "drafts": [
+          {
+            "draft": {
+              "name": "ITV",
+              "description": "ITV 54,20 puntual el 18/11",
+              "amount": 54.2,
+              "categoryName": "Vehiculo",
+              "startDate": "2026-11-18",
+              "dueDay": 18,
+              "recurrence": {
+                "frequency": "once"
+              }
+            },
+            "missingFields": [],
+            "inferredFields": []
+          }
+        ],
+        "commands": []
+      }
+    },
+    {
+      "input": "Paga extra 1000 en junio",
+      "result": {
+        "drafts": [
+          {
+            "draft": {
+              "name": "Paga extra",
+              "description": "Paga extra 1000 en junio",
+              "amount": 1000,
+              "categoryName": "General",
+              "startDate": "2026-10-01",
+              "dueDay": 14,
+              "recurrence": {
+                "frequency": "monthly"
+              }
+            },
+            "missingFields": [],
+            "inferredFields": [
+              "frequency",
+              "dueDay",
+              "categoryName"
+            ]
+          }
+        ],
+        "commands": []
+      }
+    }
+  ],
+  "resolvedCommands": [
+    {
+      "input": "Marca la luz pagada 71,20",
+      "resolved": [
+        {
+          "command": {
+            "intent": "pay",
+            "target": "Luz",
+            "amount": 71.2,
+            "day": null,
+            "date": null,
+            "month": null
+          },
+          "templateId": "exp-power",
+          "occurrenceId": "exp-power:2026-10-31",
+          "amount": 71.2,
+          "newDueDate": null,
+          "canMoveSeries": false,
+          "issue": null
+        }
+      ]
+    },
+    {
+      "input": "Salta el gimnasio este mes",
+      "resolved": [
+        {
+          "command": {
+            "intent": "skip",
+            "target": "Gimnasio",
+            "amount": null,
+            "day": null,
+            "date": null,
+            "month": null
+          },
+          "templateId": "exp-gym",
+          "occurrenceId": "exp-gym:2026-10-15",
+          "amount": null,
+          "newDueDate": null,
+          "canMoveSeries": false,
+          "issue": null
+        }
+      ]
+    },
+    {
+      "input": "Mueve Netflix al 10",
+      "resolved": [
+        {
+          "command": {
+            "intent": "move",
+            "target": "Netflix",
+            "amount": null,
+            "day": 10,
+            "date": null,
+            "month": null
+          },
+          "templateId": "exp-netflix",
+          "occurrenceId": "exp-netflix:2026-10-12",
+          "amount": null,
+          "newDueDate": "2026-10-10",
+          "canMoveSeries": true,
+          "issue": null
+        }
+      ]
+    }
+  ]
+}

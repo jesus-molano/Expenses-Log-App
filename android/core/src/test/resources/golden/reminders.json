@@ -1,0 +1,22 @@
+{
+  "today": "2026-10-12",
+  "occurrenceReminders": [
+    {
+      "stage": "before",
+      "occurrenceId": "exp-weekly:2026-10-12",
+      "daysUntilCharge": 1
+    },
+    {
+      "stage": "before",
+      "occurrenceId": "exp-water:2026-10-20",
+      "daysUntilCharge": 8
+    }
+  ],
+  "monthCloseNotice": null,
+  "paydayNotice": {
+    "monthId": "2026-10",
+    "pendingCount": 7,
+    "pendingTotal": 257.4
+  },
+  "attentionCount": 9
+}
