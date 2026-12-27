@@ -6,7 +6,11 @@ import java.net.URI
 
 enum class CommitmentKind { ACTIVE, ENDING, ENDED }
 
-data class CommitmentStatus(val kind: CommitmentKind, val endDate: String, val daysLeft: Int)
+data class CommitmentStatus(
+    val kind: CommitmentKind,
+    val endDate: String,
+    val daysLeft: Int,
+)
 
 object ExpenseDetailsHelper {
     const val NOTES_MAX_LENGTH = 1000
@@ -35,11 +39,17 @@ object ExpenseDetailsHelper {
         }.getOrNull()
     }
 
-    fun isValidCancellationUrlInput(value: String): Boolean =
-        value.trim().isEmpty() || normalizeCancellationUrl(value) != null
+    fun isValidCancellationUrlInput(value: String): Boolean = value.trim().isEmpty() || normalizeCancellationUrl(value) != null
 
-    private fun cleanText(value: String?, maxLength: Int): String? =
-        value?.trim()?.take(maxLength)?.trim()?.takeIf { it.isNotEmpty() }
+    private fun cleanText(
+        value: String?,
+        maxLength: Int,
+    ): String? =
+        value
+            ?.trim()
+            ?.take(maxLength)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
 
     fun sanitize(
         notes: String?,
@@ -59,14 +69,18 @@ object ExpenseDetailsHelper {
         )
     }
 
-    fun commitmentStatus(commitmentEndDate: String?, today: String): CommitmentStatus? {
+    fun commitmentStatus(
+        commitmentEndDate: String?,
+        today: String,
+    ): CommitmentStatus? {
         val endDate = Calendar.normalizeDateOnly(commitmentEndDate) ?: return null
         val daysLeft = Calendar.daysBetween(today, endDate)
-        val kind = when {
-            daysLeft < 0 -> CommitmentKind.ENDED
-            daysLeft <= COMMITMENT_HINT_DAYS -> CommitmentKind.ENDING
-            else -> CommitmentKind.ACTIVE
-        }
+        val kind =
+            when {
+                daysLeft < 0 -> CommitmentKind.ENDED
+                daysLeft <= COMMITMENT_HINT_DAYS -> CommitmentKind.ENDING
+                else -> CommitmentKind.ACTIVE
+            }
         return CommitmentStatus(kind, endDate, daysLeft)
     }
 }

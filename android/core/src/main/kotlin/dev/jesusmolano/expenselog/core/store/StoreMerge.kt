@@ -18,7 +18,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
 
 object StoreMerge {
-    fun <T> latestUpdated(base: T?, incoming: T, updatedAtOf: (T) -> String?): T {
+    fun <T> latestUpdated(
+        base: T?,
+        incoming: T,
+        updatedAtOf: (T) -> String?,
+    ): T {
         if (base == null) return incoming
         val baseStamp = updatedAtOf(base)
         val incStamp = updatedAtOf(incoming)
@@ -60,71 +64,93 @@ object StoreMerge {
         val deleted = mergeDeleted(cloud.deleted, local.deleted)
 
         val mergedSavingsEntries = mergeSavingsEntries(cloud.finance.savingsEntries, local.finance.savingsEntries)
-        val rawMergedContributions = mergeContributions(
-            cloud.finance.monthlySavingsContributions,
-            local.finance.monthlySavingsContributions,
-            deleted.savingsContributions,
-        )
+        val rawMergedContributions =
+            mergeContributions(
+                cloud.finance.monthlySavingsContributions,
+                local.finance.monthlySavingsContributions,
+                deleted.savingsContributions,
+            )
         val finalSavingsEntries =
             if (migrateSavingsToEntries) {
                 StoreNormalization.migrateSavingsEntries(rawMergedContributions, mergedSavingsEntries)
             } else {
                 mergedSavingsEntries
             }
-        val (mergedContributions, finalDeletedSavingsIds) = reconcileDerivedContributions(
-            finalSavingsEntries,
-            rawMergedContributions,
-            deleted.savingsContributions,
-        )
+        val (mergedContributions, finalDeletedSavingsIds) =
+            reconcileDerivedContributions(
+                finalSavingsEntries,
+                rawMergedContributions,
+                deleted.savingsContributions,
+            )
         val finalDeleted = deleted.copy(savingsContributions = finalDeletedSavingsIds)
 
-        val merged = ExpenseStore(
-            schemaVersion = 3,
-            categories = mergeLatestById(cloud.categories, local.categories, finalDeleted.categories, { it.id }, { it.updatedAt }),
-            templates = mergeLatestById(cloud.templates, local.templates, finalDeleted.templates, { it.id }, { it.updatedAt }),
-            overrides = Overrides.dedupeOverrides(cloud.overrides + local.overrides, finalDeleted.overrides),
-            occurrenceRecords = mergeLatestById(cloud.occurrenceRecords, local.occurrenceRecords, finalDeleted.occurrenceRecords, { it.id }, { it.updatedAt }),
-            finance = cloud.finance.copy(
-                incomeEvents = mergeLatestById(cloud.finance.incomeEvents, local.finance.incomeEvents, finalDeleted.incomeEvents, { it.id }, { it.updatedAt }),
-                monthlySalary = mergeMonthlyMap(cloud.finance.monthlySalary, local.finance.monthlySalary) { it.updatedAt }
-                    .filterNot { (monthId, salary) ->
-                        Finance.isSalaryCleared(finalDeleted.monthlySalary, monthId, salary.updatedAt.orEmpty())
-                    },
-                monthlySavingsTargets = mergeMonthlyMap(cloud.finance.monthlySavingsTargets, local.finance.monthlySavingsTargets) { it.updatedAt },
-                monthlySavingsContributions = mergedContributions,
-                savingsEntries = finalSavingsEntries,
-                monthClosures = mergeMonthlyMap(cloud.finance.monthClosures, local.finance.monthClosures) { it.updatedAt },
-                budgetCycle = local.finance.budgetCycle?.let { latestUpdated(cloud.finance.budgetCycle, it) { bc -> bc.updatedAt } }
-                    ?: cloud.finance.budgetCycle,
-                balanceCheckins = mergeMonthlyMap(cloud.finance.balanceCheckins, local.finance.balanceCheckins) { it.updatedAt },
-                balanceAccounts = mergeAccounts(cloud.finance.balanceAccounts, local.finance.balanceAccounts),
-                accountCheckins = mergeMonthlyMap(cloud.finance.accountCheckins, local.finance.accountCheckins) { it.updatedAt },
-                salaryExtraPays = mergeMonthlyMap(cloud.finance.salaryExtraPays, local.finance.salaryExtraPays) { it.updatedAt },
-                salaryReceipts = mergeMonthlyMap(cloud.finance.salaryReceipts, local.finance.salaryReceipts) { it.updatedAt },
-                extras = mergeJsonExtras(cloud.finance.extras, local.finance.extras),
-            ),
-            deleted = finalDeleted,
-            preferences = local.preferences.copy(
-                reminders = local.preferences.reminders?.let {
-                    latestUpdated(cloud.preferences.reminders, it) { r -> r.updatedAt }
-                } ?: cloud.preferences.reminders,
-                extras = mergeJsonExtras(cloud.preferences.extras, local.preferences.extras),
-            ),
-            extras = mergeJsonExtras(cloud.extras, local.extras),
-        )
+        val merged =
+            ExpenseStore(
+                schemaVersion = 3,
+                categories = mergeLatestById(cloud.categories, local.categories, finalDeleted.categories, { it.id }, { it.updatedAt }),
+                templates = mergeLatestById(cloud.templates, local.templates, finalDeleted.templates, { it.id }, { it.updatedAt }),
+                overrides = Overrides.dedupeOverrides(cloud.overrides + local.overrides, finalDeleted.overrides),
+                occurrenceRecords =
+                    mergeLatestById(cloud.occurrenceRecords, local.occurrenceRecords, finalDeleted.occurrenceRecords, {
+                        it.id
+                    }, { it.updatedAt }),
+                finance =
+                    cloud.finance.copy(
+                        incomeEvents =
+                            mergeLatestById(cloud.finance.incomeEvents, local.finance.incomeEvents, finalDeleted.incomeEvents, {
+                                it.id
+                            }, { it.updatedAt }),
+                        monthlySalary =
+                            mergeMonthlyMap(cloud.finance.monthlySalary, local.finance.monthlySalary) { it.updatedAt }
+                                .filterNot { (monthId, salary) ->
+                                    Finance.isSalaryCleared(finalDeleted.monthlySalary, monthId, salary.updatedAt.orEmpty())
+                                },
+                        monthlySavingsTargets =
+                            mergeMonthlyMap(
+                                cloud.finance.monthlySavingsTargets,
+                                local.finance.monthlySavingsTargets,
+                            ) { it.updatedAt },
+                        monthlySavingsContributions = mergedContributions,
+                        savingsEntries = finalSavingsEntries,
+                        monthClosures = mergeMonthlyMap(cloud.finance.monthClosures, local.finance.monthClosures) { it.updatedAt },
+                        budgetCycle =
+                            local.finance.budgetCycle?.let { latestUpdated(cloud.finance.budgetCycle, it) { bc -> bc.updatedAt } }
+                                ?: cloud.finance.budgetCycle,
+                        balanceCheckins = mergeMonthlyMap(cloud.finance.balanceCheckins, local.finance.balanceCheckins) { it.updatedAt },
+                        balanceAccounts = mergeAccounts(cloud.finance.balanceAccounts, local.finance.balanceAccounts),
+                        accountCheckins = mergeMonthlyMap(cloud.finance.accountCheckins, local.finance.accountCheckins) { it.updatedAt },
+                        salaryExtraPays = mergeMonthlyMap(cloud.finance.salaryExtraPays, local.finance.salaryExtraPays) { it.updatedAt },
+                        salaryReceipts = mergeMonthlyMap(cloud.finance.salaryReceipts, local.finance.salaryReceipts) { it.updatedAt },
+                        extras = mergeJsonExtras(cloud.finance.extras, local.finance.extras),
+                    ),
+                deleted = finalDeleted,
+                preferences =
+                    local.preferences.copy(
+                        reminders =
+                            local.preferences.reminders?.let {
+                                latestUpdated(cloud.preferences.reminders, it) { r -> r.updatedAt }
+                            } ?: cloud.preferences.reminders,
+                        extras = mergeJsonExtras(cloud.preferences.extras, local.preferences.extras),
+                    ),
+                extras = mergeJsonExtras(cloud.extras, local.extras),
+            )
         return merged
     }
 
-    private fun mergeDeleted(cloud: DeletedIds, local: DeletedIds): DeletedIds = DeletedIds(
-        categories = (cloud.categories + local.categories).distinct(),
-        templates = (cloud.templates + local.templates).distinct(),
-        overrides = (cloud.overrides + local.overrides).distinct(),
-        incomeEvents = (cloud.incomeEvents + local.incomeEvents).distinct(),
-        occurrenceRecords = (cloud.occurrenceRecords + local.occurrenceRecords).distinct(),
-        savingsContributions = (cloud.savingsContributions + local.savingsContributions).distinct(),
-        monthlySalary = (cloud.monthlySalary + local.monthlySalary).distinct(),
-        extras = mergeJsonExtras(cloud.extras, local.extras),
-    )
+    private fun mergeDeleted(
+        cloud: DeletedIds,
+        local: DeletedIds,
+    ): DeletedIds =
+        DeletedIds(
+            categories = (cloud.categories + local.categories).distinct(),
+            templates = (cloud.templates + local.templates).distinct(),
+            overrides = (cloud.overrides + local.overrides).distinct(),
+            incomeEvents = (cloud.incomeEvents + local.incomeEvents).distinct(),
+            occurrenceRecords = (cloud.occurrenceRecords + local.occurrenceRecords).distinct(),
+            savingsContributions = (cloud.savingsContributions + local.savingsContributions).distinct(),
+            monthlySalary = (cloud.monthlySalary + local.monthlySalary).distinct(),
+            extras = mergeJsonExtras(cloud.extras, local.extras),
+        )
 
     private fun <T> mergeMonthlyMap(
         cloud: Map<String, T>,
@@ -172,16 +198,17 @@ object StoreMerge {
                 val id = existing?.id ?: "saving:$monthId"
                 val latestDate = active.maxByOrNull { it.date }?.date ?: maxEntryUpdatedAt.take(10)
                 val createdAt = existing?.createdAt ?: active.minOf { it.createdAt }
-                nextContributions[monthId] = MonthlySavingsContribution(
-                    id = id,
-                    userId = existing?.userId ?: "demo",
-                    monthId = monthId,
-                    amount = total,
-                    transferredAt = latestDate,
-                    source = "manual",
-                    createdAt = createdAt,
-                    updatedAt = maxEntryUpdatedAt,
-                )
+                nextContributions[monthId] =
+                    MonthlySavingsContribution(
+                        id = id,
+                        userId = existing?.userId ?: "demo",
+                        monthId = monthId,
+                        amount = total,
+                        transferredAt = latestDate,
+                        source = "manual",
+                        createdAt = createdAt,
+                        updatedAt = maxEntryUpdatedAt,
+                    )
                 nextDeletedIds.remove(id)
             } else {
                 nextContributions.remove(monthId)
@@ -198,17 +225,25 @@ object StoreMerge {
         val result = LinkedHashMap<String, BalanceAccount>(cloud)
         for ((id, account) in local) {
             val existing = result[id]
-            result[id] = when {
-                existing != null && (existing.deletedAt != null) != (account.deletedAt != null) ->
-                    if (existing.deletedAt != null) existing else account
-                else -> latestUpdated(existing, account) { it.updatedAt }
-            }
+            result[id] =
+                when {
+                    existing != null && (existing.deletedAt != null) != (account.deletedAt != null) -> {
+                        if (existing.deletedAt != null) existing else account
+                    }
+
+                    else -> {
+                        latestUpdated(existing, account) { it.updatedAt }
+                    }
+                }
         }
         return result
     }
 
     /** Misma regla que `mergeUnknownEntries` de TS: mapas por `updatedAt`, listas de strings por unión, escalares gana local. */
-    fun mergeJsonExtras(cloud: JsonObject, local: JsonObject): JsonObject {
+    fun mergeJsonExtras(
+        cloud: JsonObject,
+        local: JsonObject,
+    ): JsonObject {
         if (cloud.isEmpty()) return local
         if (local.isEmpty()) return cloud
         return buildJsonObject {
@@ -218,23 +253,31 @@ object StoreMerge {
                 put(
                     k,
                     when {
-                        existing is JsonObject && value is JsonObject -> buildJsonObject {
-                            for ((ek, ev) in existing) put(ek, ev)
-                            for ((lk, lv) in value) {
-                                val prev = existing[lk]
-                                val prevStamp = (prev as? JsonObject)?.get("updatedAt")?.jsonPrimitive?.contentOrNull
-                                val nextStamp = (lv as? JsonObject)?.get("updatedAt")?.jsonPrimitive?.contentOrNull
-                                put(lk, latestUpdated(prev, lv) { if (it === prev) prevStamp else nextStamp })
+                        existing is JsonObject && value is JsonObject -> {
+                            buildJsonObject {
+                                for ((ek, ev) in existing) put(ek, ev)
+                                for ((lk, lv) in value) {
+                                    val prev = existing[lk]
+                                    val prevStamp = (prev as? JsonObject)?.get("updatedAt")?.jsonPrimitive?.contentOrNull
+                                    val nextStamp = (lv as? JsonObject)?.get("updatedAt")?.jsonPrimitive?.contentOrNull
+                                    put(lk, latestUpdated(prev, lv) { if (it === prev) prevStamp else nextStamp })
+                                }
                             }
                         }
+
                         existing is JsonArray && value is JsonArray &&
                             existing.all { it is JsonPrimitive && it.isString } &&
-                            value.all { it is JsonPrimitive && it.isString } -> buildJsonArray {
-                            (existing.map { it.jsonPrimitive.content } + value.map { it.jsonPrimitive.content })
-                                .distinct()
-                                .forEach { add(JsonPrimitive(it)) }
+                            value.all { it is JsonPrimitive && it.isString } -> {
+                            buildJsonArray {
+                                (existing.map { it.jsonPrimitive.content } + value.map { it.jsonPrimitive.content })
+                                    .distinct()
+                                    .forEach { add(JsonPrimitive(it)) }
+                            }
                         }
-                        else -> value
+
+                        else -> {
+                            value
+                        }
                     },
                 )
             }

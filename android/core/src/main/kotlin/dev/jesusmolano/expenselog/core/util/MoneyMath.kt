@@ -7,14 +7,11 @@ import kotlin.math.floor
  * `kotlin.math.round`, para mantener paridad exacta en importes monetarios.
  */
 object MoneyMath {
-    fun jsRound(value: Double): Double =
-        if (!value.isFinite()) value else floor(value + 0.5)
+    fun jsRound(value: Double): Double = if (!value.isFinite()) value else floor(value + 0.5)
 
-    fun roundCents(value: Double): Double =
-        if (!value.isFinite()) value else floor(value * 100.0 + 0.5) / 100.0
+    fun roundCents(value: Double): Double = if (!value.isFinite()) value else floor(value * 100.0 + 0.5) / 100.0
 
-    fun roundTenths(value: Double): Double =
-        if (!value.isFinite()) value else floor(value * 10.0 + 0.5) / 10.0
+    fun roundTenths(value: Double): Double = if (!value.isFinite()) value else floor(value * 10.0 + 0.5) / 10.0
 
     fun parseMoneyInput(value: String): Double? {
         var clean = value.trim().replace(Regex("[\\s\\u00A0€]"), "")
@@ -34,13 +31,20 @@ object MoneyMath {
         return if (match.groupValues[1].isNotEmpty() && amount != 0.0) -amount else amount
     }
 
-    fun isValidMoneyInput(value: String, allowZero: Boolean = false, allowNegative: Boolean = false): Boolean {
+    fun isValidMoneyInput(
+        value: String,
+        allowZero: Boolean = false,
+        allowNegative: Boolean = false,
+    ): Boolean {
         if (allowNegative) return parseSignedMoneyInput(value) != null
         val amount = parseMoneyInput(value) ?: return false
         return if (allowZero) amount >= 0.0 else amount > 0.0
     }
 
-    fun formatInput(value: Double, english: Boolean = false): String {
+    fun formatInput(
+        value: Double,
+        english: Boolean = false,
+    ): String {
         val rounded = roundCents(value)
         val longVal = rounded.toLong()
         val raw =
@@ -52,7 +56,10 @@ object MoneyMath {
         return if (english) raw else raw.replace('.', ',')
     }
 
-    fun formatEur(amount: Double, signed: Boolean = false): String {
+    fun formatEur(
+        amount: Double,
+        signed: Boolean = false,
+    ): String {
         val symbols =
             java.text.DecimalFormatSymbols(java.util.Locale.forLanguageTag("es-ES")).apply {
                 decimalSeparator = ','
@@ -98,7 +105,10 @@ object MoneyMath {
         return "${parts[0]}.${parts[1]}"
     }
 
-    private fun isGroupedInteger(value: String, separator: Char): Boolean {
+    private fun isGroupedInteger(
+        value: String,
+        separator: Char,
+    ): Boolean {
         if (!value.contains(separator)) return Regex("^\\d+$").matches(value)
         val groups = value.split(separator)
         return Regex("^[1-9]\\d{0,2}$").matches(groups.first()) &&

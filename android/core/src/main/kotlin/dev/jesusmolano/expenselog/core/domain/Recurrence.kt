@@ -17,9 +17,9 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.dmfs.rfc5545.DateTime
 import org.dmfs.rfc5545.recur.Freq
-import org.dmfs.rfc5545.recur.RecurrenceRule as RfcRecurrenceRule
 import java.time.LocalDate
 import java.time.YearMonth
+import org.dmfs.rfc5545.recur.RecurrenceRule as RfcRecurrenceRule
 
 data class ScheduleSpec(
     val startDate: String,
@@ -29,8 +29,7 @@ data class ScheduleSpec(
     val pauses: List<ExpensePause>? = null,
 )
 
-fun ExpenseTemplate.toScheduleSpec(): ScheduleSpec =
-    ScheduleSpec(startDate, endDate, dueDay, recurrence, pauses)
+fun ExpenseTemplate.toScheduleSpec(): ScheduleSpec = ScheduleSpec(startDate, endDate, dueDay, recurrence, pauses)
 
 fun DraftExpense.toScheduleSpec(defaultStartDate: String): ScheduleSpec =
     ScheduleSpec(Calendar.normalizeDateOnly(startDate) ?: defaultStartDate, endDate, dueDay, recurrence, null)
@@ -38,23 +37,43 @@ fun DraftExpense.toScheduleSpec(defaultStartDate: String): ScheduleSpec =
 object Recurrence {
     private const val MAX_RRULE_DATES = 1000
 
-    private fun nextDate(date: LocalDate, rule: RecurrenceRule): LocalDate {
+    private fun nextDate(
+        date: LocalDate,
+        rule: RecurrenceRule,
+    ): LocalDate {
         val interval = maxOf(rule.interval ?: 1, 1).toLong()
         return when (rule.frequency) {
-            RecurrenceFrequency.MONTHLY -> date.plusMonths(interval)
-            RecurrenceFrequency.QUARTERLY -> date.plusMonths(interval * 3)
-            RecurrenceFrequency.YEARLY -> date.plusYears(interval)
-            RecurrenceFrequency.CUSTOM -> when (rule.unit ?: CustomRecurrenceUnit.MONTH) {
-                CustomRecurrenceUnit.DAY -> date.plusDays(interval)
-                CustomRecurrenceUnit.WEEK -> date.plusWeeks(interval)
-                CustomRecurrenceUnit.YEAR -> date.plusYears(interval)
-                CustomRecurrenceUnit.MONTH -> date.plusMonths(interval)
+            RecurrenceFrequency.MONTHLY -> {
+                date.plusMonths(interval)
             }
-            else -> date.plusMonths(1)
+
+            RecurrenceFrequency.QUARTERLY -> {
+                date.plusMonths(interval * 3)
+            }
+
+            RecurrenceFrequency.YEARLY -> {
+                date.plusYears(interval)
+            }
+
+            RecurrenceFrequency.CUSTOM -> {
+                when (rule.unit ?: CustomRecurrenceUnit.MONTH) {
+                    CustomRecurrenceUnit.DAY -> date.plusDays(interval)
+                    CustomRecurrenceUnit.WEEK -> date.plusWeeks(interval)
+                    CustomRecurrenceUnit.YEAR -> date.plusYears(interval)
+                    CustomRecurrenceUnit.MONTH -> date.plusMonths(interval)
+                }
+            }
+
+            else -> {
+                date.plusMonths(1)
+            }
         }
     }
 
-    private fun dateForRule(date: LocalDate, spec: ScheduleSpec): LocalDate {
+    private fun dateForRule(
+        date: LocalDate,
+        spec: ScheduleSpec,
+    ): LocalDate {
         val rule = spec.recurrence
         if (rule.frequency == RecurrenceFrequency.ONCE) return date
         if (rule.frequency == RecurrenceFrequency.CUSTOM &&
@@ -65,8 +84,15 @@ object Recurrence {
         return Calendar.buildDateWithDay(date, spec.dueDay)
     }
 
-    private fun rruleDates(spec: ScheduleSpec, from: LocalDate, to: LocalDate): List<String> {
-        val raw = spec.recurrence.rrule?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+    private fun rruleDates(
+        spec: ScheduleSpec,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<String> {
+        val raw =
+            spec.recurrence.rrule
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() } ?: return emptyList()
         return runCatching {
             val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
             var dtStartDate = Calendar.parseDateOrNull(spec.startDate) ?: from
@@ -84,8 +110,14 @@ object Recurrence {
                             }
                         }
                     }
-                    line.startsWith("RRULE:", ignoreCase = true) -> ruleLine = line.substringAfter(":")
-                    line.startsWith("FREQ=", ignoreCase = true) -> ruleLine = line
+
+                    line.startsWith("RRULE:", ignoreCase = true) -> {
+                        ruleLine = line.substringAfter(":")
+                    }
+
+                    line.startsWith("FREQ=", ignoreCase = true) -> {
+                        ruleLine = line
+                    }
                 }
             }
             val rruleBody = ruleLine ?: return emptyList()
@@ -118,7 +150,11 @@ object Recurrence {
         }.getOrDefault(emptyList())
     }
 
-    private fun annualTemplateDates(spec: ScheduleSpec, from: LocalDate, to: LocalDate): List<String> {
+    private fun annualTemplateDates(
+        spec: ScheduleSpec,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<String> {
         val start = Calendar.parseDate(spec.startDate)
         val annualMonth = (spec.recurrence.annualMonth ?: start.monthValue).coerceIn(1, 12)
         val dates = mutableListOf<String>()
@@ -131,16 +167,27 @@ object Recurrence {
         return dates
     }
 
-    fun generateTemplateDates(spec: ScheduleSpec, fromDate: String, toDate: String): List<String> {
+    fun generateTemplateDates(
+        spec: ScheduleSpec,
+        fromDate: String,
+        toDate: String,
+    ): List<String> {
         val scheduled = scheduledTemplateDates(spec, fromDate, toDate)
         val pauses = spec.pauses
         return if (pauses.isNullOrEmpty()) scheduled else scheduled.filter { !isPausedOn(pauses, it) }
     }
 
-    fun generateTemplateDates(template: ExpenseTemplate, fromDate: String, toDate: String): List<String> =
-        generateTemplateDates(template.toScheduleSpec(), fromDate, toDate)
+    fun generateTemplateDates(
+        template: ExpenseTemplate,
+        fromDate: String,
+        toDate: String,
+    ): List<String> = generateTemplateDates(template.toScheduleSpec(), fromDate, toDate)
 
-    private fun scheduledTemplateDates(spec: ScheduleSpec, fromDate: String, toDate: String): List<String> {
+    private fun scheduledTemplateDates(
+        spec: ScheduleSpec,
+        fromDate: String,
+        toDate: String,
+    ): List<String> {
         if (!Calendar.isValidDateOnly(spec.startDate)) return emptyList()
         if (spec.endDate != null && !Calendar.isValidDateOnly(spec.endDate)) return emptyList()
 
@@ -153,10 +200,18 @@ object Recurrence {
         if (to.isBefore(from) || to.isBefore(start)) return emptyList()
 
         return when (spec.recurrence.frequency) {
-            RecurrenceFrequency.ONCE ->
+            RecurrenceFrequency.ONCE -> {
                 if (!start.isBefore(from) && !start.isAfter(to)) listOf(start.toString()) else emptyList()
-            RecurrenceFrequency.RRULE -> rruleDates(spec, from, to)
-            RecurrenceFrequency.YEARLY -> annualTemplateDates(spec, from, to)
+            }
+
+            RecurrenceFrequency.RRULE -> {
+                rruleDates(spec, from, to)
+            }
+
+            RecurrenceFrequency.YEARLY -> {
+                annualTemplateDates(spec, from, to)
+            }
+
             else -> {
                 val dates = mutableListOf<String>()
                 var cursor = dateForRule(start, spec)
@@ -181,10 +236,12 @@ object Recurrence {
         return generateTemplateDates(spec, spec.startDate, horizon).firstOrNull()
     }
 
-    fun firstOccurrenceDate(template: ExpenseTemplate): String? =
-        firstOccurrenceDate(template.toScheduleSpec())
+    fun firstOccurrenceDate(template: ExpenseTemplate): String? = firstOccurrenceDate(template.toScheduleSpec())
 
-    fun passedChargeThisMonth(spec: ScheduleSpec, today: String): String? {
+    fun passedChargeThisMonth(
+        spec: ScheduleSpec,
+        today: String,
+    ): String? {
         val monthStart = "${today.take(7)}-01"
         if (today <= monthStart) return null
         val effectiveStart = Calendar.normalizeDateOnly(spec.startDate) ?: monthStart
@@ -192,10 +249,15 @@ object Recurrence {
         return generateTemplateDates(spec.copy(startDate = effectiveStart), monthStart, yesterday).firstOrNull()
     }
 
-    fun firstChargeAlreadyPassed(draft: DraftExpense, today: String): Boolean =
-        passedChargeThisMonth(draft.toScheduleSpec("${today.take(7)}-01"), today) != null
+    fun firstChargeAlreadyPassed(
+        draft: DraftExpense,
+        today: String,
+    ): Boolean = passedChargeThisMonth(draft.toScheduleSpec("${today.take(7)}-01"), today) != null
 
-    fun previousMonthsChargeDates(spec: ScheduleSpec, today: String): List<String> {
+    fun previousMonthsChargeDates(
+        spec: ScheduleSpec,
+        today: String,
+    ): List<String> {
         val startDate = Calendar.normalizeDateOnly(spec.startDate) ?: return emptyList()
         val monthStart = "${today.take(7)}-01"
         if (startDate >= monthStart) return emptyList()
@@ -203,20 +265,30 @@ object Recurrence {
         return generateTemplateDates(spec.copy(startDate = startDate), startDate, previousMonthEnd)
     }
 
-    fun isPausedOn(pauses: List<ExpensePause>?, date: String): Boolean =
-        pauses.orEmpty().any { it.from <= date && (it.to == null || date <= it.to) }
+    fun isPausedOn(
+        pauses: List<ExpensePause>?,
+        date: String,
+    ): Boolean = pauses.orEmpty().any { it.from <= date && (it.to == null || date <= it.to) }
 
-    fun currentOrNextPause(pauses: List<ExpensePause>?, today: String): Pair<ExpensePause, Boolean>? {
+    fun currentOrNextPause(
+        pauses: List<ExpensePause>?,
+        today: String,
+    ): Pair<ExpensePause, Boolean>? {
         val sorted = pauses.orEmpty().sortedBy { it.from }
         sorted.firstOrNull { isPausedOn(listOf(it), today) }?.let { return it to true }
         sorted.firstOrNull { it.from > today }?.let { return it to false }
         return null
     }
 
-    fun withPause(pauses: List<ExpensePause>?, pause: ExpensePause): List<ExpensePause> =
-        (pauses.orEmpty().filter { it.from != pause.from } + pause).sortedBy { it.from }
+    fun withPause(
+        pauses: List<ExpensePause>?,
+        pause: ExpensePause,
+    ): List<ExpensePause> = (pauses.orEmpty().filter { it.from != pause.from } + pause).sortedBy { it.from }
 
-    fun resumePausesOn(pauses: List<ExpensePause>?, today: String): List<ExpensePause> {
+    fun resumePausesOn(
+        pauses: List<ExpensePause>?,
+        today: String,
+    ): List<ExpensePause> {
         val yesterday = Calendar.parseDate(today).minusDays(1).toString()
         return pauses.orEmpty().flatMap { pause ->
             if (!isPausedOn(listOf(pause), today)) {
@@ -229,10 +301,16 @@ object Recurrence {
         }
     }
 
-    fun templateAmountOn(template: ExpenseTemplate, date: String): Double =
-        templateAmountOn(template.amount, template.amountChanges, date)
+    fun templateAmountOn(
+        template: ExpenseTemplate,
+        date: String,
+    ): Double = templateAmountOn(template.amount, template.amountChanges, date)
 
-    fun templateAmountOn(baseAmount: Double, changes: List<ExpenseAmountChange>?, date: String): Double {
+    fun templateAmountOn(
+        baseAmount: Double,
+        changes: List<ExpenseAmountChange>?,
+        date: String,
+    ): Double {
         var amount = baseAmount
         var effectiveFrom = ""
         for (change in changes.orEmpty()) {
@@ -247,8 +325,7 @@ object Recurrence {
     fun withAmountChange(
         changes: List<ExpenseAmountChange>?,
         change: ExpenseAmountChange,
-    ): List<ExpenseAmountChange> =
-        (changes.orEmpty().filter { it.from != change.from } + change).sortedBy { it.from }
+    ): List<ExpenseAmountChange> = (changes.orEmpty().filter { it.from != change.from } + change).sortedBy { it.from }
 
     fun normalizeAmountChanges(array: JsonArray?): List<ExpenseAmountChange>? {
         if (array == null) return null
@@ -282,7 +359,13 @@ object Recurrence {
     }
 
     private fun kotlinx.serialization.json.JsonPrimitive.contentOrNull(): String? =
-        if (isString) content else if (content == "null") null else content
+        if (isString) {
+            content
+        } else if (content == "null") {
+            null
+        } else {
+            content
+        }
 
     fun generateOccurrences(
         templates: List<ExpenseTemplate>,
@@ -301,11 +384,12 @@ object Recurrence {
                     val dueDate = override?.dueDate ?: date
                     val estimate = Calendar.estimateChargeDate(dueDate, language)
                     val defaultSortOrder = templateIndex * 1024
-                    val effectiveTemplate = template.copy(
-                        name = override?.name ?: template.name,
-                        amount = override?.amount ?: templateAmountOn(template, date),
-                        categoryId = override?.categoryId ?: template.categoryId,
-                    )
+                    val effectiveTemplate =
+                        template.copy(
+                            name = override?.name ?: template.name,
+                            amount = override?.amount ?: templateAmountOn(template, date),
+                            categoryId = override?.categoryId ?: template.categoryId,
+                        )
                     ExpenseOccurrence(
                         id = "${template.id}:$date",
                         template = effectiveTemplate,
@@ -318,27 +402,65 @@ object Recurrence {
                         override = override,
                     )
                 }
-            }
-            .sortedBy { it.dueDate }
+            }.sortedBy { it.dueDate }
     }
 
-    fun recurrenceLabel(rule: RecurrenceRule): String = when (rule.frequency) {
-        RecurrenceFrequency.ONCE -> "Puntual"
-        RecurrenceFrequency.MONTHLY -> "Mensual"
-        RecurrenceFrequency.QUARTERLY -> "Trimestral"
-        RecurrenceFrequency.YEARLY -> "Anual"
-        RecurrenceFrequency.RRULE -> "Personalizada"
-        RecurrenceFrequency.CUSTOM -> {
-            val interval = maxOf(rule.interval ?: 1, 1)
-            val unit = rule.unit ?: CustomRecurrenceUnit.MONTH
-            when (unit) {
-                CustomRecurrenceUnit.DAY -> if (interval == 1) "Diario" else "Cada $interval días"
-                CustomRecurrenceUnit.WEEK -> if (interval == 1) "Semanal" else if (interval == 2) "Quincenal" else "Cada $interval semanas"
-                CustomRecurrenceUnit.MONTH -> if (interval == 1) "Mensual" else if (interval == 2) "Bimestral" else "Cada $interval meses"
-                CustomRecurrenceUnit.YEAR -> if (interval == 1) "Anual" else "Cada $interval años"
+    fun recurrenceLabel(rule: RecurrenceRule): String =
+        when (rule.frequency) {
+            RecurrenceFrequency.ONCE -> {
+                "Puntual"
+            }
+
+            RecurrenceFrequency.MONTHLY -> {
+                "Mensual"
+            }
+
+            RecurrenceFrequency.QUARTERLY -> {
+                "Trimestral"
+            }
+
+            RecurrenceFrequency.YEARLY -> {
+                "Anual"
+            }
+
+            RecurrenceFrequency.RRULE -> {
+                "Personalizada"
+            }
+
+            RecurrenceFrequency.CUSTOM -> {
+                val interval = maxOf(rule.interval ?: 1, 1)
+                val unit = rule.unit ?: CustomRecurrenceUnit.MONTH
+                when (unit) {
+                    CustomRecurrenceUnit.DAY -> {
+                        if (interval == 1) "Diario" else "Cada $interval días"
+                    }
+
+                    CustomRecurrenceUnit.WEEK -> {
+                        if (interval == 1) {
+                            "Semanal"
+                        } else if (interval == 2) {
+                            "Quincenal"
+                        } else {
+                            "Cada $interval semanas"
+                        }
+                    }
+
+                    CustomRecurrenceUnit.MONTH -> {
+                        if (interval == 1) {
+                            "Mensual"
+                        } else if (interval == 2) {
+                            "Bimestral"
+                        } else {
+                            "Cada $interval meses"
+                        }
+                    }
+
+                    CustomRecurrenceUnit.YEAR -> {
+                        if (interval == 1) "Anual" else "Cada $interval años"
+                    }
+                }
             }
         }
-    }
 
     fun monthEnd(monthId: String): String {
         val ym = YearMonth.parse(monthId.take(7))

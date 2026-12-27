@@ -6,7 +6,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 enum class BankHolidayKind { NATIONAL, EASTER, TARGET }
 
-enum class BankHolidayKey(val wire: String) {
+enum class BankHolidayKey(
+    val wire: String,
+) {
     NEW_YEAR("newYear"),
     EPIPHANY("epiphany"),
     HOLY_THURSDAY("holyThursday"),
@@ -22,31 +24,42 @@ enum class BankHolidayKey(val wire: String) {
     BOXING_DAY("boxingDay"),
 }
 
-data class BankHoliday(val date: String, val key: BankHolidayKey, val kind: BankHolidayKind)
+data class BankHoliday(
+    val date: String,
+    val key: BankHolidayKey,
+    val kind: BankHolidayKind,
+)
 
 object Holidays {
     const val MAX_CHARGE_DELAY_DAYS = 5
 
-    private data class FixedHoliday(val month: Int, val day: Int, val key: BankHolidayKey, val kind: BankHolidayKind)
-
-    private val fixedHolidays = listOf(
-        FixedHoliday(1, 1, BankHolidayKey.NEW_YEAR, BankHolidayKind.NATIONAL),
-        FixedHoliday(1, 6, BankHolidayKey.EPIPHANY, BankHolidayKind.NATIONAL),
-        FixedHoliday(5, 1, BankHolidayKey.LABOUR_DAY, BankHolidayKind.NATIONAL),
-        FixedHoliday(8, 15, BankHolidayKey.ASSUMPTION, BankHolidayKind.NATIONAL),
-        FixedHoliday(10, 12, BankHolidayKey.NATIONAL_DAY, BankHolidayKind.NATIONAL),
-        FixedHoliday(11, 1, BankHolidayKey.ALL_SAINTS, BankHolidayKind.NATIONAL),
-        FixedHoliday(12, 6, BankHolidayKey.CONSTITUTION, BankHolidayKind.NATIONAL),
-        FixedHoliday(12, 8, BankHolidayKey.IMMACULATE_CONCEPTION, BankHolidayKind.NATIONAL),
-        FixedHoliday(12, 25, BankHolidayKey.CHRISTMAS, BankHolidayKind.NATIONAL),
-        FixedHoliday(12, 26, BankHolidayKey.BOXING_DAY, BankHolidayKind.TARGET),
+    private data class FixedHoliday(
+        val month: Int,
+        val day: Int,
+        val key: BankHolidayKey,
+        val kind: BankHolidayKind,
     )
 
-    private val easterOffsets = listOf(
-        Triple(-3L, BankHolidayKey.HOLY_THURSDAY, BankHolidayKind.EASTER),
-        Triple(-2L, BankHolidayKey.GOOD_FRIDAY, BankHolidayKind.NATIONAL),
-        Triple(1L, BankHolidayKey.EASTER_MONDAY, BankHolidayKind.TARGET),
-    )
+    private val fixedHolidays =
+        listOf(
+            FixedHoliday(1, 1, BankHolidayKey.NEW_YEAR, BankHolidayKind.NATIONAL),
+            FixedHoliday(1, 6, BankHolidayKey.EPIPHANY, BankHolidayKind.NATIONAL),
+            FixedHoliday(5, 1, BankHolidayKey.LABOUR_DAY, BankHolidayKind.NATIONAL),
+            FixedHoliday(8, 15, BankHolidayKey.ASSUMPTION, BankHolidayKind.NATIONAL),
+            FixedHoliday(10, 12, BankHolidayKey.NATIONAL_DAY, BankHolidayKind.NATIONAL),
+            FixedHoliday(11, 1, BankHolidayKey.ALL_SAINTS, BankHolidayKind.NATIONAL),
+            FixedHoliday(12, 6, BankHolidayKey.CONSTITUTION, BankHolidayKind.NATIONAL),
+            FixedHoliday(12, 8, BankHolidayKey.IMMACULATE_CONCEPTION, BankHolidayKind.NATIONAL),
+            FixedHoliday(12, 25, BankHolidayKey.CHRISTMAS, BankHolidayKind.NATIONAL),
+            FixedHoliday(12, 26, BankHolidayKey.BOXING_DAY, BankHolidayKind.TARGET),
+        )
+
+    private val easterOffsets =
+        listOf(
+            Triple(-3L, BankHolidayKey.HOLY_THURSDAY, BankHolidayKind.EASTER),
+            Triple(-2L, BankHolidayKey.GOOD_FRIDAY, BankHolidayKind.NATIONAL),
+            Triple(1L, BankHolidayKey.EASTER_MONDAY, BankHolidayKind.TARGET),
+        )
 
     private val cache = ConcurrentHashMap<Int, List<BankHoliday>>()
 
@@ -69,16 +82,19 @@ object Holidays {
         return LocalDate.of(year, month, day).toString()
     }
 
-    fun spanishBankHolidays(year: Int): List<BankHoliday> = cache.getOrPut(year) {
-        val easter = LocalDate.parse(easterSunday(year))
-        val fixed = fixedHolidays.map {
-            BankHoliday(LocalDate.of(year, it.month, it.day).toString(), it.key, it.kind)
+    fun spanishBankHolidays(year: Int): List<BankHoliday> =
+        cache.getOrPut(year) {
+            val easter = LocalDate.parse(easterSunday(year))
+            val fixed =
+                fixedHolidays.map {
+                    BankHoliday(LocalDate.of(year, it.month, it.day).toString(), it.key, it.kind)
+                }
+            val movable =
+                easterOffsets.map { (offset, key, kind) ->
+                    BankHoliday(easter.plusDays(offset).toString(), key, kind)
+                }
+            (fixed + movable).sortedBy { it.date }
         }
-        val movable = easterOffsets.map { (offset, key, kind) ->
-            BankHoliday(easter.plusDays(offset).toString(), key, kind)
-        }
-        (fixed + movable).sortedBy { it.date }
-    }
 
     fun bankHolidayOn(date: String): BankHoliday? {
         val year = date.take(4).toIntOrNull() ?: return null

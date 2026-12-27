@@ -19,9 +19,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF11110F)),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFF11110F)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

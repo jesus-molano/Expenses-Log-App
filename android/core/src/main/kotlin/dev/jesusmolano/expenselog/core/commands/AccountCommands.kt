@@ -23,13 +23,14 @@ object AccountCommands {
             return store
         }
         val stamp = IsoTimestamps.format(now)
-        val account = BalanceAccount(
-            name = cleanName(name),
-            role = role,
-            order = BalanceAccounts.nextOrder(store.finance),
-            createdAt = stamp,
-            updatedAt = stamp,
-        )
+        val account =
+            BalanceAccount(
+                name = cleanName(name),
+                role = role,
+                order = BalanceAccounts.nextOrder(store.finance),
+                createdAt = stamp,
+                updatedAt = stamp,
+            )
         return store.copy(finance = store.finance.copy(balanceAccounts = store.finance.balanceAccounts + (id to account)))
     }
 
@@ -50,26 +51,32 @@ object AccountCommands {
         return store.copy(finance = store.finance.copy(balanceAccounts = store.finance.balanceAccounts + (accountId to updated)))
     }
 
-    fun deleteAccount(store: ExpenseStore, accountId: String, now: Instant = Instant.now()): ExpenseStore {
+    fun deleteAccount(
+        store: ExpenseStore,
+        accountId: String,
+        now: Instant = Instant.now(),
+    ): ExpenseStore {
         val current = BalanceAccounts.storedBalanceAccount(store.finance, accountId) ?: return store
         if (current.deletedAt != null) return store
         val stamp = IsoTimestamps.after(current.updatedAt.ifEmpty { null }, now)
         val deletedAcc = current.copy(createdAt = current.createdAt.ifEmpty { stamp }, deletedAt = stamp, updatedAt = stamp)
         val nextAccounts = store.finance.balanceAccounts + (accountId to deletedAcc)
         return if (accountId == BalanceAccounts.PRIMARY_ACCOUNT_ID) {
-            val nextCheckins = store.finance.balanceCheckins.mapValues { (_, c) ->
-                if (c.deletedAt != null) c else IsoTimestamps.after(c.updatedAt, now).let { c.copy(deletedAt = it, updatedAt = it) }
-            }
+            val nextCheckins =
+                store.finance.balanceCheckins.mapValues { (_, c) ->
+                    if (c.deletedAt != null) c else IsoTimestamps.after(c.updatedAt, now).let { c.copy(deletedAt = it, updatedAt = it) }
+                }
             store.copy(finance = store.finance.copy(balanceAccounts = nextAccounts, balanceCheckins = nextCheckins))
         } else {
-            val nextCheckins = store.finance.accountCheckins.mapValues { (key, c) ->
-                if (BalanceAccounts.parseAccountCheckinKey(key)?.first == accountId && c.deletedAt == null) {
-                    val ts = IsoTimestamps.after(c.updatedAt, now)
-                    c.copy(deletedAt = ts, updatedAt = ts)
-                } else {
-                    c
+            val nextCheckins =
+                store.finance.accountCheckins.mapValues { (key, c) ->
+                    if (BalanceAccounts.parseAccountCheckinKey(key)?.first == accountId && c.deletedAt == null) {
+                        val ts = IsoTimestamps.after(c.updatedAt, now)
+                        c.copy(deletedAt = ts, updatedAt = ts)
+                    } else {
+                        c
+                    }
                 }
-            }
             store.copy(finance = store.finance.copy(balanceAccounts = nextAccounts, accountCheckins = nextCheckins))
         }
     }
@@ -88,9 +95,11 @@ object AccountCommands {
         val key = BalanceAccounts.accountCheckinKey(accountId, date)
         val existing = store.finance.accountCheckins[key]
         return store.copy(
-            finance = store.finance.copy(
-                accountCheckins = store.finance.accountCheckins + (key to BalanceCheckin(rounded, IsoTimestamps.after(existing?.updatedAt, now))),
-            ),
+            finance =
+                store.finance.copy(
+                    accountCheckins =
+                        store.finance.accountCheckins + (key to BalanceCheckin(rounded, IsoTimestamps.after(existing?.updatedAt, now))),
+                ),
         )
     }
 
@@ -104,9 +113,10 @@ object AccountCommands {
             val next = FinanceCommands.deleteBalance(store, date, now)
             if (next === store || accountId in store.finance.balanceAccounts) return next
             return next.copy(
-                finance = next.finance.copy(
-                    balanceAccounts = next.finance.balanceAccounts + (accountId to BalanceAccounts.implicitPrimaryAccount()),
-                ),
+                finance =
+                    next.finance.copy(
+                        balanceAccounts = next.finance.balanceAccounts + (accountId to BalanceAccounts.implicitPrimaryAccount()),
+                    ),
             )
         }
         val key = BalanceAccounts.accountCheckinKey(accountId, date)
@@ -114,12 +124,12 @@ object AccountCommands {
         if (existing.deletedAt != null) return store
         val stamp = IsoTimestamps.after(existing.updatedAt, now)
         return store.copy(
-            finance = store.finance.copy(
-                accountCheckins = store.finance.accountCheckins + (key to existing.copy(deletedAt = stamp, updatedAt = stamp)),
-            ),
+            finance =
+                store.finance.copy(
+                    accountCheckins = store.finance.accountCheckins + (key to existing.copy(deletedAt = stamp, updatedAt = stamp)),
+                ),
         )
     }
 
-    private fun cleanName(name: String): String =
-        name.trim().replace(Regex("\\s+"), " ").take(BalanceAccounts.ACCOUNT_NAME_MAX_LENGTH)
+    private fun cleanName(name: String): String = name.trim().replace(Regex("\\s+"), " ").take(BalanceAccounts.ACCOUNT_NAME_MAX_LENGTH)
 }

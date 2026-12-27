@@ -14,13 +14,20 @@ import dev.jesusmolano.expenselog.core.util.IsoTimestamps
 import java.time.LocalDate
 import kotlin.math.abs
 
-enum class ReminderStage(val wire: String, val order: Int) {
+enum class ReminderStage(
+    val wire: String,
+    val order: Int,
+) {
     CHARGE_CHECK("charge_check", 0),
     CHARGE_DAY("charge_day", 1),
     BEFORE("before", 2),
 }
 
-data class ResolvedReminder(val enabled: Boolean, val daysBeforeCharge: Int, val fromTemplate: Boolean)
+data class ResolvedReminder(
+    val enabled: Boolean,
+    val daysBeforeCharge: Int,
+    val fromTemplate: Boolean,
+)
 
 data class ScheduledReminder(
     val stage: ReminderStage,
@@ -28,9 +35,17 @@ data class ScheduledReminder(
     val daysUntilCharge: Int,
 )
 
-data class MonthCloseNotice(val monthId: String, val nextMonthId: String, val paidCount: Int)
+data class MonthCloseNotice(
+    val monthId: String,
+    val nextMonthId: String,
+    val paidCount: Int,
+)
 
-data class PaydayNotice(val monthId: String, val pendingCount: Int, val pendingTotal: Double)
+data class PaydayNotice(
+    val monthId: String,
+    val pendingCount: Int,
+    val pendingTotal: Double,
+)
 
 object ReminderSchedule {
     val SHORT_CYCLE_LEAD_DAYS = listOf(1, 2, 3, 4, 5)
@@ -39,21 +54,24 @@ object ReminderSchedule {
     const val MAX_REMINDER_LEAD_DAYS = 30
     const val CHARGE_CHECK_WINDOW_DAYS = 3
 
-    val DEFAULT_PREFERENCES = ReminderPreferences(
-        defaultEnabled = false,
-        defaultDaysBefore = 3,
-        longCycleDaysBefore = 14,
-        onChargeDay = true,
-        askIfCharged = true,
-        monthClose = false,
-        payday = false,
-        pushHour = 8,
-        timeZone = Calendar.APP_TIME_ZONE,
-        updatedAt = IsoTimestamps.EPOCH,
-    )
+    val DEFAULT_PREFERENCES =
+        ReminderPreferences(
+            defaultEnabled = false,
+            defaultDaysBefore = 3,
+            longCycleDaysBefore = 14,
+            onChargeDay = true,
+            askIfCharged = true,
+            monthClose = false,
+            payday = false,
+            pushHour = 8,
+            timeZone = Calendar.APP_TIME_ZONE,
+            updatedAt = IsoTimestamps.EPOCH,
+        )
 
-    fun clampLeadDays(value: Int?, fallback: Int = 3): Int =
-        (value ?: fallback).coerceIn(1, MAX_REMINDER_LEAD_DAYS)
+    fun clampLeadDays(
+        value: Int?,
+        fallback: Int = 3,
+    ): Int = (value ?: fallback).coerceIn(1, MAX_REMINDER_LEAD_DAYS)
 
     fun isLongCycleRecurrence(rule: RecurrenceRule): Boolean {
         if (rule.frequency == RecurrenceFrequency.QUARTERLY || rule.frequency == RecurrenceFrequency.YEARLY) return true
@@ -66,39 +84,62 @@ object ReminderSchedule {
     fun leadDayOptions(rule: RecurrenceRule): List<Int> =
         if (isLongCycleRecurrence(rule)) LONG_CYCLE_FORM_LEAD_DAYS else SHORT_CYCLE_LEAD_DAYS
 
-    fun snapLeadDays(rule: RecurrenceRule, days: Int): Int =
-        leadDayOptions(rule).minBy { abs(it - days) }
+    fun snapLeadDays(
+        rule: RecurrenceRule,
+        days: Int,
+    ): Int = leadDayOptions(rule).minBy { abs(it - days) }
 
-    fun resolvePreferences(store: ExpenseStore): ReminderPreferences =
-        store.preferences.reminders ?: DEFAULT_PREFERENCES
+    fun resolvePreferences(store: ExpenseStore): ReminderPreferences = store.preferences.reminders ?: DEFAULT_PREFERENCES
 
-    fun resolveTemplateReminder(template: ExpenseTemplate, preferences: ReminderPreferences): ResolvedReminder {
+    fun resolveTemplateReminder(
+        template: ExpenseTemplate,
+        preferences: ReminderPreferences,
+    ): ResolvedReminder {
         template.reminder?.let {
             return ResolvedReminder(it.enabled, clampLeadDays(it.daysBeforeCharge), fromTemplate = true)
         }
         return ResolvedReminder(
             enabled = preferences.defaultEnabled,
-            daysBeforeCharge = if (isLongCycleRecurrence(template.recurrence)) {
-                preferences.longCycleDaysBefore
-            } else {
-                preferences.defaultDaysBefore
-            },
+            daysBeforeCharge =
+                if (isLongCycleRecurrence(template.recurrence)) {
+                    preferences.longCycleDaysBefore
+                } else {
+                    preferences.defaultDaysBefore
+                },
             fromTemplate = false,
         )
     }
 
-    fun toggledTemplateReminder(template: ExpenseTemplate, preferences: ReminderPreferences): ExpenseReminderSettings {
+    fun toggledTemplateReminder(
+        template: ExpenseTemplate,
+        preferences: ReminderPreferences,
+    ): ExpenseReminderSettings {
         val current = resolveTemplateReminder(template, preferences)
         return ExpenseReminderSettings(enabled = !current.enabled, daysBeforeCharge = current.daysBeforeCharge)
     }
 
-    fun stageFor(daysUntilCharge: Int, leadDays: Int, preferences: ReminderPreferences): ReminderStage? = when {
-        daysUntilCharge == 0 && preferences.onChargeDay -> ReminderStage.CHARGE_DAY
-        daysUntilCharge in 0..leadDays -> ReminderStage.BEFORE
-        daysUntilCharge < 0 && daysUntilCharge >= -CHARGE_CHECK_WINDOW_DAYS && preferences.askIfCharged ->
-            ReminderStage.CHARGE_CHECK
-        else -> null
-    }
+    fun stageFor(
+        daysUntilCharge: Int,
+        leadDays: Int,
+        preferences: ReminderPreferences,
+    ): ReminderStage? =
+        when {
+            daysUntilCharge == 0 && preferences.onChargeDay -> {
+                ReminderStage.CHARGE_DAY
+            }
+
+            daysUntilCharge in 0..leadDays -> {
+                ReminderStage.BEFORE
+            }
+
+            daysUntilCharge < 0 && daysUntilCharge >= -CHARGE_CHECK_WINDOW_DAYS && preferences.askIfCharged -> {
+                ReminderStage.CHARGE_CHECK
+            }
+
+            else -> {
+                null
+            }
+        }
 
     fun buildOccurrenceReminders(
         store: ExpenseStore,
@@ -111,7 +152,8 @@ object ReminderSchedule {
         val from = today.minusDays((CHARGE_CHECK_WINDOW_DAYS + Holidays.MAX_CHARGE_DELAY_DAYS).toLong()).toString()
         val to = today.plusDays(MAX_REMINDER_LEAD_DAYS.toLong()).toString()
 
-        return Finance.occurrencesDueBetween(store, from, to, language)
+        return Finance
+            .occurrencesDueBetween(store, from, to, language)
             .mapNotNull { occurrence ->
                 if (occurrence.status != OccurrenceStatus.DUE) return@mapNotNull null
                 val template = templatesById[occurrence.template.id] ?: return@mapNotNull null
@@ -124,8 +166,7 @@ object ReminderSchedule {
                 val dismissed = occurrence.override?.reminderDismissedChargeDate == occurrence.estimatedChargeDate
                 if (dismissed && stage != ReminderStage.CHARGE_CHECK) return@mapNotNull null
                 ScheduledReminder(stage, occurrence, daysUntil)
-            }
-            .sortedWith(
+            }.sortedWith(
                 compareBy({ it.stage.order }, { it.daysUntilCharge }, { it.occurrence.dueDate }),
             )
     }
@@ -148,11 +189,12 @@ object ReminderSchedule {
     ): PaydayNotice? {
         val monthId = BudgetMonth.paydayMonthOn(store.finance, today) ?: return null
         val range = BudgetCycles.periodRange(monthId, BudgetCycles.resolve(store.finance))
-        val pending = Pending.monthPendingSummary(
-            Finance.occurrencesDueBetween(store, range.start, range.end, language),
-            monthId,
-            range,
-        )
+        val pending =
+            Pending.monthPendingSummary(
+                Finance.occurrencesDueBetween(store, range.start, range.end, language),
+                monthId,
+                range,
+            )
         return PaydayNotice(monthId, pending.count, pending.total)
     }
 
@@ -163,12 +205,15 @@ object ReminderSchedule {
     ): Int {
         val todayKey = today.toString()
         val cycle = BudgetCycles.resolve(store.finance)
-        val from = BudgetCycles.periodRange(
-            BudgetCycles.addMonthId(BudgetCycles.periodIdOf(todayKey, cycle), -1),
-            cycle,
-        ).start
+        val from =
+            BudgetCycles
+                .periodRange(
+                    BudgetCycles.addMonthId(BudgetCycles.periodIdOf(todayKey, cycle), -1),
+                    cycle,
+                ).start
         val templateIds = store.templates.map { it.id }.toSet()
-        return Finance.occurrencesDueBetween(store, from, todayKey, language)
+        return Finance
+            .occurrencesDueBetween(store, from, todayKey, language)
             .count { it.status == OccurrenceStatus.DUE && it.template.id in templateIds }
     }
 }

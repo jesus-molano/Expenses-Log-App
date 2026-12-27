@@ -10,7 +10,9 @@ import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.core.util.TextFold
 import java.time.LocalDate
 
-enum class CaptureIntent(val wire: String) {
+enum class CaptureIntent(
+    val wire: String,
+) {
     CREATE("create"),
     PAY("pay"),
     SKIP("skip"),
@@ -43,44 +45,49 @@ data class CapturedDraft(
 object ExpenseCapture {
     const val CAPTURE_TEXT_MAX_LENGTH = 2000
 
-    private val categoryAliases = listOf(
-        "Casa" to listOf("casa", "hogar", "home", "house", "housing", "rent", "alquiler", "hipoteca", "mortgage"),
-        "Alimentacion" to listOf("alimentacion", "comida", "food", "groceries", "supermercado", "supermarket"),
-        "Servicios" to listOf("servicios", "suministros", "utilities", "services", "internet", "telefono", "phone"),
-        "Suscripciones" to listOf("suscripcion", "suscripciones", "subscription", "subscriptions", "streaming"),
-        "Vehiculo" to listOf("vehiculo", "coche", "car", "vehicle", "moto"),
-        "Transporte" to listOf("transporte", "transport", "transit"),
-        "Salud" to listOf("salud", "health", "medico", "medical"),
-        "Deporte" to listOf("deporte", "sport", "sports", "gym", "gimnasio", "fitness"),
-        "Deudas" to listOf("deudas", "deuda", "debt", "loan", "prestamo", "credito"),
-        "Ahorro" to listOf("ahorro", "savings", "saving"),
-        "Ocio" to listOf("ocio", "leisure", "entertainment", "entretenimiento"),
-        "Educacion/Trabajo" to listOf("educacion", "trabajo", "education", "work", "formacion"),
-        "Mascotas" to listOf("mascotas", "mascota", "pets", "pet"),
-        "Personal" to listOf("personal"),
-        "General" to listOf("general", "otros", "other", "misc"),
-    )
+    private val categoryAliases =
+        listOf(
+            "Casa" to listOf("casa", "hogar", "home", "house", "housing", "rent", "alquiler", "hipoteca", "mortgage"),
+            "Alimentacion" to listOf("alimentacion", "comida", "food", "groceries", "supermercado", "supermarket"),
+            "Servicios" to listOf("servicios", "suministros", "utilities", "services", "internet", "telefono", "phone"),
+            "Suscripciones" to listOf("suscripcion", "suscripciones", "subscription", "subscriptions", "streaming"),
+            "Vehiculo" to listOf("vehiculo", "coche", "car", "vehicle", "moto"),
+            "Transporte" to listOf("transporte", "transport", "transit"),
+            "Salud" to listOf("salud", "health", "medico", "medical"),
+            "Deporte" to listOf("deporte", "sport", "sports", "gym", "gimnasio", "fitness"),
+            "Deudas" to listOf("deudas", "deuda", "debt", "loan", "prestamo", "credito"),
+            "Ahorro" to listOf("ahorro", "savings", "saving"),
+            "Ocio" to listOf("ocio", "leisure", "entertainment", "entretenimiento"),
+            "Educacion/Trabajo" to listOf("educacion", "trabajo", "education", "work", "formacion"),
+            "Mascotas" to listOf("mascotas", "mascota", "pets", "pet"),
+            "Personal" to listOf("personal"),
+            "General" to listOf("general", "otros", "other", "misc"),
+        )
 
-    private val categoryHints = listOf(
-        "Casa" to listOf("alquiler", "hipoteca", "comunidad", "luz", "agua", "gas", "rent"),
-        "Alimentacion" to listOf("compra", "supermercado", "mercadona", "lidl", "carrefour", "comida"),
-        "Suscripciones" to listOf("netflix", "spotify", "icloud", "prime", "hbo", "max", "disney", "youtube", "chatgpt"),
-        "Vehiculo" to listOf("gasolina", "parking", "seguro coche", "seguro del coche", "itv", "taller", "coche"),
-        "Transporte" to listOf("bono", "abono", "bus", "metro", "tranvia", "taxi", "renfe"),
-        "Deporte" to listOf("gym", "gimnasio", "crossfit", "padel", "piscina"),
-        "Salud" to listOf("seguro medico", "farmacia", "dentista", "medico", "sanitas", "adeslas"),
-        "Servicios" to listOf("internet", "movil", "telefono", "fibra", "vodafone", "movistar", "orange"),
-        "Mascotas" to listOf("gato", "perro", "veterinario", "mascota", "pienso"),
-        "Educacion/Trabajo" to listOf("curso", "software", "formacion", "academia", "universidad"),
-        "Deudas" to listOf("prestamo", "tarjeta", "financiacion", "cuota"),
-    )
+    private val categoryHints =
+        listOf(
+            "Casa" to listOf("alquiler", "hipoteca", "comunidad", "luz", "agua", "gas", "rent"),
+            "Alimentacion" to listOf("compra", "supermercado", "mercadona", "lidl", "carrefour", "comida"),
+            "Suscripciones" to listOf("netflix", "spotify", "icloud", "prime", "hbo", "max", "disney", "youtube", "chatgpt"),
+            "Vehiculo" to listOf("gasolina", "parking", "seguro coche", "seguro del coche", "itv", "taller", "coche"),
+            "Transporte" to listOf("bono", "abono", "bus", "metro", "tranvia", "taxi", "renfe"),
+            "Deporte" to listOf("gym", "gimnasio", "crossfit", "padel", "piscina"),
+            "Salud" to listOf("seguro medico", "farmacia", "dentista", "medico", "sanitas", "adeslas"),
+            "Servicios" to listOf("internet", "movil", "telefono", "fibra", "vodafone", "movistar", "orange"),
+            "Mascotas" to listOf("gato", "perro", "veterinario", "mascota", "pienso"),
+            "Educacion/Trabajo" to listOf("curso", "software", "formacion", "academia", "universidad"),
+            "Deudas" to listOf("prestamo", "tarjeta", "financiacion", "cuota"),
+        )
 
     fun detectCategoryFromText(text: String): String? {
         val folded = TextFold.fold(text)
         return categoryHints.firstOrNull { (_, hints) -> hints.any { TextFold.hasWord(folded, it) } }?.first
     }
 
-    fun matchCategoryName(name: String?, categories: List<String>): String? {
+    fun matchCategoryName(
+        name: String?,
+        categories: List<String>,
+    ): String? {
         if (name == null) return null
         val folded = TextFold.fold(name)
         val known = categories + Categories.PRESETS.map { it.name }
@@ -95,15 +102,29 @@ object ExpenseCapture {
         val interval = maxOf(MoneyMath.jsRound((item.interval ?: 1).toDouble()).toInt(), 1)
         val unit = item.unit ?: CustomRecurrenceUnit.MONTH
         return when {
-            unit == CustomRecurrenceUnit.MONTH && interval == 1 -> RecurrenceRule(RecurrenceFrequency.MONTHLY) to false
-            unit == CustomRecurrenceUnit.MONTH && interval == 3 -> RecurrenceRule(RecurrenceFrequency.QUARTERLY) to false
-            (unit == CustomRecurrenceUnit.MONTH && interval == 12) || (unit == CustomRecurrenceUnit.YEAR && interval == 1) ->
+            unit == CustomRecurrenceUnit.MONTH && interval == 1 -> {
+                RecurrenceRule(RecurrenceFrequency.MONTHLY) to false
+            }
+
+            unit == CustomRecurrenceUnit.MONTH && interval == 3 -> {
+                RecurrenceRule(RecurrenceFrequency.QUARTERLY) to false
+            }
+
+            (unit == CustomRecurrenceUnit.MONTH && interval == 12) || (unit == CustomRecurrenceUnit.YEAR && interval == 1) -> {
                 RecurrenceRule(RecurrenceFrequency.YEARLY) to false
-            else -> RecurrenceRule(RecurrenceFrequency.CUSTOM, interval = interval, unit = unit) to false
+            }
+
+            else -> {
+                RecurrenceRule(RecurrenceFrequency.CUSTOM, interval = interval, unit = unit) to false
+            }
         }
     }
 
-    private fun nextDateInMonth(today: String, month: Int, day: Int): String {
+    private fun nextDateInMonth(
+        today: String,
+        month: Int,
+        day: Int,
+    ): String {
         val year = today.take(4).toInt()
         val thisYear = Calendar.buildDateWithDay(year, month, day).toString()
         return if (thisYear >= today) thisYear else Calendar.buildDateWithDay(year + 1, month, day).toString()
@@ -118,7 +139,11 @@ object ExpenseCapture {
         val inferred = LinkedHashSet<CaptureField>()
         val todayDate = LocalDate.parse(today)
 
-        val name = item.name?.trim()?.take(80)?.ifEmpty { null } ?: "Nuevo gasto"
+        val name =
+            item.name
+                ?.trim()
+                ?.take(80)
+                ?.ifEmpty { null } ?: "Nuevo gasto"
         val amount =
             if (item.amount != null && item.amount.isFinite() && item.amount > 0.0) {
                 MoneyMath.roundCents(item.amount)
@@ -136,24 +161,34 @@ object ExpenseCapture {
         val mentionedMonth = item.annualMonth?.takeIf { it in 1..12 }
         val anchoredToStart =
             baseRule.frequency == RecurrenceFrequency.ONCE ||
-                (baseRule.frequency == RecurrenceFrequency.CUSTOM &&
-                    (baseRule.unit == CustomRecurrenceUnit.DAY || baseRule.unit == CustomRecurrenceUnit.WEEK))
+                (
+                    baseRule.frequency == RecurrenceFrequency.CUSTOM &&
+                        (baseRule.unit == CustomRecurrenceUnit.DAY || baseRule.unit == CustomRecurrenceUnit.WEEK)
+                )
 
         val startDate: String
         val dueDay: Int
         if (anchoredToStart) {
-            startDate = when {
-                explicitStart != null -> explicitStart
-                mentionedMonth != null -> {
-                    if (explicitDay == null) inferred += CaptureField.START_DATE
-                    nextDateInMonth(today, mentionedMonth, explicitDay ?: 1)
+            startDate =
+                when {
+                    explicitStart != null -> {
+                        explicitStart
+                    }
+
+                    mentionedMonth != null -> {
+                        if (explicitDay == null) inferred += CaptureField.START_DATE
+                        nextDateInMonth(today, mentionedMonth, explicitDay ?: 1)
+                    }
+
+                    explicitDay != null -> {
+                        Calendar.buildDateWithDay(todayDate, explicitDay).toString()
+                    }
+
+                    else -> {
+                        inferred += CaptureField.START_DATE
+                        today
+                    }
                 }
-                explicitDay != null -> Calendar.buildDateWithDay(todayDate, explicitDay).toString()
-                else -> {
-                    inferred += CaptureField.START_DATE
-                    today
-                }
-            }
             dueDay = startDate.takeLast(2).toInt()
         } else {
             startDate = explicitStart ?: "${today.take(7)}-01"
@@ -175,21 +210,27 @@ object ExpenseCapture {
             }
 
         val matchedCategory = matchCategoryName(item.categoryName, categories)
-        val categoryName = matchedCategory
-            ?: detectCategoryFromText("$name ${item.description.orEmpty()}")
-            ?: "General"
+        val categoryName =
+            matchedCategory
+                ?: detectCategoryFromText("$name ${item.description.orEmpty()}")
+                ?: "General"
         if (matchedCategory == null) inferred += CaptureField.CATEGORY_NAME
 
         return CapturedDraft(
-            draft = DraftExpense(
-                name = name,
-                description = item.description?.trim()?.take(240).orEmpty(),
-                amount = amount,
-                categoryName = categoryName,
-                startDate = startDate,
-                dueDay = dueDay,
-                recurrence = rule,
-            ),
+            draft =
+                DraftExpense(
+                    name = name,
+                    description =
+                        item.description
+                            ?.trim()
+                            ?.take(240)
+                            .orEmpty(),
+                    amount = amount,
+                    categoryName = categoryName,
+                    startDate = startDate,
+                    dueDay = dueDay,
+                    recurrence = rule,
+                ),
             missingFields = missing,
             inferredFields = inferred.toList(),
         )

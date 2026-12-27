@@ -7,7 +7,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-enum class SnapshotReason(val wire: String) {
+enum class SnapshotReason(
+    val wire: String,
+) {
     DAILY("daily"),
     BEFORE_IMPORT("before-import"),
     BEFORE_RESTORE("before-restore"),
@@ -15,7 +17,11 @@ enum class SnapshotReason(val wire: String) {
     MANUAL("manual"),
 }
 
-data class StoreSummary(val expenses: Int, val payments: Int, val incomeEvents: Int)
+data class StoreSummary(
+    val expenses: Int,
+    val payments: Int,
+    val incomeEvents: Int,
+)
 
 data class SnapshotMeta(
     val id: String,
@@ -63,10 +69,11 @@ object SnapshotPolicy {
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): Boolean {
         val latest = snapshots.maxByOrNull { it.createdAt }
-        val tookToday = snapshots.any {
-            it.reason == SnapshotReason.DAILY &&
-                runCatching { Instant.parse(it.createdAt).atZone(zoneId).toLocalDate() == today }.getOrDefault(false)
-        }
+        val tookToday =
+            snapshots.any {
+                it.reason == SnapshotReason.DAILY &&
+                    runCatching { Instant.parse(it.createdAt).atZone(zoneId).toLocalDate() == today }.getOrDefault(false)
+            }
         return !tookToday && latest?.hash != hash
     }
 

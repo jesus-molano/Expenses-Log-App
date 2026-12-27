@@ -17,10 +17,9 @@ fun configValue(name: String): String =
         System.getenv(name)
             ?: localProps.getProperty(name)
             ?: ""
-        ).trim()
+    ).trim()
 
-fun String.asBuildConfigString(): String =
-    "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+fun String.asBuildConfigString(): String = "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 val appVersionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.0-dev"
 val appVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 10000

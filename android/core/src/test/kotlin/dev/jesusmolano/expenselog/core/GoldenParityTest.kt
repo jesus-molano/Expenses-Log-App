@@ -1,7 +1,9 @@
 package dev.jesusmolano.expenselog.core
 
-import dev.jesusmolano.expenselog.core.capture.LocalParser
 import dev.jesusmolano.expenselog.core.capture.CaptureCommands
+import dev.jesusmolano.expenselog.core.capture.LocalParser
+import dev.jesusmolano.expenselog.core.commands.BackupCommands
+import dev.jesusmolano.expenselog.core.commands.OccurrenceOverrides
 import dev.jesusmolano.expenselog.core.domain.AmountHistory
 import dev.jesusmolano.expenselog.core.domain.BudgetCycles
 import dev.jesusmolano.expenselog.core.domain.BudgetMonth
@@ -18,13 +20,11 @@ import dev.jesusmolano.expenselog.core.model.BalanceAccount
 import dev.jesusmolano.expenselog.core.model.BalanceAccountRole
 import dev.jesusmolano.expenselog.core.model.RecurrenceFrequency
 import dev.jesusmolano.expenselog.core.model.RecurrenceRule
+import dev.jesusmolano.expenselog.core.store.BackupScope
 import dev.jesusmolano.expenselog.core.store.StoreCodec
 import dev.jesusmolano.expenselog.core.store.StoreCsv
 import dev.jesusmolano.expenselog.core.store.StoreMerge
 import dev.jesusmolano.expenselog.core.store.StoreNormalization
-import dev.jesusmolano.expenselog.core.commands.BackupCommands
-import dev.jesusmolano.expenselog.core.commands.OccurrenceOverrides
-import dev.jesusmolano.expenselog.core.store.BackupScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -51,8 +51,9 @@ class GoldenParityTest {
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun loadFixture(name: String): JsonObject {
-        val stream = javaClass.classLoader!!.getResourceAsStream("golden/$name")
-            ?: error("Missing golden fixture: $name")
+        val stream =
+            javaClass.classLoader!!.getResourceAsStream("golden/$name")
+                ?: error("Missing golden fixture: $name")
         return json.parseToJsonElement(stream.bufferedReader().use { it.readText() }).jsonObject
     }
 
@@ -107,14 +108,25 @@ class GoldenParityTest {
         }
         fx["amountOn"]!!.jsonArray.forEach { el ->
             val obj = el.jsonObject
-            assertEquals(obj["amount"]!!.jsonPrimitive.double, Recurrence.templateAmountOn(byId["exp-power"]!!, obj["date"]!!.jsonPrimitive.content), 0.001)
+            assertEquals(
+                obj["amount"]!!.jsonPrimitive.double,
+                Recurrence.templateAmountOn(byId["exp-power"]!!, obj["date"]!!.jsonPrimitive.content),
+                0.001,
+            )
         }
         fx["isPausedOn"]!!.jsonArray.forEach { el ->
             val arr = el.jsonArray
             assertEquals(arr[1].jsonPrimitive.boolean, Recurrence.isPausedOn(byId["exp-gym"]!!.pauses, arr[0].jsonPrimitive.content))
         }
         val expectedOccs = fx["occurrencesOctToDec"]!!.jsonArray
-        val actualOccs = Recurrence.generateOccurrences(baseStore.templates, baseStore.overrides, "2026-10-01", "2026-12-31", AppLanguage.ES)
+        val actualOccs =
+            Recurrence.generateOccurrences(
+                baseStore.templates,
+                baseStore.overrides,
+                "2026-10-01",
+                "2026-12-31",
+                AppLanguage.ES,
+            )
         assertEquals("occurrencesOctToDec size", expectedOccs.size, actualOccs.size)
         expectedOccs.forEachIndexed { idx, el ->
             val obj = el.jsonObject
@@ -125,15 +137,16 @@ class GoldenParityTest {
             assertEquals(obj["amount"]!!.jsonPrimitive.double, actualOccs[idx].template.amount, 0.001)
         }
         val expectedRrule = fx["rruleExample"]!!.jsonArray.map { it.jsonPrimitive.content }
-        val actualRrule = Recurrence.generateTemplateDates(
-            ScheduleSpec(
-                startDate = "2026-01-01",
-                dueDay = 10,
-                recurrence = RecurrenceRule(RecurrenceFrequency.RRULE, rrule = "DTSTART:20260101T000000Z\nFREQ=MONTHLY;INTERVAL=2"),
-            ),
-            "2026-01-01",
-            "2026-12-31",
-        )
+        val actualRrule =
+            Recurrence.generateTemplateDates(
+                ScheduleSpec(
+                    startDate = "2026-01-01",
+                    dueDay = 10,
+                    recurrence = RecurrenceRule(RecurrenceFrequency.RRULE, rrule = "DTSTART:20260101T000000Z\nFREQ=MONTHLY;INTERVAL=2"),
+                ),
+                "2026-01-01",
+                "2026-12-31",
+            )
         assertEquals("rruleExample", expectedRrule, actualRrule)
     }
 
@@ -143,14 +156,17 @@ class GoldenParityTest {
         val baseStore = StoreCodec.fromJsonObject(fx["baseStore"]!!.jsonObject)
         val today = fx["today"]!!.jsonPrimitive.content
         val calCycle = BudgetCycles.resolve(baseStore.finance)
-        val paydayStore = baseStore.copy(
-            finance = baseStore.finance.copy(
-                budgetCycle = dev.jesusmolano.expenselog.core.model.BudgetCycleSetting(
-                    dev.jesusmolano.expenselog.core.model.BudgetCycleAnchor.PAYDAY,
-                    "2026-01-01T00:00:00.000Z",
-                ),
-            ),
-        )
+        val paydayStore =
+            baseStore.copy(
+                finance =
+                    baseStore.finance.copy(
+                        budgetCycle =
+                            dev.jesusmolano.expenselog.core.model.BudgetCycleSetting(
+                                dev.jesusmolano.expenselog.core.model.BudgetCycleAnchor.PAYDAY,
+                                "2026-01-01T00:00:00.000Z",
+                            ),
+                    ),
+            )
         val paydayCycle = BudgetCycles.resolve(paydayStore.finance)
 
         fx["calendarPeriods"]!!.jsonArray.forEach { el ->
@@ -246,33 +262,57 @@ class GoldenParityTest {
         val accObj = encoded["finance"]!!.jsonObject["balanceAccounts"]!!.jsonObject["acc-1"]!!.jsonObject
         assertTrue("acc-1 extras preserved or deleted cleanly", accObj["deletedAt"] != null)
 
-        val activeAcc = BalanceAccount(
-            name = "Cuenta activa",
-            role = BalanceAccountRole.BILLS,
-            order = 2,
-            createdAt = "2026-09-01T00:00:00.000Z",
-            updatedAt = "2026-10-10T00:00:00.000Z",
-            extras = buildJsonObject {
-                put("bankSource", "bbva")
-                put("cardLast4", "4321")
-            },
-        )
-        val activeMerged = StoreMerge.merge(
-            normalizedLocal.copy(finance = normalizedLocal.finance.copy(balanceAccounts = normalizedLocal.finance.balanceAccounts + ("acc-active" to activeAcc))),
-            cloudStore,
-            today,
-        )
-        val activeAccJson = StoreCodec.toJsonObject(activeMerged)["finance"]!!.jsonObject["balanceAccounts"]!!.jsonObject["acc-active"]!!.jsonObject
+        val activeAcc =
+            BalanceAccount(
+                name = "Cuenta activa",
+                role = BalanceAccountRole.BILLS,
+                order = 2,
+                createdAt = "2026-09-01T00:00:00.000Z",
+                updatedAt = "2026-10-10T00:00:00.000Z",
+                extras =
+                    buildJsonObject {
+                        put("bankSource", "bbva")
+                        put("cardLast4", "4321")
+                    },
+            )
+        val activeMerged =
+            StoreMerge.merge(
+                normalizedLocal.copy(
+                    finance =
+                        normalizedLocal.finance.copy(
+                            balanceAccounts =
+                                normalizedLocal.finance.balanceAccounts + ("acc-active" to activeAcc),
+                        ),
+                ),
+                cloudStore,
+                today,
+            )
+        val activeAccJson =
+            StoreCodec
+                .toJsonObject(
+                    activeMerged,
+                )["finance"]!!
+                .jsonObject["balanceAccounts"]!!
+                .jsonObject["acc-active"]!!
+                .jsonObject
         assertEquals("bbva", activeAccJson["bankSource"]!!.jsonPrimitive.content)
         assertEquals("4321", activeAccJson["cardLast4"]!!.jsonPrimitive.content)
 
         val baseStore = StoreCodec.fromJsonObject(loadFixture("budget_cycle_and_month.json")["baseStore"]!!.jsonObject)
-        val replaced = BackupCommands.replaceStoreContents(baseStore, cloudStore, BackupScope.ALL, Instant.parse("2026-10-14T12:00:00.000Z"), today)
+        val replaced =
+            BackupCommands.replaceStoreContents(
+                baseStore,
+                cloudStore,
+                BackupScope.ALL,
+                Instant.parse("2026-10-14T12:00:00.000Z"),
+                today,
+            )
         assertEquals(fx["replacedTemplateIds"]!!.jsonArray.map { it.jsonPrimitive.content }, replaced.templates.map { it.id })
 
-        val orphanStore = baseStore.copy(
-            templates = baseStore.templates.map { if (it.id == "exp-rent") it.copy(dueDay = 5) else it },
-        )
+        val orphanStore =
+            baseStore.copy(
+                templates = baseStore.templates.map { if (it.id == "exp-rent") it.copy(dueDay = 5) else it },
+            )
         val reconciled = OccurrenceOverrides.reconcileOrphanOverrides(orphanStore, today)
         val movedRent = reconciled.overrides.firstOrNull { it.templateId == "exp-rent" && it.occurrenceDate == "2026-10-05" }
         assertNotNull(movedRent)
@@ -295,7 +335,11 @@ class GoldenParityTest {
                 val act = actual.drafts[i].draft
                 assertEquals("name '$input'", d["name"]!!.jsonPrimitive.content, act.name)
                 assertEquals("amount '$input'", d["amount"]!!.jsonPrimitive.double, act.amount, 0.001)
-                assertEquals("freq '$input'", d["recurrence"]!!.jsonObject["frequency"]!!.jsonPrimitive.content, act.recurrence.frequency.wire)
+                assertEquals(
+                    "freq '$input'",
+                    d["recurrence"]!!.jsonObject["frequency"]!!.jsonPrimitive.content,
+                    act.recurrence.frequency.wire,
+                )
             }
             assertEquals("cmd count for '$input'", expectedCmds.size, actual.commands.size)
             expectedCmds.forEachIndexed { i, cEl ->
@@ -336,7 +380,10 @@ class GoldenParityTest {
             assertEquals(obj["occurrenceId"]!!.jsonPrimitive.content, actualRem[idx].occurrence.id)
             assertEquals(obj["daysUntilCharge"]!!.jsonPrimitive.int, actualRem[idx].daysUntilCharge)
         }
-        assertEquals(remFx["attentionCount"]!!.jsonPrimitive.int, ReminderSchedule.countAttentionOccurrences(baseStore, LocalDate.parse("2026-10-16")))
+        assertEquals(
+            remFx["attentionCount"]!!.jsonPrimitive.int,
+            ReminderSchedule.countAttentionOccurrences(baseStore, LocalDate.parse("2026-10-16")),
+        )
 
         val csvFx = loadFixture("csv_backup.json")
         val exported = StoreCsv.storeToCsv(baseStore, LocalDate.parse("2026-10-14"), AppLanguage.ES)

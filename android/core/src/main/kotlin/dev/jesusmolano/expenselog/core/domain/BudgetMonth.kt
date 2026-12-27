@@ -12,7 +12,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-data class OccurrenceMoveRange(val min: String, val max: String)
+data class OccurrenceMoveRange(
+    val min: String,
+    val max: String,
+)
 
 data class MonthCloseStatus(
     val monthId: String,
@@ -46,16 +49,22 @@ data class MonthContext(
     val cycle: BudgetCycle,
 )
 
-data class ActiveBudgetMonth(val monthId: String, val start: String, val cycle: BudgetCycle)
+data class ActiveBudgetMonth(
+    val monthId: String,
+    val start: String,
+    val cycle: BudgetCycle,
+)
 
 object BudgetMonth {
     const val ADVANCE_SUGGESTION_DAYS = 10
     const val LEFTOVERS_SUGGESTION_DAYS = 3
 
-    fun monthRange(monthId: String): DateRange =
-        DateRange("${monthId.take(7)}-01", Recurrence.monthEnd(monthId))
+    fun monthRange(monthId: String): DateRange = DateRange("${monthId.take(7)}-01", Recurrence.monthEnd(monthId))
 
-    fun isMonthClosed(closures: Map<String, MonthClosure>, monthId: String): Boolean {
+    fun isMonthClosed(
+        closures: Map<String, MonthClosure>,
+        monthId: String,
+    ): Boolean {
         val closure = closures[monthId] ?: return false
         return closure.reopenedAt == null || closure.reopenedAt < closure.closedAt
     }
@@ -73,7 +82,10 @@ object BudgetMonth {
         }
     }
 
-    fun activeBudgetMonth(finance: FinanceStore, today: String): ActiveBudgetMonth {
+    fun activeBudgetMonth(
+        finance: FinanceStore,
+        today: String,
+    ): ActiveBudgetMonth {
         val cycle = BudgetCycles.resolve(finance)
         val monthId = resolveActiveMonth(today, finance.monthClosures, cycle)
         return ActiveBudgetMonth(monthId, BudgetCycles.periodStart(monthId, cycle), cycle)
@@ -97,27 +109,32 @@ object BudgetMonth {
         openMonthId: String,
         cycle: BudgetCycle = BudgetCycle.Calendar,
         today: String? = null,
-    ): Boolean = occurrence.status == OccurrenceStatus.DUE ||
-        occurrence.dueDate >= occurrenceMoveRange(openMonthId, cycle, today).min
+    ): Boolean =
+        occurrence.status == OccurrenceStatus.DUE ||
+            occurrence.dueDate >= occurrenceMoveRange(openMonthId, cycle, today).min
 
     fun monthCloseStatus(
         occurrences: List<ExpenseOccurrence>,
         monthId: String,
         cycle: BudgetCycle = BudgetCycle.Calendar,
     ): MonthCloseStatus {
-        val pending = Pending.monthPendingSummary(
-            occurrences,
-            monthId,
-            BudgetCycles.periodRange(monthId, cycle),
-        )
-        val paidCount = occurrences.count {
-            it.status == OccurrenceStatus.PAID && BudgetCycles.periodIdOf(it.dueDate, cycle) == monthId
-        }
+        val pending =
+            Pending.monthPendingSummary(
+                occurrences,
+                monthId,
+                BudgetCycles.periodRange(monthId, cycle),
+            )
+        val paidCount =
+            occurrences.count {
+                it.status == OccurrenceStatus.PAID && BudgetCycles.periodIdOf(it.dueDate, cycle) == monthId
+            }
         return MonthCloseStatus(monthId, paidCount, pending.count, pending.total, pending.items)
     }
 
-    private fun paydayDate(monthId: String, payday: Int): String =
-        Calendar.buildDateWithDay(LocalDate.parse("${monthId.take(7)}-01"), payday).toString()
+    private fun paydayDate(
+        monthId: String,
+        payday: Int,
+    ): String = Calendar.buildDateWithDay(LocalDate.parse("${monthId.take(7)}-01"), payday).toString()
 
     fun salaryPaydayOf(
         finance: FinanceStore,
@@ -132,7 +149,10 @@ object BudgetMonth {
         }
     }
 
-    fun paydayMonthOn(finance: FinanceStore, today: String): String? {
+    fun paydayMonthOn(
+        finance: FinanceStore,
+        today: String,
+    ): String? {
         val cycle = BudgetCycles.resolve(finance)
         val monthId = BudgetCycles.periodIdOf(today, cycle)
         return if (salaryPaydayOf(finance, monthId, cycle) == today) monthId else null
@@ -143,11 +163,15 @@ object BudgetMonth {
         monthId: String,
         today: String,
         payday: Int?,
-    ): Boolean = BudgetCycles.cyclePayday(cycle, monthId) == null &&
-        payday != null &&
-        today >= paydayDate(today.take(7), payday)
+    ): Boolean =
+        BudgetCycles.cyclePayday(cycle, monthId) == null &&
+            payday != null &&
+            today >= paydayDate(today.take(7), payday)
 
-    fun salaryPromptFor(finance: FinanceStore, today: String): SalaryPrompt? {
+    fun salaryPromptFor(
+        finance: FinanceStore,
+        today: String,
+    ): SalaryPrompt? {
         val cycle = BudgetCycles.resolve(finance)
         val monthId = BudgetCycles.periodIdOf(today, cycle)
         val payday = BudgetCycles.configuredPayday(finance, monthId) ?: return null
@@ -186,7 +210,10 @@ object BudgetMonth {
             (daysLeft <= ADVANCE_SUGGESTION_DAYS && paydayCountsForMonth(cycle, status.monthId, today, payday))
     }
 
-    fun getNextPayday(finance: FinanceStore, today: String): String? {
+    fun getNextPayday(
+        finance: FinanceStore,
+        today: String,
+    ): String? {
         val cycle = BudgetCycles.resolve(finance)
         val monthId = BudgetCycles.periodIdOf(today, cycle)
         for (candidate in listOf(monthId, BudgetCycles.addMonthId(monthId, 1))) {
@@ -206,14 +233,15 @@ object BudgetMonth {
         val cycle = BudgetCycles.resolve(store.finance)
         val monthId = BudgetCycles.periodIdOf(today, cycle)
         val seenIds = mutableSetOf<String>()
-        val items = (
-            selectCarryOverOccurrences(store, today, language, monthId, cycle, allOpenCarryOver) +
-                Finance.occurrencesDueBetween(store, BudgetCycles.periodRange(monthId, cycle).start, payday, language)
+        val items =
+            (
+                selectCarryOverOccurrences(store, today, language, monthId, cycle, allOpenCarryOver) +
+                    Finance.occurrencesDueBetween(store, BudgetCycles.periodRange(monthId, cycle).start, payday, language)
             ).filter { occurrence ->
-            occurrence.status == OccurrenceStatus.DUE &&
-                occurrence.estimatedChargeDate < payday &&
-                seenIds.add(occurrence.id)
-        }
+                occurrence.status == OccurrenceStatus.DUE &&
+                    occurrence.estimatedChargeDate < payday &&
+                    seenIds.add(occurrence.id)
+            }
         return PaydayOutlook(
             payday = payday,
             daysUntil = Calendar.daysBetween(today, payday),
@@ -279,7 +307,8 @@ object BudgetMonth {
                 minOf(candidate, previousMonth.start)
             }
         val templateIds = store.templates.map { it.id }.toSet()
-        return Finance.occurrencesDueBetween(store, rangeStart, previousMonth.end, language)
+        return Finance
+            .occurrencesDueBetween(store, rangeStart, previousMonth.end, language)
             .filter { occurrence ->
                 occurrence.template.id in templateIds &&
                     (
@@ -292,16 +321,18 @@ object BudgetMonth {
                                             store.finance.monthClosures,
                                             BudgetCycles.periodIdOf(occurrence.dueDate, cycle),
                                         )
-                                    )
-                            ) ||
+                                )
+                        ) ||
                             (occurrence.status == OccurrenceStatus.PAID && paidOn(occurrence) == today)
-                        )
+                    )
             }
     }
 
     /** Ofrece apuntar ahorro al cerrar un mes aunque ya esté saldado sin recibos pendientes. */
-    fun shouldPromptSavingsOnClose(store: ExpenseStore, monthId: String): Boolean =
-        Finance.getMonthlySavingsAmount(store.finance, monthId) <= 0.0
+    fun shouldPromptSavingsOnClose(
+        store: ExpenseStore,
+        monthId: String,
+    ): Boolean = Finance.getMonthlySavingsAmount(store.finance, monthId) <= 0.0
 
     /** Cobros saltados del mes (para el bloque plegable «Saltados (n)» de Fase 2). */
     fun selectSkippedOccurrences(
@@ -311,14 +342,19 @@ object BudgetMonth {
         language: AppLanguage = AppLanguage.ES,
     ): List<ExpenseOccurrence> {
         val range = BudgetCycles.periodRange(monthId, cycle)
-        return Finance.occurrencesDueBetween(store, range.start, range.end, language)
+        return Finance
+            .occurrencesDueBetween(store, range.start, range.end, language)
             .filter { it.status == OccurrenceStatus.SKIPPED }
     }
 
     private fun paidOn(occurrence: ExpenseOccurrence): String? {
         val raw = occurrence.override?.paidAt ?: occurrence.record?.paidAt ?: return null
         return runCatching {
-            Instant.parse(raw).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+            Instant
+                .parse(raw)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+                .toString()
         }.getOrNull()
     }
 
@@ -335,31 +371,36 @@ object BudgetMonth {
             calendarMonthId = calendarMonthId,
             activeMonthId = resolveActiveMonth(today, store.finance.monthClosures, cycle),
             nextMonthId = nextMonthId,
-            closeStatus = monthCloseStatus(
-                Finance.occurrencesDueBetween(
-                    store,
-                    BudgetCycles.periodRange(calendarMonthId, cycle).start,
-                    BudgetCycles.periodRange(nextMonthId, cycle).end,
-                    language,
+            closeStatus =
+                monthCloseStatus(
+                    Finance.occurrencesDueBetween(
+                        store,
+                        BudgetCycles.periodRange(calendarMonthId, cycle).start,
+                        BudgetCycles.periodRange(nextMonthId, cycle).end,
+                        language,
+                    ),
+                    calendarMonthId,
+                    cycle,
                 ),
-                calendarMonthId,
-                cycle,
-            ),
             payday = BudgetCycles.configuredPayday(store.finance, calendarMonthId),
             cycle = cycle,
         )
     }
 
-    fun paymentSettlesMonth(context: MonthContext, occurrence: ExpenseOccurrence): Boolean =
+    fun paymentSettlesMonth(
+        context: MonthContext,
+        occurrence: ExpenseOccurrence,
+    ): Boolean =
         occurrence.status == OccurrenceStatus.DUE &&
             BudgetCycles.periodIdOf(occurrence.dueDate, context.cycle) == context.calendarMonthId &&
             context.closeStatus.pendingCount == 1 &&
             shouldSuggestAdvance(
-                status = context.closeStatus.copy(
-                    pendingCount = 0,
-                    pendingTotal = 0.0,
-                    paidCount = context.closeStatus.paidCount + 1,
-                ),
+                status =
+                    context.closeStatus.copy(
+                        pendingCount = 0,
+                        pendingTotal = 0.0,
+                        paidCount = context.closeStatus.paidCount + 1,
+                    ),
                 today = context.today,
                 payday = context.payday,
                 cycle = context.cycle,

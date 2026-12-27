@@ -13,7 +13,9 @@ import java.time.LocalDate
 
 enum class BackupError { TOO_LARGE, EMPTY, UNREADABLE, NOT_A_BACKUP, CSV_COLUMNS, CSV_NO_ROWS }
 
-class BackupException(val code: BackupError) : RuntimeException(code.name)
+class BackupException(
+    val code: BackupError,
+) : RuntimeException(code.name)
 
 enum class BackupFormat { JSON, CSV }
 
@@ -32,18 +34,24 @@ object BackupFile {
     const val VERSION = 1
     const val MAX_BYTES = 5 * 1024 * 1024
 
-    fun buildJsonBackup(store: ExpenseStore, now: Instant = Instant.now()): String {
-        val envelope = buildJsonObject {
-            put("kind", KIND)
-            put("version", VERSION)
-            put("exportedAt", IsoTimestamps.format(now))
-            put("store", StoreCodec.toJsonObject(store))
-        }
+    fun buildJsonBackup(
+        store: ExpenseStore,
+        now: Instant = Instant.now(),
+    ): String {
+        val envelope =
+            buildJsonObject {
+                put("kind", KIND)
+                put("version", VERSION)
+                put("exportedAt", IsoTimestamps.format(now))
+                put("store", StoreCodec.toJsonObject(store))
+            }
         return StoreCodec.prettyJson.encodeToString(JsonObject.serializer(), envelope)
     }
 
-    fun fileName(format: BackupFormat, today: LocalDate = LocalDate.now()): String =
-        "expense-log-$today.${if (format == BackupFormat.JSON) "json" else "csv"}"
+    fun fileName(
+        format: BackupFormat,
+        today: LocalDate = LocalDate.now(),
+    ): String = "expense-log-$today.${if (format == BackupFormat.JSON) "json" else "csv"}"
 
     fun parse(
         name: String,
@@ -61,16 +69,18 @@ object BackupFile {
             val csv = StoreCsv.csvToStore(trimmed, today, nowIso, current)
             return ParsedBackup(BackupFormat.CSV, BackupScope.EXPENSES, csv.store, skippedRows = csv.skippedRows)
         }
-        val payload = runCatching { StoreCodec.decodeJsonObject(trimmed) }
-            .getOrElse { throw BackupException(BackupError.UNREADABLE) }
+        val payload =
+            runCatching { StoreCodec.decodeJsonObject(trimmed) }
+                .getOrElse { throw BackupException(BackupError.UNREADABLE) }
         val isEnvelope = payload["kind"]?.jsonPrimitive?.contentOrNull == KIND && payload["store"] is JsonObject
         val storeObj = if (isEnvelope) payload["store"]!!.jsonObject else payload
         if (StoreCodec.STORE_KEYS.none { it in storeObj }) throw BackupException(BackupError.NOT_A_BACKUP)
-        val exportedAt = if (isEnvelope) {
-            payload["exportedAt"]?.jsonPrimitive?.contentOrNull?.takeIf { IsoTimestamps.isValid(it) }
-        } else {
-            null
-        }
+        val exportedAt =
+            if (isEnvelope) {
+                payload["exportedAt"]?.jsonPrimitive?.contentOrNull?.takeIf { IsoTimestamps.isValid(it) }
+            } else {
+                null
+            }
         return ParsedBackup(
             format = BackupFormat.JSON,
             scope = BackupScope.ALL,

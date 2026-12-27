@@ -25,11 +25,12 @@ object SeriesCommands {
         val template = store.templates.firstOrNull { it.id == templateId } ?: return store
         if (!amount.isFinite() || amount <= 0.0) return store
         val active = BudgetMonth.activeBudgetMonth(store.finance, today.toString())
-        val from = if (scope == SeriesAmountScope.NEXT) {
-            BudgetCycles.periodStart(BudgetCycles.addMonthId(active.monthId, 1), active.cycle)
-        } else {
-            active.start
-        }
+        val from =
+            if (scope == SeriesAmountScope.NEXT) {
+                BudgetCycles.periodStart(BudgetCycles.addMonthId(active.monthId, 1), active.cycle)
+            } else {
+                active.start
+            }
         val kept = ExpenseCommands.keepAmountBeforeSeriesChange(store, templateId, amount, scope, today)
         val futureChanges = template.amountChanges?.filter { it.from > from }?.takeIf { it.isNotEmpty() }
         return ExpenseCommands.updateTemplate(kept, templateId, today) {
@@ -47,7 +48,9 @@ object SeriesCommands {
         if (!Calendar.isValidDateOnly(change.from) || !change.amount.isFinite() || change.amount <= 0.0) return store
         val kept = keepPaidAmountsFrom(store, templateId, change.from, today)
         return ExpenseCommands.updateTemplate(kept, templateId, today) {
-            it.copy(amountChanges = Recurrence.withAmountChange(it.amountChanges, change.copy(amount = MoneyMath.roundCents(change.amount))))
+            it.copy(
+                amountChanges = Recurrence.withAmountChange(it.amountChanges, change.copy(amount = MoneyMath.roundCents(change.amount))),
+            )
         }
     }
 
@@ -86,11 +89,12 @@ object SeriesCommands {
         val endDate = tpl.endDate ?: return store
         val yesterday = today.minusDays(1).toString()
         val gapFrom = if (Calendar.isValidDateOnly(endDate)) Calendar.parseDate(endDate).plusDays(1).toString() else null
-        val pauses = if (gapFrom != null && gapFrom <= yesterday) {
-            Recurrence.withPause(tpl.pauses, ExpensePause(gapFrom, yesterday))
-        } else {
-            tpl.pauses
-        }
+        val pauses =
+            if (gapFrom != null && gapFrom <= yesterday) {
+                Recurrence.withPause(tpl.pauses, ExpensePause(gapFrom, yesterday))
+            } else {
+                tpl.pauses
+            }
         return ExpenseCommands.updateTemplate(store, templateId, today) { it.copy(endDate = null, pauses = pauses) }
     }
 
@@ -103,18 +107,23 @@ object SeriesCommands {
         if (store.templates.none { it.id == templateId } || !Calendar.isValidDateOnly(pause.from)) return store
         if (pause.to != null && !Calendar.isValidDateOnly(pause.to)) return store
         val lastPaid = SeriesLifecycle.latestPaidChargeDate(store, templateId, today)
-        val from = if (lastPaid != null && lastPaid >= pause.from) {
-            Calendar.parseDate(lastPaid).plusDays(1).toString()
-        } else {
-            pause.from
-        }
+        val from =
+            if (lastPaid != null && lastPaid >= pause.from) {
+                Calendar.parseDate(lastPaid).plusDays(1).toString()
+            } else {
+                pause.from
+            }
         if (pause.to != null && pause.to < from) return store
         return ExpenseCommands.updateTemplate(store, templateId, today) {
             it.copy(pauses = Recurrence.withPause(it.pauses, ExpensePause(from, pause.to)))
         }
     }
 
-    fun resumeSeries(store: ExpenseStore, templateId: String, today: LocalDate = LocalDate.now()): ExpenseStore {
+    fun resumeSeries(
+        store: ExpenseStore,
+        templateId: String,
+        today: LocalDate = LocalDate.now(),
+    ): ExpenseStore {
         val tpl = store.templates.firstOrNull { it.id == templateId } ?: return store
         if (tpl.pauses.isNullOrEmpty()) return store
         return ExpenseCommands.updateTemplate(store, templateId, today) {
@@ -122,7 +131,12 @@ object SeriesCommands {
         }
     }
 
-    fun removePause(store: ExpenseStore, templateId: String, from: String, today: LocalDate = LocalDate.now()): ExpenseStore {
+    fun removePause(
+        store: ExpenseStore,
+        templateId: String,
+        from: String,
+        today: LocalDate = LocalDate.now(),
+    ): ExpenseStore {
         val tpl = store.templates.firstOrNull { it.id == templateId } ?: return store
         if (tpl.pauses?.none { it.from == from } != false) return store
         return ExpenseCommands.updateTemplate(store, templateId, today) {
@@ -130,9 +144,15 @@ object SeriesCommands {
         }
     }
 
-    private fun keepPaidAmountsFrom(store: ExpenseStore, templateId: String, from: String, today: LocalDate): ExpenseStore {
+    private fun keepPaidAmountsFrom(
+        store: ExpenseStore,
+        templateId: String,
+        from: String,
+        today: LocalDate,
+    ): ExpenseStore {
         val now = IsoTimestamps.now()
-        return SeriesLifecycle.seriesOccurrencesFrom(store, templateId, from, today)
+        return SeriesLifecycle
+            .seriesOccurrencesFrom(store, templateId, from, today)
             .filter { it.status == OccurrenceStatus.PAID && it.record == null && it.override?.amount == null }
             .fold(store) { acc, occ ->
                 OccurrenceOverrides.upsert(

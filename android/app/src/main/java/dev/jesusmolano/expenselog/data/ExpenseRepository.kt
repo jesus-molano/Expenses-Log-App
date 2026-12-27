@@ -1,0 +1,597 @@
+package dev.jesusmolano.expenselog.data
+
+import dev.jesusmolano.expenselog.BuildConfig
+import dev.jesusmolano.expenselog.core.commands.AccountCommands
+import dev.jesusmolano.expenselog.core.commands.BackupCommands
+import dev.jesusmolano.expenselog.core.commands.CategoryCommands
+import dev.jesusmolano.expenselog.core.commands.ExpenseCommands
+import dev.jesusmolano.expenselog.core.commands.FinanceCommands
+import dev.jesusmolano.expenselog.core.commands.OccurrenceEditPatch
+import dev.jesusmolano.expenselog.core.commands.SalaryScope
+import dev.jesusmolano.expenselog.core.commands.SeriesAmountScope
+import dev.jesusmolano.expenselog.core.commands.SeriesCommands
+import dev.jesusmolano.expenselog.core.domain.BudgetCycles
+import dev.jesusmolano.expenselog.core.domain.BudgetMonth
+import dev.jesusmolano.expenselog.core.domain.Calendar
+import dev.jesusmolano.expenselog.core.domain.CategoryInput
+import dev.jesusmolano.expenselog.core.model.BalanceAccountRole
+import dev.jesusmolano.expenselog.core.model.BudgetCycleAnchor
+import dev.jesusmolano.expenselog.core.model.CategoryTone
+import dev.jesusmolano.expenselog.core.model.DraftExpense
+import dev.jesusmolano.expenselog.core.model.ExpenseOccurrence
+import dev.jesusmolano.expenselog.core.model.ExpensePause
+import dev.jesusmolano.expenselog.core.model.ExpenseReminderSettings
+import dev.jesusmolano.expenselog.core.model.ExpenseStore
+import dev.jesusmolano.expenselog.core.model.ExpenseTemplate
+import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
+import dev.jesusmolano.expenselog.core.model.ReminderPreferences
+import dev.jesusmolano.expenselog.core.store.BackupScope
+import dev.jesusmolano.expenselog.core.store.SnapshotMeta
+import dev.jesusmolano.expenselog.core.store.SnapshotReason
+import dev.jesusmolano.expenselog.core.store.StoreNormalization
+import dev.jesusmolano.expenselog.core.util.IsoTimestamps
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+
+/**
+ * Resultado reversible de una mutación para alimentar `UndoBar` de forma consistente.
+ */
+data class UndoTicket(
+    val message: String,
+    val undo: () -> Unit,
+)
+
+/**
+ * Borrador persistido en memoria mientras el usuario cierra/reabre la hoja de alta.
+ */
+data class AddExpenseDraftState(
+    val amountText: String = "",
+    val name: String = "",
+    val dueDay: Int = LocalDate.now().dayOfMonth,
+    val startDate: String = LocalDate.now().toString(),
+    val categoryName: String = "General",
+    val frequency: dev.jesusmolano.expenselog.core.model.RecurrenceFrequency =
+        dev.jesusmolano.expenselog.core.model.RecurrenceFrequency.MONTHLY,
+    val description: String = "",
+    val reminderEnabled: Boolean = false,
+    val reminderDaysBefore: Int = 3,
+    val notes: String = "",
+    val cancellationUrl: String = "",
+    val commitmentEndDate: String = "",
+    val quickCaptureText: String = "",
+    val markInitialPaid: Boolean = false,
+)
+
+/**
+ * Única puerta de escritura de la app: envuelve todos los comandos de `:core`, persiste de forma
+ * atómica, crea instantáneas diarias, dispara `SyncEngine` y notifica avisos/widget.
+ */
+class ExpenseRepository(
+    private val localStorage: StoreLocalStorage,
+    private val snapshotStore: LocalSnapshotStore,
+    private val syncEngine: SyncEngine,
+    private val currentUserIdProvider: () -> String?,
+    private val onDataChanged: (ExpenseStore) -> Unit = {},
+    private val todayProvider: () -> LocalDate = LocalDate::now,
+    private val nowProvider: () -> Instant = Instant::now,
+) {
+    private val storeFlow = MutableStateFlow(ExpenseStore(schemaVersion = 3))
+    val store: StateFlow<ExpenseStore> = storeFlow.asStateFlow()
+
+    private val viewMonthFlow = MutableStateFlow(todayProvider().toString().take(7))
+    val viewMonthId: StateFlow<String> = viewMonthFlow.asStateFlow()
+
+    private val draftFlow = MutableStateFlow(AddExpenseDraftState())
+    val addExpenseDraft: StateFlow<AddExpenseDraftState> = draftFlow.asStateFlow()
+
+    private val recoveredCorruptFlow = MutableStateFlow<File?>(null)
+    val recoveredCorruptFile: StateFlow<File?> = recoveredCorruptFlow.asStateFlow()
+
+    private var currentOwnerId: String? = null
+    private var currentRevision: Long? = null
+    private var currentDirty: Boolean = false
+
+    init {
+        reloadFromDisk()
+    }
+
+    fun reloadFromDisk() {
+        val today = todayProvider()
+        when (val read = localStorage.read(today)) {
+            is LocalStoreReadResult.Loaded -> {
+                currentOwnerId = read.envelope.ownerId
+                currentRevision = read.envelope.revision
+                currentDirty = read.envelope.dirty
+                storeFlow.value = read.envelope.store
+                syncViewMonthToActive(read.envelope.store, today)
+                snapshotStore.saveIfNeeded(read.envelope.store, SnapshotReason.DAILY, nowProvider(), today)
+            }
+
+            is LocalStoreReadResult.RecoveredFromCorrupt -> {
+                recoveredCorruptFlow.value = read.quarantineFile
+                currentOwnerId = null
+                currentRevision = null
+                currentDirty = false
+                storeFlow.value = ExpenseStore(schemaVersion = 3)
+                syncViewMonthToActive(storeFlow.value, today)
+            }
+
+            is LocalStoreReadResult.Empty -> {
+                currentOwnerId = null
+                currentRevision = null
+                currentDirty = false
+                storeFlow.value = ExpenseStore(schemaVersion = 3)
+                syncViewMonthToActive(storeFlow.value, today)
+            }
+        }
+    }
+
+    fun applySyncedEnvelope(envelope: LocalStoreEnvelope) {
+        currentOwnerId = envelope.ownerId
+        currentRevision = envelope.revision
+        currentDirty = envelope.dirty
+        storeFlow.value = envelope.store
+        onDataChanged(envelope.store)
+    }
+
+    fun dismissCorruptNotice() {
+        recoveredCorruptFlow.value = null
+    }
+
+    fun setViewMonth(monthId: String) {
+        viewMonthFlow.value = monthId
+    }
+
+    fun stepViewMonth(delta: Int) {
+        viewMonthFlow.value = BudgetCycles.addMonthId(viewMonthFlow.value, delta)
+    }
+
+    fun resetViewMonthToActive() {
+        syncViewMonthToActive(storeFlow.value, todayProvider())
+    }
+
+    fun updateDraft(transform: (AddExpenseDraftState) -> AddExpenseDraftState) {
+        draftFlow.value = transform(draftFlow.value)
+    }
+
+    fun clearDraft() {
+        draftFlow.value =
+            AddExpenseDraftState(
+                dueDay = todayProvider().dayOfMonth,
+                startDate = todayProvider().toString(),
+            )
+    }
+
+    // --- Comandos de cobros y series ---
+
+    fun togglePaid(occurrence: ExpenseOccurrence): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, occurrence)
+        val next = ExpenseCommands.togglePaid(current, occurrence, nowProvider())
+        commit(next)
+        val label =
+            if (occurrence.status == OccurrenceStatus.PAID) {
+                "Marcado pendiente: ${occurrence.template.name}"
+            } else {
+                "Pagado: ${occurrence.template.name}"
+            }
+        return UndoTicket(label) { restoreUndoSnapshot(snapshot) }
+    }
+
+    fun payOccurrence(
+        occurrence: ExpenseOccurrence,
+        amountPaid: Double,
+        paidAt: String? = null,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, occurrence)
+        val next = ExpenseCommands.payOccurrence(current, occurrence, amountPaid, paidAt, nowProvider())
+        commit(next)
+        return UndoTicket("Pago guardado: ${occurrence.template.name}") { restoreUndoSnapshot(snapshot) }
+    }
+
+    fun skipOccurrence(occurrence: ExpenseOccurrence): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, occurrence)
+        val next = ExpenseCommands.skipOccurrence(current, occurrence, IsoTimestamps.format(nowProvider()))
+        commit(next)
+        return UndoTicket("Saltado: ${occurrence.template.name}") { restoreUndoSnapshot(snapshot) }
+    }
+
+    fun restoreOccurrence(occurrence: ExpenseOccurrence): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, occurrence)
+        val next = ExpenseCommands.restoreOccurrence(current, occurrence, IsoTimestamps.format(nowProvider()))
+        commit(next)
+        return UndoTicket("Restaurado: ${occurrence.template.name}") { restoreUndoSnapshot(snapshot) }
+    }
+
+    fun editOccurrence(
+        occurrence: ExpenseOccurrence,
+        patch: OccurrenceEditPatch,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, occurrence)
+        val next =
+            ExpenseCommands.editOccurrence(
+                store = current,
+                occurrence = occurrence,
+                patch = patch,
+                today = todayProvider().toString(),
+                now = nowProvider(),
+            )
+        commit(next)
+        return UndoTicket("Cobro actualizado: ${occurrence.template.name}") { restoreUndoSnapshot(snapshot) }
+    }
+
+    fun moveOccurrenceSeries(
+        occurrence: ExpenseOccurrence,
+        dueDate: String,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, occurrence)
+        val next = ExpenseCommands.moveOccurrenceSeries(current, occurrence, dueDate, todayProvider())
+        commit(next)
+        return UndoTicket("Serie movida: ${occurrence.template.name}") { restoreUndoSnapshot(snapshot) }
+    }
+
+    fun addExpense(
+        draft: DraftExpense,
+        initialStatus: OccurrenceStatus = OccurrenceStatus.DUE,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val next =
+            ExpenseCommands.addExpense(
+                store = current,
+                draft = draft,
+                initialStatus = initialStatus,
+                today = todayProvider(),
+                now = IsoTimestamps.format(nowProvider()),
+            )
+        val createdTemplateId = next.templates.firstOrNull { t -> current.templates.none { it.id == t.id } }?.id
+        commit(next)
+        return UndoTicket("Gasto añadido: ${draft.name}") {
+            createdTemplateId?.let { commit(ExpenseCommands.deleteExpense(storeFlow.value, it)) }
+        }
+    }
+
+    fun updateTemplate(
+        templateId: String,
+        amountScope: SeriesAmountScope? = null,
+        nextAmount: Double? = null,
+        transform: (ExpenseTemplate) -> ExpenseTemplate,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, templateId = templateId)
+        val prepared =
+            if (amountScope != null && nextAmount != null) {
+                ExpenseCommands.keepAmountBeforeSeriesChange(current, templateId, nextAmount, amountScope, todayProvider())
+            } else {
+                current
+            }
+        val next = ExpenseCommands.updateTemplate(prepared, templateId, todayProvider(), transform)
+        commit(next)
+        val name = next.templates.firstOrNull { it.id == templateId }?.name ?: "Serie"
+        return UndoTicket("Serie actualizada: $name") { restoreUndoSnapshot(snapshot) }
+    }
+
+    fun setTemplateReminder(
+        templateId: String,
+        reminder: ExpenseReminderSettings?,
+    ) {
+        commit(ExpenseCommands.setTemplateReminder(storeFlow.value, templateId, reminder, todayProvider()))
+    }
+
+    fun pauseSeries(
+        templateId: String,
+        from: String,
+        to: String?,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, templateId = templateId)
+        val next = SeriesCommands.pauseSeries(current, templateId, ExpensePause(from, to), todayProvider())
+        commit(next)
+        return UndoTicket("Serie pausada") { restoreUndoSnapshot(snapshot) }
+    }
+
+    fun resumeSeries(templateId: String): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, templateId = templateId)
+        val next = SeriesCommands.resumeSeries(current, templateId, todayProvider())
+        commit(next)
+        return UndoTicket("Serie reanudada") { restoreUndoSnapshot(snapshot) }
+    }
+
+    fun endSeries(
+        templateId: String,
+        endDate: String?,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, templateId = templateId)
+        val next =
+            if (endDate != null) {
+                SeriesCommands.endSeries(current, templateId, endDate, todayProvider())
+            } else {
+                SeriesCommands.reactivateSeries(current, templateId, todayProvider())
+            }
+        commit(next)
+        return UndoTicket(if (endDate != null) "Serie finalizada" else "Fin de serie quitado") {
+            restoreUndoSnapshot(snapshot)
+        }
+    }
+
+    fun deleteTemplate(templateId: String): UndoTicket {
+        val current = storeFlow.value
+        val snapshot = ExpenseCommands.captureUndoSnapshot(current, templateId = templateId)
+        val name = current.templates.firstOrNull { it.id == templateId }?.name ?: "Serie"
+        commit(ExpenseCommands.deleteExpense(current, templateId))
+        return UndoTicket("Serie eliminada: $name") { restoreUndoSnapshot(snapshot) }
+    }
+
+    // --- Comandos de ahorro, plan y cuentas ---
+
+    fun addSavingsEntry(
+        monthId: String,
+        date: String,
+        amount: Double,
+        note: String?,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val next = FinanceCommands.addSavingsEntry(current, monthId, date, amount, note, now = nowProvider())
+        val createdId =
+            next.finance.savingsEntries.keys
+                .firstOrNull { it !in current.finance.savingsEntries.keys }
+        commit(next)
+        val label = if (amount < 0) "Retirada registrada" else "Ahorro apuntado"
+        return UndoTicket(label) {
+            createdId?.let { commit(FinanceCommands.deleteSavingsEntry(storeFlow.value, it, nowProvider())) }
+        }
+    }
+
+    fun updateSavingsEntry(
+        entryId: String,
+        date: String,
+        amount: Double,
+        note: String?,
+    ): UndoTicket {
+        val previous = storeFlow.value.finance.savingsEntries[entryId]
+        val next = FinanceCommands.updateSavingsEntry(storeFlow.value, entryId, date, amount, note, nowProvider())
+        commit(next)
+        return UndoTicket("Apunte actualizado") {
+            previous?.let { commit(FinanceCommands.restoreSavingsEntry(storeFlow.value, it, nowProvider())) }
+        }
+    }
+
+    fun deleteSavingsEntry(entryId: String): UndoTicket {
+        val previous = storeFlow.value.finance.savingsEntries[entryId]
+        val next = FinanceCommands.deleteSavingsEntry(storeFlow.value, entryId, nowProvider())
+        commit(next)
+        return UndoTicket("Apunte eliminado") {
+            previous?.let { commit(FinanceCommands.restoreSavingsEntry(storeFlow.value, it, nowProvider())) }
+        }
+    }
+
+    fun updateMonthlySalary(
+        monthId: String,
+        amount: Double,
+        dayOfMonth: Int,
+        scope: SalaryScope = SalaryScope.FROM_MONTH,
+    ) {
+        commit(FinanceCommands.updateMonthlySalary(storeFlow.value, monthId, amount, dayOfMonth, scope, nowProvider()))
+    }
+
+    fun updateSavingsTarget(
+        monthId: String,
+        target: Double,
+    ) {
+        commit(FinanceCommands.updateSavingsTarget(storeFlow.value, monthId, target, nowProvider()))
+    }
+
+    fun updateSalaryExtraPay(
+        monthId: String,
+        months: List<Int>,
+        amount: Double?,
+    ) {
+        commit(FinanceCommands.updateSalaryExtraPay(storeFlow.value, monthId, months, amount, nowProvider()))
+    }
+
+    fun recordSalaryReceipt(
+        monthId: String,
+        amount: Double,
+        receivedOn: String,
+    ): UndoTicket {
+        commit(FinanceCommands.recordSalaryReceipt(storeFlow.value, monthId, amount, receivedOn, nowProvider()))
+        return UndoTicket("Nómina registrada") {
+            commit(FinanceCommands.undoSalaryReceipt(storeFlow.value, monthId, nowProvider()))
+        }
+    }
+
+    fun updateBudgetCycle(anchor: BudgetCycleAnchor) {
+        commit(FinanceCommands.updateBudgetCycle(storeFlow.value, anchor, nowProvider()))
+    }
+
+    fun closeMonth(monthId: String): UndoTicket {
+        val next = FinanceCommands.closeMonth(storeFlow.value, monthId, nowProvider())
+        commit(next)
+        syncViewMonthToActive(next, todayProvider())
+        return UndoTicket("Mes cerrado") {
+            val reopened = FinanceCommands.reopenMonth(storeFlow.value, monthId, nowProvider())
+            commit(reopened)
+            viewMonthFlow.value = monthId
+        }
+    }
+
+    fun reopenMonth(monthId: String) {
+        commit(FinanceCommands.reopenMonth(storeFlow.value, monthId, nowProvider()))
+        viewMonthFlow.value = monthId
+    }
+
+    fun recordPrimaryBalance(
+        date: String,
+        amount: Double,
+    ) {
+        commit(FinanceCommands.recordBalance(storeFlow.value, date, amount, nowProvider()))
+    }
+
+    fun deletePrimaryBalance(date: String) {
+        commit(FinanceCommands.deleteBalance(storeFlow.value, date, nowProvider()))
+    }
+
+    fun addBalanceAccount(
+        name: String,
+        role: BalanceAccountRole,
+    ) {
+        commit(AccountCommands.addAccount(storeFlow.value, name, role, nowProvider()))
+    }
+
+    fun recordAccountBalance(
+        accountId: String,
+        date: String,
+        amount: Double,
+    ) {
+        commit(AccountCommands.recordBalance(storeFlow.value, accountId, date, amount, nowProvider()))
+    }
+
+    fun deleteBalanceAccount(accountId: String) {
+        commit(AccountCommands.deleteAccount(storeFlow.value, accountId, nowProvider()))
+    }
+
+    fun addCategory(
+        name: String,
+        tone: CategoryTone,
+    ) {
+        val (next, _) =
+            CategoryCommands.create(
+                storeFlow.value,
+                CategoryInput(name = name, tone = tone),
+                IsoTimestamps.format(nowProvider()),
+            )
+        commit(next)
+    }
+
+    fun deleteCategory(
+        categoryId: String,
+        replacementName: String = "General",
+    ) {
+        commit(
+            CategoryCommands.delete(
+                storeFlow.value,
+                categoryId,
+                replacementName,
+                IsoTimestamps.format(nowProvider()),
+            ),
+        )
+    }
+
+    fun updateReminderPreferences(transform: (ReminderPreferences) -> ReminderPreferences) {
+        val current = storeFlow.value
+        val existing =
+            current.preferences.reminders
+                ?: dev.jesusmolano.expenselog.core.domain.ReminderSchedule.DEFAULT_PREFERENCES
+        val updated = transform(existing).copy(updatedAt = IsoTimestamps.after(existing.updatedAt, nowProvider()))
+        commit(current.copy(preferences = current.preferences.copy(reminders = updated)))
+    }
+
+    // --- Copias, instantáneas y datos de prueba ---
+
+    fun listSnapshots(): List<SnapshotMeta> = snapshotStore.list()
+
+    fun createManualSnapshot(): SnapshotMeta? =
+        snapshotStore.saveIfNeeded(storeFlow.value, SnapshotReason.MANUAL, nowProvider(), todayProvider())
+
+    fun restoreSnapshot(snapshotId: String): Boolean {
+        val target = snapshotStore.read(snapshotId, todayProvider()) ?: return false
+        snapshotStore.saveIfNeeded(storeFlow.value, SnapshotReason.BEFORE_RESTORE, nowProvider(), todayProvider())
+        val replaced =
+            BackupCommands.replaceStoreContents(
+                current = storeFlow.value,
+                file = target,
+                scope = BackupScope.ALL,
+                now = nowProvider(),
+                today = todayProvider(),
+            )
+        commit(replaced)
+        return true
+    }
+
+    fun applyImport(
+        preview: BackupImportPreview,
+        replace: Boolean,
+    ) {
+        snapshotStore.saveIfNeeded(storeFlow.value, SnapshotReason.BEFORE_IMPORT, nowProvider(), todayProvider())
+        val next =
+            if (replace) {
+                BackupCommands.replaceStoreContents(
+                    current = storeFlow.value,
+                    file = preview.incomingStore,
+                    scope = BackupScope.ALL,
+                    now = nowProvider(),
+                    today = todayProvider(),
+                )
+            } else {
+                BackupTransferManager.mergeImported(storeFlow.value, preview.incomingStore, todayProvider())
+            }
+        commit(next)
+    }
+
+    fun wipeLocalData() {
+        snapshotStore.saveIfNeeded(storeFlow.value, SnapshotReason.BEFORE_CLEAR, nowProvider(), todayProvider())
+        localStorage.clear()
+        currentOwnerId = null
+        currentRevision = null
+        currentDirty = false
+        val empty = ExpenseStore(schemaVersion = 3)
+        storeFlow.value = empty
+        syncViewMonthToActive(empty, todayProvider())
+        onDataChanged(empty)
+    }
+
+    fun loadDebugDemoData() {
+        if (!BuildConfig.DEBUG) return
+        val demo = DebugDemoSeed.build(todayProvider())
+        commit(demo)
+        syncViewMonthToActive(demo, todayProvider())
+    }
+
+    private fun restoreUndoSnapshot(snapshot: dev.jesusmolano.expenselog.core.commands.StoreUndoSnapshot) {
+        val restored = ExpenseCommands.applyUndoSnapshot(storeFlow.value, snapshot, nowProvider())
+        commit(restored)
+    }
+
+    private fun syncViewMonthToActive(
+        store: ExpenseStore,
+        today: LocalDate,
+    ) {
+        val active = BudgetMonth.activeBudgetMonth(store.finance, today.toString())
+        viewMonthFlow.value = active.monthId
+    }
+
+    private fun commit(nextStore: ExpenseStore) {
+        val today = todayProvider()
+        val normalized = StoreNormalization.normalize(nextStore, today, migrateSavingsToEntries = true)
+        val userId = currentUserIdProvider()
+        val owned = if (!userId.isNullOrBlank()) StoreNormalization.assignOwner(normalized, userId) else normalized
+        if (!userId.isNullOrBlank()) {
+            currentOwnerId = userId
+            currentDirty = true
+        }
+        storeFlow.value = owned
+        localStorage.write(
+            LocalStoreEnvelope(
+                store = owned,
+                ownerId = currentOwnerId,
+                dirty = currentDirty,
+                revision = currentRevision,
+            ),
+        )
+        snapshotStore.saveIfNeeded(owned, SnapshotReason.DAILY, nowProvider(), today)
+        onDataChanged(owned)
+        if (!userId.isNullOrBlank()) {
+            syncEngine.schedulePush(userId)
+        }
+    }
+}

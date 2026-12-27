@@ -3,23 +3,36 @@ package dev.jesusmolano.expenselog.core.domain
 import dev.jesusmolano.expenselog.core.model.ExpenseOccurrenceOverride
 import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
 
-data class OccurrenceKey(val templateId: String, val occurrenceDate: String)
+data class OccurrenceKey(
+    val templateId: String,
+    val occurrenceDate: String,
+)
 
 object Overrides {
     const val NO_STATUS_DECISION = "1970-01-01T00:00:00.000Z"
 
     fun overrideIdFor(key: OccurrenceKey): String = "ovr:${key.templateId}:${key.occurrenceDate}"
-    fun overrideIdFor(templateId: String, occurrenceDate: String): String = "ovr:$templateId:$occurrenceDate"
 
-    fun occurrenceKeyOf(templateId: String, occurrenceDate: String): String = "$templateId:$occurrenceDate"
+    fun overrideIdFor(
+        templateId: String,
+        occurrenceDate: String,
+    ): String = "ovr:$templateId:$occurrenceDate"
+
+    fun occurrenceKeyOf(
+        templateId: String,
+        occurrenceDate: String,
+    ): String = "$templateId:$occurrenceDate"
+
     fun occurrenceKeyOf(override: ExpenseOccurrenceOverride): String = "${override.templateId}:${override.occurrenceDate}"
+
     fun occurrenceKeyOf(key: OccurrenceKey): String = "${key.templateId}:${key.occurrenceDate}"
 
-    private fun statusRank(status: OccurrenceStatus): Int = when (status) {
-        OccurrenceStatus.DUE -> 0
-        OccurrenceStatus.SKIPPED -> 1
-        OccurrenceStatus.PAID -> 2
-    }
+    private fun statusRank(status: OccurrenceStatus): Int =
+        when (status) {
+            OccurrenceStatus.DUE -> 0
+            OccurrenceStatus.SKIPPED -> 1
+            OccurrenceStatus.PAID -> 2
+        }
 
     fun isNeutralOverride(override: ExpenseOccurrenceOverride): Boolean =
         override.status == OccurrenceStatus.DUE &&

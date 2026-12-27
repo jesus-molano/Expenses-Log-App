@@ -25,7 +25,10 @@ object IsoTimestamps {
 
     fun isValid(value: String?): Boolean = parseOrNull(value) != null
 
-    fun after(previous: String?, now: Instant = Instant.now()): String {
+    fun after(
+        previous: String?,
+        now: Instant = Instant.now(),
+    ): String {
         val prevMillis = parseOrNull(previous)?.toEpochMilli()
         val targetMillis = if (prevMillis == null) now.toEpochMilli() else maxOf(now.toEpochMilli(), prevMillis + 1L)
         return formatMillis(targetMillis)

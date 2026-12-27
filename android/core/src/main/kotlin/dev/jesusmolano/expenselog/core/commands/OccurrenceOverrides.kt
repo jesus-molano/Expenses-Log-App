@@ -37,11 +37,12 @@ data class OverridePatch(
 )
 
 object OccurrenceOverrides {
-    private fun statusRank(status: OccurrenceStatus): Int = when (status) {
-        OccurrenceStatus.DUE -> 0
-        OccurrenceStatus.SKIPPED -> 1
-        OccurrenceStatus.PAID -> 2
-    }
+    private fun statusRank(status: OccurrenceStatus): Int =
+        when (status) {
+            OccurrenceStatus.DUE -> 0
+            OccurrenceStatus.SKIPPED -> 1
+            OccurrenceStatus.PAID -> 2
+        }
 
     fun upsert(
         store: ExpenseStore,
@@ -69,26 +70,32 @@ object OccurrenceOverrides {
             if (patch.setReminderDismissedChargeDate) patch.reminderDismissedChargeDate else existing?.reminderDismissedChargeDate
 
         val statusChanged = Overrides.statusChangedBetween(existing, nextStatus, nextPaidAt, nextAmountPaid)
-        val next = ExpenseOccurrenceOverride(
-            id = id,
-            userId = existing?.userId ?: "demo",
-            templateId = key.templateId,
-            occurrenceDate = key.occurrenceDate,
-            dueDate = nextDueDate,
-            sortOrder = nextSortOrder,
-            status = nextStatus,
-            name = nextName,
-            amount = nextAmount,
-            categoryId = nextCategoryId,
-            paidAt = nextPaidAt,
-            amountPaid = nextAmountPaid,
-            note = nextNote,
-            reminderDismissedAt = nextDismissedAt,
-            reminderDismissedChargeDate = nextDismissedCharge,
-            updatedAt = now,
-            statusUpdatedAt = if (statusChanged) now else (existing?.statusUpdatedAt ?: existing?.updatedAt ?: Overrides.NO_STATUS_DECISION),
-            extras = existing?.extras ?: dev.jesusmolano.expenselog.core.model.EmptyJsonObject,
-        )
+        val next =
+            ExpenseOccurrenceOverride(
+                id = id,
+                userId = existing?.userId ?: "demo",
+                templateId = key.templateId,
+                occurrenceDate = key.occurrenceDate,
+                dueDate = nextDueDate,
+                sortOrder = nextSortOrder,
+                status = nextStatus,
+                name = nextName,
+                amount = nextAmount,
+                categoryId = nextCategoryId,
+                paidAt = nextPaidAt,
+                amountPaid = nextAmountPaid,
+                note = nextNote,
+                reminderDismissedAt = nextDismissedAt,
+                reminderDismissedChargeDate = nextDismissedCharge,
+                updatedAt = now,
+                statusUpdatedAt =
+                    if (statusChanged) {
+                        now
+                    } else {
+                        existing?.statusUpdatedAt ?: existing?.updatedAt ?: Overrides.NO_STATUS_DECISION
+                    },
+                extras = existing?.extras ?: dev.jesusmolano.expenselog.core.model.EmptyJsonObject,
+            )
 
         val replacedIds = matches.map { it.id }.filter { it != id }
         val nextDeleted =
@@ -103,7 +110,10 @@ object OccurrenceOverrides {
         )
     }
 
-    fun scheduleChanged(previous: ExpenseTemplate, next: ExpenseTemplate): Boolean =
+    fun scheduleChanged(
+        previous: ExpenseTemplate,
+        next: ExpenseTemplate,
+    ): Boolean =
         previous.dueDay != next.dueDay ||
             previous.startDate != next.startDate ||
             previous.recurrence != next.recurrence
@@ -120,10 +130,11 @@ object OccurrenceOverrides {
         today: LocalDate = LocalDate.now(),
     ): ExpenseStore {
         val openFrom = today.withDayOfMonth(1).toString()
-        val candidates = store.overrides
-            .filter { it.occurrenceDate >= openFrom && !Overrides.isNeutralOverride(it) }
-            .map { it.templateId }
-            .toSet()
+        val candidates =
+            store.overrides
+                .filter { it.occurrenceDate >= openFrom && !Overrides.isNeutralOverride(it) }
+                .map { it.templateId }
+                .toSet()
         if (candidates.isEmpty()) return store
         return store.templates
             .filter { it.id in candidates }
@@ -148,70 +159,78 @@ object OccurrenceOverrides {
             val month = Calendar.parseDate(override.occurrenceDate)
             val monthStart = month.withDayOfMonth(1).toString()
             val monthEnd = month.withDayOfMonth(month.lengthOfMonth()).toString()
-            val scheduledWithoutLifecycle = Recurrence.generateTemplateDates(
-                template.copy(endDate = null, pauses = null),
-                monthStart,
-                monthEnd,
-            )
+            val scheduledWithoutLifecycle =
+                Recurrence.generateTemplateDates(
+                    template.copy(endDate = null, pauses = null),
+                    monthStart,
+                    monthEnd,
+                )
             if (override.occurrenceDate in scheduledWithoutLifecycle) continue
             val targets = Recurrence.generateTemplateDates(template, monthStart, monthEnd)
             val target = targets.singleOrNull() ?: continue
             if (target == override.occurrenceDate) continue
 
-            val targetExisting = result.overrides.firstOrNull {
-                it.templateId == template.id && it.occurrenceDate == target
-            }
+            val targetExisting =
+                result.overrides.firstOrNull {
+                    it.templateId == template.id && it.occurrenceDate == target
+                }
             if (targetExisting == null ||
                 Overrides.isNeutralOverride(targetExisting) ||
                 statusRank(override.status) > statusRank(targetExisting.status)
             ) {
-                result = upsert(
-                    result,
-                    OccurrenceKey(template.id, target),
-                    OverridePatch(
-                        setDueDate = true,
-                        dueDate = override.dueDate?.takeIf { it != target },
-                        setSortOrder = true,
-                        sortOrder = override.sortOrder,
-                        setStatus = true,
-                        status = override.status,
-                        setName = true,
-                        name = override.name,
-                        setAmount = true,
-                        amount = override.amount,
-                        setCategoryId = true,
-                        categoryId = override.categoryId,
-                        setPaidAt = true,
-                        paidAt = override.paidAt,
-                        setAmountPaid = true,
-                        amountPaid = override.amountPaid,
-                        setNote = true,
-                        note = override.note,
-                        setReminderDismissedAt = true,
-                        reminderDismissedAt = override.reminderDismissedAt,
-                        setReminderDismissedChargeDate = true,
-                        reminderDismissedChargeDate = override.reminderDismissedChargeDate,
-                    ),
-                    now = now,
-                )
+                result =
+                    upsert(
+                        result,
+                        OccurrenceKey(template.id, target),
+                        OverridePatch(
+                            setDueDate = true,
+                            dueDate = override.dueDate?.takeIf { it != target },
+                            setSortOrder = true,
+                            sortOrder = override.sortOrder,
+                            setStatus = true,
+                            status = override.status,
+                            setName = true,
+                            name = override.name,
+                            setAmount = true,
+                            amount = override.amount,
+                            setCategoryId = true,
+                            categoryId = override.categoryId,
+                            setPaidAt = true,
+                            paidAt = override.paidAt,
+                            setAmountPaid = true,
+                            amountPaid = override.amountPaid,
+                            setNote = true,
+                            note = override.note,
+                            setReminderDismissedAt = true,
+                            reminderDismissedAt = override.reminderDismissedAt,
+                            setReminderDismissedChargeDate = true,
+                            reminderDismissedChargeDate = override.reminderDismissedChargeDate,
+                        ),
+                        now = now,
+                    )
             }
             result = neutralize(result, OccurrenceKey(override.templateId, override.occurrenceDate), now)
         }
         return result
     }
 
-    private fun neutralize(store: ExpenseStore, key: OccurrenceKey, now: String): ExpenseStore {
+    private fun neutralize(
+        store: ExpenseStore,
+        key: OccurrenceKey,
+        now: String,
+    ): ExpenseStore {
         val keyId = Overrides.occurrenceKeyOf(key)
         val existing = store.overrides.firstOrNull { Overrides.occurrenceKeyOf(it) == keyId }
-        val neutral = ExpenseOccurrenceOverride(
-            id = Overrides.overrideIdFor(key),
-            userId = existing?.userId ?: "demo",
-            templateId = key.templateId,
-            occurrenceDate = key.occurrenceDate,
-            status = OccurrenceStatus.DUE,
-            updatedAt = now,
-            statusUpdatedAt = now,
-        )
+        val neutral =
+            ExpenseOccurrenceOverride(
+                id = Overrides.overrideIdFor(key),
+                userId = existing?.userId ?: "demo",
+                templateId = key.templateId,
+                occurrenceDate = key.occurrenceDate,
+                status = OccurrenceStatus.DUE,
+                updatedAt = now,
+                statusUpdatedAt = now,
+            )
         return store.copy(overrides = store.overrides.filter { Overrides.occurrenceKeyOf(it) != keyId } + neutral)
     }
 }

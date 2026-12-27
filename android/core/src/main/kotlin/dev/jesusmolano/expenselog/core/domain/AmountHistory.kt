@@ -7,7 +7,10 @@ import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import java.time.LocalDate
 
-data class PaidAmountAverage(val amount: Double, val count: Int)
+data class PaidAmountAverage(
+    val amount: Double,
+    val count: Int,
+)
 
 data class ChargeHistoryEntry(
     val occurrence: ExpenseOccurrence,
@@ -16,16 +19,24 @@ data class ChargeHistoryEntry(
     val difference: Double,
 )
 
-data class PriceHistoryEntry(val from: String, val to: String, val amount: Double)
+data class PriceHistoryEntry(
+    val from: String,
+    val to: String,
+    val amount: Double,
+)
 
 object AmountHistory {
     private const val HISTORY_MONTHS = 24L
 
-    fun averagePaidAmount(occurrences: List<ExpenseOccurrence>, count: Int = 3): PaidAmountAverage? {
-        val recent = occurrences
-            .filter { it.status == OccurrenceStatus.PAID }
-            .sortedWith(newestFirst)
-            .take(count)
+    fun averagePaidAmount(
+        occurrences: List<ExpenseOccurrence>,
+        count: Int = 3,
+    ): PaidAmountAverage? {
+        val recent =
+            occurrences
+                .filter { it.status == OccurrenceStatus.PAID }
+                .sortedWith(newestFirst)
+                .take(count)
         if (recent.isEmpty()) return null
         val total = recent.sumOf { Finance.paidAmount(it) }
         return PaidAmountAverage(MoneyMath.roundCents(total / recent.size), recent.size)
@@ -37,9 +48,11 @@ object AmountHistory {
         fromDate: String,
         toDate: String,
         language: AppLanguage = AppLanguage.ES,
-    ): List<ExpenseOccurrence> = Finance.generateStoreOccurrences(store, fromDate, toDate, language)
-        .filter { it.template.id == templateId }
-        .sortedWith(newestFirst)
+    ): List<ExpenseOccurrence> =
+        Finance
+            .generateStoreOccurrences(store, fromDate, toDate, language)
+            .filter { it.template.id == templateId }
+            .sortedWith(newestFirst)
 
     fun suggestedPaidAmount(
         store: ExpenseStore,
@@ -75,8 +88,7 @@ object AmountHistory {
             date.minusMonths(HISTORY_MONTHS).toString(),
             futureEnd,
             language,
-        )
-            .filter { it.dueDate <= monthEnd || it.status == OccurrenceStatus.PAID }
+        ).filter { it.dueDate <= monthEnd || it.status == OccurrenceStatus.PAID }
             .take(limit)
             .map { occurrence ->
                 val planned = occurrence.template.amount
@@ -97,13 +109,14 @@ object AmountHistory {
         limit: Int = 6,
         language: AppLanguage = AppLanguage.ES,
     ): List<PriceHistoryEntry> {
-        val chronological = templateOccurrencesBetween(
-            store,
-            templateId,
-            LocalDate.parse(today).minusMonths(HISTORY_MONTHS).toString(),
-            today,
-            language,
-        ).filter { it.status != OccurrenceStatus.SKIPPED }.reversed()
+        val chronological =
+            templateOccurrencesBetween(
+                store,
+                templateId,
+                LocalDate.parse(today).minusMonths(HISTORY_MONTHS).toString(),
+                today,
+                language,
+            ).filter { it.status != OccurrenceStatus.SKIPPED }.reversed()
 
         val entries = mutableListOf<PriceHistoryEntry>()
         for (occurrence in chronological) {
@@ -118,6 +131,7 @@ object AmountHistory {
         return entries.reversed().take(limit)
     }
 
-    private val newestFirst = compareByDescending<ExpenseOccurrence> { it.occurrenceDate }
-        .thenByDescending { it.dueDate }
+    private val newestFirst =
+        compareByDescending<ExpenseOccurrence> { it.occurrenceDate }
+            .thenByDescending { it.dueDate }
 }

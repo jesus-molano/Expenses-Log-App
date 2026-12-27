@@ -8,15 +8,18 @@ object TextFold {
     private val nonWord = Regex("[^\\p{L}\\p{N}]+")
 
     fun fold(value: String): String =
-        diacritics.replace(Normalizer.normalize(value, Normalizer.Form.NFD), "")
+        diacritics
+            .replace(Normalizer.normalize(value, Normalizer.Form.NFD), "")
             .lowercase(Locale.ROOT)
             .trim()
 
-    fun hasWord(foldedText: String, phrase: String): Boolean {
+    fun hasWord(
+        foldedText: String,
+        phrase: String,
+    ): Boolean {
         val escaped = Regex.escape(phrase)
         return Regex("(^|[^\\p{L}\\p{N}])$escaped($|[^\\p{L}\\p{N}])").containsMatchIn(foldedText)
     }
 
-    fun wordsOf(folded: String): List<String> =
-        folded.split(nonWord).filter { it.isNotEmpty() }
+    fun wordsOf(folded: String): List<String> = folded.split(nonWord).filter { it.isNotEmpty() }
 }

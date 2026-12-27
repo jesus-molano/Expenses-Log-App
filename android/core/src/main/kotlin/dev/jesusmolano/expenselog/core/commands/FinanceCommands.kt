@@ -33,21 +33,26 @@ object FinanceCommands {
         val id = Finance.toMonthId(monthId)
         val stamp = IsoTimestamps.format(now)
         return store.copy(
-            finance = store.finance.copy(
-                monthlySalary = store.finance.monthlySalary + (
-                    id to MonthlySalarySettings(
-                        amount = maxOf(MoneyMath.roundCents(salaryAmount), 0.0),
-                        dayOfMonth = salaryDay.coerceIn(1, 31),
-                        updatedAt = stamp,
-                    )
-                    ),
-                monthlySavingsTargets = store.finance.monthlySavingsTargets + (
-                    id to MonthlySavingsTarget(
-                        amount = maxOf(MoneyMath.roundCents(savingsTarget), 0.0),
-                        updatedAt = stamp,
-                    )
-                    ),
-            ),
+            finance =
+                store.finance.copy(
+                    monthlySalary =
+                        store.finance.monthlySalary + (
+                            id to
+                                MonthlySalarySettings(
+                                    amount = maxOf(MoneyMath.roundCents(salaryAmount), 0.0),
+                                    dayOfMonth = salaryDay.coerceIn(1, 31),
+                                    updatedAt = stamp,
+                                )
+                        ),
+                    monthlySavingsTargets =
+                        store.finance.monthlySavingsTargets + (
+                            id to
+                                MonthlySavingsTarget(
+                                    amount = maxOf(MoneyMath.roundCents(savingsTarget), 0.0),
+                                    updatedAt = stamp,
+                                )
+                        ),
+                ),
         )
     }
 
@@ -62,11 +67,12 @@ object FinanceCommands {
         val id = Finance.toMonthId(monthId)
         val stamp = IsoTimestamps.format(now)
         val nextMap = store.finance.monthlySalary.toMutableMap()
-        val salary = MonthlySalarySettings(
-            amount = maxOf(MoneyMath.roundCents(salaryAmount), 0.0),
-            dayOfMonth = salaryDay.coerceIn(1, 31),
-            updatedAt = stamp,
-        )
+        val salary =
+            MonthlySalarySettings(
+                amount = maxOf(MoneyMath.roundCents(salaryAmount), 0.0),
+                dayOfMonth = salaryDay.coerceIn(1, 31),
+                updatedAt = stamp,
+            )
         if (scope == SalaryScope.MONTH) {
             var following = BudgetCycles.addMonthId(id, 1)
             while (store.finance.monthlySalary[following]?.onlyThisMonth == true) {
@@ -95,11 +101,13 @@ object FinanceCommands {
         val id = Finance.toMonthId(monthId)
         val stamp = IsoTimestamps.format(now)
         return store.copy(
-            finance = store.finance.copy(
-                monthlySavingsTargets = store.finance.monthlySavingsTargets + (
-                    id to MonthlySavingsTarget(maxOf(MoneyMath.roundCents(target), 0.0), stamp)
-                    ),
-            ),
+            finance =
+                store.finance.copy(
+                    monthlySavingsTargets =
+                        store.finance.monthlySavingsTargets + (
+                            id to MonthlySavingsTarget(maxOf(MoneyMath.roundCents(target), 0.0), stamp)
+                        ),
+                ),
         )
     }
 
@@ -117,15 +125,16 @@ object FinanceCommands {
         if (!rounded.isFinite() || rounded == 0.0 || !Calendar.isValidDateOnly(date)) return store
         val normalizedMonth = Finance.toMonthId(monthId)
         val stamp = IsoTimestamps.format(now)
-        val entry = SavingsEntry(
-            id = id,
-            monthId = normalizedMonth,
-            date = date,
-            amount = rounded,
-            note = note?.trim()?.takeIf { it.isNotEmpty() },
-            createdAt = stamp,
-            updatedAt = stamp,
-        )
+        val entry =
+            SavingsEntry(
+                id = id,
+                monthId = normalizedMonth,
+                date = date,
+                amount = rounded,
+                note = note?.trim()?.takeIf { it.isNotEmpty() },
+                createdAt = stamp,
+                updatedAt = stamp,
+            )
         return syncDerivedContribution(
             store.copy(finance = store.finance.copy(savingsEntries = store.finance.savingsEntries + (id to entry))),
             normalizedMonth,
@@ -145,13 +154,14 @@ object FinanceCommands {
         val rounded = MoneyMath.roundCents(amount)
         if (!rounded.isFinite() || rounded == 0.0 || !Calendar.isValidDateOnly(date)) return store
         val stamp = IsoTimestamps.after(existing.updatedAt, now)
-        val updated = existing.copy(
-            date = date,
-            amount = rounded,
-            note = note?.trim()?.takeIf { it.isNotEmpty() },
-            updatedAt = stamp,
-            deletedAt = null,
-        )
+        val updated =
+            existing.copy(
+                date = date,
+                amount = rounded,
+                note = note?.trim()?.takeIf { it.isNotEmpty() },
+                updatedAt = stamp,
+                deletedAt = null,
+            )
         return syncDerivedContribution(
             store.copy(finance = store.finance.copy(savingsEntries = store.finance.savingsEntries + (entryId to updated))),
             existing.monthId,
@@ -190,8 +200,14 @@ object FinanceCommands {
         )
     }
 
-    private fun syncDerivedContribution(store: ExpenseStore, monthId: String, stamp: String): ExpenseStore {
-        val active = store.finance.savingsEntries.values.filter { it.monthId == monthId && it.deletedAt == null }
+    private fun syncDerivedContribution(
+        store: ExpenseStore,
+        monthId: String,
+        stamp: String,
+    ): ExpenseStore {
+        val active =
+            store.finance.savingsEntries.values
+                .filter { it.monthId == monthId && it.deletedAt == null }
         val total = MoneyMath.roundCents(active.sumOf { it.amount }).coerceAtLeast(0.0)
         val existing = store.finance.monthlySavingsContributions[monthId]
         val nextContributions = store.finance.monthlySavingsContributions.toMutableMap()
@@ -203,16 +219,17 @@ object FinanceCommands {
             val id = existing?.id ?: "saving:$monthId"
             val latestDate = active.maxByOrNull { it.date }?.date ?: stamp.take(10)
             val createdAt = existing?.createdAt ?: active.minOfOrNull { it.createdAt } ?: stamp
-            nextContributions[monthId] = MonthlySavingsContribution(
-                id = id,
-                userId = existing?.userId ?: "demo",
-                monthId = monthId,
-                amount = total,
-                transferredAt = latestDate,
-                source = "manual",
-                createdAt = createdAt,
-                updatedAt = stamp,
-            )
+            nextContributions[monthId] =
+                MonthlySavingsContribution(
+                    id = id,
+                    userId = existing?.userId ?: "demo",
+                    monthId = monthId,
+                    amount = total,
+                    transferredAt = latestDate,
+                    source = "manual",
+                    createdAt = createdAt,
+                    updatedAt = stamp,
+                )
             nextDeletedIds.remove(id)
         }
         return store.copy(
@@ -233,11 +250,13 @@ object FinanceCommands {
         val cleanAmount = amount?.takeIf { it.isFinite() && it > 0.0 }?.let { MoneyMath.roundCents(it) }
         val stamp = IsoTimestamps.format(now)
         return store.copy(
-            finance = store.finance.copy(
-                salaryExtraPays = store.finance.salaryExtraPays + (
-                    id to SalaryExtraPaySettings(cleanMonths, cleanAmount, stamp)
-                    ),
-            ),
+            finance =
+                store.finance.copy(
+                    salaryExtraPays =
+                        store.finance.salaryExtraPays + (
+                            id to SalaryExtraPaySettings(cleanMonths, cleanAmount, stamp)
+                        ),
+                ),
         )
     }
 
@@ -252,38 +271,60 @@ object FinanceCommands {
         if (!amount.isFinite() || amount < 0.0 || !Calendar.isValidDateOnly(receivedOn)) return store
         val prev = store.finance.salaryReceipts[id]
         return store.copy(
-            finance = store.finance.copy(
-                salaryReceipts = store.finance.salaryReceipts + (
-                    id to SalaryReceipt(MoneyMath.roundCents(amount), receivedOn, IsoTimestamps.after(prev?.updatedAt, now))
-                    ),
-            ),
+            finance =
+                store.finance.copy(
+                    salaryReceipts =
+                        store.finance.salaryReceipts + (
+                            id to SalaryReceipt(MoneyMath.roundCents(amount), receivedOn, IsoTimestamps.after(prev?.updatedAt, now))
+                        ),
+                ),
         )
     }
 
-    fun undoSalaryReceipt(store: ExpenseStore, monthId: String, now: Instant = Instant.now()): ExpenseStore {
+    fun undoSalaryReceipt(
+        store: ExpenseStore,
+        monthId: String,
+        now: Instant = Instant.now(),
+    ): ExpenseStore {
         val id = Finance.toMonthId(monthId)
         val prev = store.finance.salaryReceipts[id] ?: return store
         if (prev.undone == true) return store
         return store.copy(
-            finance = store.finance.copy(
-                salaryReceipts = store.finance.salaryReceipts + (
-                    id to prev.copy(undone = true, updatedAt = IsoTimestamps.after(prev.updatedAt, now))
-                    ),
-            ),
+            finance =
+                store.finance.copy(
+                    salaryReceipts =
+                        store.finance.salaryReceipts + (
+                            id to prev.copy(undone = true, updatedAt = IsoTimestamps.after(prev.updatedAt, now))
+                        ),
+                ),
         )
     }
 
-    fun addIncomeEvent(store: ExpenseStore, name: String, amount: Double, receivedAt: String, note: String? = null): ExpenseStore {
+    fun addIncomeEvent(
+        store: ExpenseStore,
+        name: String,
+        amount: Double,
+        receivedAt: String,
+        note: String? = null,
+    ): ExpenseStore {
         val event = Finance.createIncomeEvent(name, MoneyMath.roundCents(amount), receivedAt, note)
         return store.copy(finance = store.finance.copy(incomeEvents = listOf(event) + store.finance.incomeEvents))
     }
 
-    fun deleteIncomeEvent(store: ExpenseStore, eventId: String): ExpenseStore = store.copy(
-        finance = store.finance.copy(incomeEvents = store.finance.incomeEvents.filter { it.id != eventId }),
-        deleted = store.deleted.copy(incomeEvents = (store.deleted.incomeEvents + eventId).distinct()),
-    )
+    fun deleteIncomeEvent(
+        store: ExpenseStore,
+        eventId: String,
+    ): ExpenseStore =
+        store.copy(
+            finance = store.finance.copy(incomeEvents = store.finance.incomeEvents.filter { it.id != eventId }),
+            deleted = store.deleted.copy(incomeEvents = (store.deleted.incomeEvents + eventId).distinct()),
+        )
 
-    fun closeMonth(store: ExpenseStore, monthId: String, now: Instant = Instant.now()): ExpenseStore {
+    fun closeMonth(
+        store: ExpenseStore,
+        monthId: String,
+        now: Instant = Instant.now(),
+    ): ExpenseStore {
         val prev = store.finance.monthClosures[monthId]
         val stamp = IsoTimestamps.after(lastClosureChange(prev), now)
         return store.copy(
@@ -291,13 +332,18 @@ object FinanceCommands {
         )
     }
 
-    fun reopenMonth(store: ExpenseStore, monthId: String, now: Instant = Instant.now()): ExpenseStore {
+    fun reopenMonth(
+        store: ExpenseStore,
+        monthId: String,
+        now: Instant = Instant.now(),
+    ): ExpenseStore {
         val prev = store.finance.monthClosures[monthId] ?: return store
         val stamp = IsoTimestamps.after(lastClosureChange(prev), now)
         return store.copy(
-            finance = store.finance.copy(
-                monthClosures = store.finance.monthClosures + (monthId to prev.copy(reopenedAt = stamp, updatedAt = stamp)),
-            ),
+            finance =
+                store.finance.copy(
+                    monthClosures = store.finance.monthClosures + (monthId to prev.copy(reopenedAt = stamp, updatedAt = stamp)),
+                ),
         )
     }
 
@@ -306,35 +352,52 @@ object FinanceCommands {
         return listOfNotNull(closure.updatedAt, closure.closedAt, closure.reopenedAt).maxOrNull()
     }
 
-    fun updateBudgetCycle(store: ExpenseStore, anchor: BudgetCycleAnchor, now: Instant = Instant.now()): ExpenseStore {
+    fun updateBudgetCycle(
+        store: ExpenseStore,
+        anchor: BudgetCycleAnchor,
+        now: Instant = Instant.now(),
+    ): ExpenseStore {
         val current = store.finance.budgetCycle
         if ((current?.anchor ?: BudgetCycleAnchor.CALENDAR) == anchor) return store
         return store.copy(
-            finance = store.finance.copy(
-                budgetCycle = BudgetCycleSetting(anchor, IsoTimestamps.after(current?.updatedAt, now)),
-            ),
+            finance =
+                store.finance.copy(
+                    budgetCycle = BudgetCycleSetting(anchor, IsoTimestamps.after(current?.updatedAt, now)),
+                ),
         )
     }
 
-    fun recordBalance(store: ExpenseStore, date: String, amount: Double, now: Instant = Instant.now()): ExpenseStore {
+    fun recordBalance(
+        store: ExpenseStore,
+        date: String,
+        amount: Double,
+        now: Instant = Instant.now(),
+    ): ExpenseStore {
         val rounded = MoneyMath.roundCents(amount)
         if (!Calendar.isValidDateOnly(date) || !rounded.isFinite()) return store
         val existing = store.finance.balanceCheckins[date]
         return store.copy(
-            finance = store.finance.copy(
-                balanceCheckins = store.finance.balanceCheckins + (date to BalanceCheckin(rounded, IsoTimestamps.after(existing?.updatedAt, now))),
-            ),
+            finance =
+                store.finance.copy(
+                    balanceCheckins =
+                        store.finance.balanceCheckins + (date to BalanceCheckin(rounded, IsoTimestamps.after(existing?.updatedAt, now))),
+                ),
         )
     }
 
-    fun deleteBalance(store: ExpenseStore, date: String, now: Instant = Instant.now()): ExpenseStore {
+    fun deleteBalance(
+        store: ExpenseStore,
+        date: String,
+        now: Instant = Instant.now(),
+    ): ExpenseStore {
         val existing = store.finance.balanceCheckins[date] ?: return store
         if (existing.deletedAt != null) return store
         val stamp = IsoTimestamps.after(existing.updatedAt, now)
         return store.copy(
-            finance = store.finance.copy(
-                balanceCheckins = store.finance.balanceCheckins + (date to existing.copy(deletedAt = stamp, updatedAt = stamp)),
-            ),
+            finance =
+                store.finance.copy(
+                    balanceCheckins = store.finance.balanceCheckins + (date to existing.copy(deletedAt = stamp, updatedAt = stamp)),
+                ),
         )
     }
 }

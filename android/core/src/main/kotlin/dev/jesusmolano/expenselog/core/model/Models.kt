@@ -3,100 +3,116 @@ package dev.jesusmolano.expenselog.core.model
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 
-enum class RecurrenceFrequency(val wire: String) {
+enum class RecurrenceFrequency(
+    val wire: String,
+) {
     ONCE("once"),
     MONTHLY("monthly"),
     QUARTERLY("quarterly"),
     YEARLY("yearly"),
     CUSTOM("custom"),
-    RRULE("rrule");
+    RRULE("rrule"),
+    ;
 
     companion object {
-        fun fromWire(value: String?): RecurrenceFrequency? =
-            entries.firstOrNull { it.wire == value }
+        fun fromWire(value: String?): RecurrenceFrequency? = entries.firstOrNull { it.wire == value }
     }
 }
 
-enum class CustomRecurrenceUnit(val wire: String) {
+enum class CustomRecurrenceUnit(
+    val wire: String,
+) {
     DAY("day"),
     WEEK("week"),
     MONTH("month"),
-    YEAR("year");
+    YEAR("year"),
+    ;
 
     companion object {
-        fun fromWire(value: String?): CustomRecurrenceUnit? =
-            entries.firstOrNull { it.wire == value }
+        fun fromWire(value: String?): CustomRecurrenceUnit? = entries.firstOrNull { it.wire == value }
     }
 }
 
-enum class OccurrenceStatus(val wire: String) {
+enum class OccurrenceStatus(
+    val wire: String,
+) {
     DUE("due"),
     PAID("paid"),
-    SKIPPED("skipped");
+    SKIPPED("skipped"),
+    ;
 
     companion object {
-        fun fromWire(value: String?): OccurrenceStatus? =
-            entries.firstOrNull { it.wire == value }
+        fun fromWire(value: String?): OccurrenceStatus? = entries.firstOrNull { it.wire == value }
     }
 }
 
-enum class CategoryTone(val wire: String) {
+enum class CategoryTone(
+    val wire: String,
+) {
     BLUE("blue"),
     GREEN("green"),
     ORANGE("orange"),
     ROSE("rose"),
     VIOLET("violet"),
-    SLATE("slate");
+    SLATE("slate"),
+    ;
 
     companion object {
-        fun fromWire(value: String?): CategoryTone? =
-            entries.firstOrNull { it.wire == value }
+        fun fromWire(value: String?): CategoryTone? = entries.firstOrNull { it.wire == value }
     }
 }
 
-enum class PaymentMethod(val wire: String) {
+enum class PaymentMethod(
+    val wire: String,
+) {
     CARD("card"),
     DIRECT_DEBIT("direct_debit"),
     TRANSFER("transfer"),
     CASH("cash"),
     BIZUM("bizum"),
     PAYPAL("paypal"),
-    OTHER("other");
+    OTHER("other"),
+    ;
 
     companion object {
-        fun fromWire(value: String?): PaymentMethod? =
-            entries.firstOrNull { it.wire == value }
+        fun fromWire(value: String?): PaymentMethod? = entries.firstOrNull { it.wire == value }
     }
 }
 
-enum class AppLanguage(val wire: String) {
+enum class AppLanguage(
+    val wire: String,
+) {
     ES("es"),
-    EN("en");
+    EN("en"),
+    ;
 
     companion object {
-        fun normalize(value: String?): AppLanguage =
-            if (value == "en") EN else ES
+        fun normalize(value: String?): AppLanguage = if (value == "en") EN else ES
     }
 }
 
-enum class BalanceAccountRole(val wire: String) {
+enum class BalanceAccountRole(
+    val wire: String,
+) {
     BILLS("bills"),
     SAVINGS("savings"),
-    SPENDING("spending");
+    SPENDING("spending"),
+    ;
 
     companion object {
-        fun fromWire(value: String?): BalanceAccountRole? =
-            entries.firstOrNull { it.wire == value }
+        fun fromWire(value: String?): BalanceAccountRole? = entries.firstOrNull { it.wire == value }
     }
 }
 
-enum class BudgetCycleAnchor(val wire: String) {
+enum class BudgetCycleAnchor(
+    val wire: String,
+) {
     CALENDAR("calendar"),
-    PAYDAY("payday");
+    PAYDAY("payday"),
+    ;
 
     companion object {
-        fun fromWire(value: String?): BudgetCycleAnchor? =
-            entries.firstOrNull { it.wire == value }
+        fun fromWire(value: String?): BudgetCycleAnchor? = entries.firstOrNull { it.wire == value }
     }
 }
 
@@ -393,7 +409,9 @@ data class ExpenseStore(
     val extras: JsonObject = EmptyJsonObject,
 )
 
-enum class PlanPhase(val wire: String) {
+enum class PlanPhase(
+    val wire: String,
+) {
     REGISTERED("registered"),
     CURRENT("current"),
     PROJECTED("projected"),

@@ -44,19 +44,24 @@ object Finance {
         monthId: String,
     ): MonthlySalarySettings {
         val target = toMonthId(monthId)
-        val candidate = monthlySalary.entries
-            .filter { (key, salary) ->
-                key.matches(Regex("^\\d{4}-\\d{2}$")) &&
-                    (key == target || (key < target && salary.onlyThisMonth != true))
-            }
-            .maxByOrNull { it.key }
+        val candidate =
+            monthlySalary.entries
+                .filter { (key, salary) ->
+                    key.matches(Regex("^\\d{4}-\\d{2}$")) &&
+                        (key == target || (key < target && salary.onlyThisMonth != true))
+                }.maxByOrNull { it.key }
         return candidate?.value ?: MonthlySalarySettings(amount = 0.0, dayOfMonth = DEFAULT_PAYDAY)
     }
 
-    fun getMonthlySalarySettings(finance: FinanceStore, monthId: String): MonthlySalarySettings =
-        getMonthlySalarySettings(finance.monthlySalary, monthId)
+    fun getMonthlySalarySettings(
+        finance: FinanceStore,
+        monthId: String,
+    ): MonthlySalarySettings = getMonthlySalarySettings(finance.monthlySalary, monthId)
 
-    private fun <T> latestRecordValue(record: Map<String, T>, monthId: String): T? {
+    private fun <T> latestRecordValue(
+        record: Map<String, T>,
+        monthId: String,
+    ): T? {
         val target = toMonthId(monthId)
         return record.entries
             .filter { (key, _) -> key.matches(Regex("^\\d{4}-\\d{2}$")) && key <= target }
@@ -64,10 +69,15 @@ object Finance {
             ?.value
     }
 
-    fun getSalaryExtraPaySettings(finance: FinanceStore, monthId: String): SalaryExtraPaySettings? =
-        latestRecordValue(finance.salaryExtraPays, monthId)
+    fun getSalaryExtraPaySettings(
+        finance: FinanceStore,
+        monthId: String,
+    ): SalaryExtraPaySettings? = latestRecordValue(finance.salaryExtraPays, monthId)
 
-    fun getSalaryExtraPay(finance: FinanceStore, monthId: String): Double {
+    fun getSalaryExtraPay(
+        finance: FinanceStore,
+        monthId: String,
+    ): Double {
         val target = toMonthId(monthId)
         val settings = getSalaryExtraPaySettings(finance, target) ?: return 0.0
         val monthNumber = target.substring(5, 7).toInt()
@@ -76,22 +86,37 @@ object Finance {
         return maxOf(base, 0.0)
     }
 
-    fun getExpectedSalary(finance: FinanceStore, monthId: String): Double =
-        maxOf(getMonthlySalarySettings(finance, monthId).amount, 0.0) + getSalaryExtraPay(finance, monthId)
+    fun getExpectedSalary(
+        finance: FinanceStore,
+        monthId: String,
+    ): Double = maxOf(getMonthlySalarySettings(finance, monthId).amount, 0.0) + getSalaryExtraPay(finance, monthId)
 
-    fun getSalaryReceipt(finance: FinanceStore, monthId: String): SalaryReceipt? {
+    fun getSalaryReceipt(
+        finance: FinanceStore,
+        monthId: String,
+    ): SalaryReceipt? {
         val receipt = finance.salaryReceipts[toMonthId(monthId)] ?: return null
         return if (receipt.undone == true) null else receipt
     }
 
-    fun getMonthSalary(finance: FinanceStore, monthId: String): Double {
+    fun getMonthSalary(
+        finance: FinanceStore,
+        monthId: String,
+    ): Double {
         val receipt = getSalaryReceipt(finance, monthId)
         return if (receipt != null) maxOf(receipt.amount, 0.0) else getExpectedSalary(finance, monthId)
     }
 
-    fun salaryClearedTombstone(clearedAt: String, monthId: String = "*"): String = "$monthId@$clearedAt"
+    fun salaryClearedTombstone(
+        clearedAt: String,
+        monthId: String = "*",
+    ): String = "$monthId@$clearedAt"
 
-    fun isSalaryCleared(tombstones: List<String>, monthId: String, updatedAt: String): Boolean =
+    fun isSalaryCleared(
+        tombstones: List<String>,
+        monthId: String,
+        updatedAt: String,
+    ): Boolean =
         tombstones.any { tombstone ->
             val at = tombstone.indexOf('@')
             if (at < 0) {
@@ -102,11 +127,16 @@ object Finance {
             }
         }
 
-    fun getMonthlySavingsTarget(finance: FinanceStore, monthId: String): Double =
-        maxOf(latestRecordValue(finance.monthlySavingsTargets, monthId)?.amount ?: 0.0, 0.0)
+    fun getMonthlySavingsTarget(
+        finance: FinanceStore,
+        monthId: String,
+    ): Double = maxOf(latestRecordValue(finance.monthlySavingsTargets, monthId)?.amount ?: 0.0, 0.0)
 
     /** Suma los apuntes activos de ahorro del mes si existen; si no, usa la contribución derivada. */
-    fun getMonthlySavingsAmount(finance: FinanceStore, monthId: String): Double {
+    fun getMonthlySavingsAmount(
+        finance: FinanceStore,
+        monthId: String,
+    ): Double {
         val target = toMonthId(monthId)
         val entries = finance.savingsEntries.values.filter { it.deletedAt == null && it.monthId == target }
         if (entries.isNotEmpty()) {
@@ -115,10 +145,14 @@ object Finance {
         return maxOf(finance.monthlySavingsContributions[target]?.amount ?: 0.0, 0.0)
     }
 
-    fun getMonthlySavingsContribution(finance: FinanceStore, monthId: String): MonthlySavingsContribution? {
+    fun getMonthlySavingsContribution(
+        finance: FinanceStore,
+        monthId: String,
+    ): MonthlySavingsContribution? {
         val target = toMonthId(monthId)
-        val activeEntries = finance.savingsEntries.values
-            .filter { it.deletedAt == null && it.monthId == target }
+        val activeEntries =
+            finance.savingsEntries.values
+                .filter { it.deletedAt == null && it.monthId == target }
         if (activeEntries.isNotEmpty()) {
             val total = MoneyMath.roundCents(activeEntries.sumOf { it.amount }).coerceAtLeast(0.0)
             val latest = activeEntries.maxByOrNull { it.updatedAt }!!
@@ -137,11 +171,15 @@ object Finance {
         return finance.monthlySavingsContributions[target]
     }
 
-    fun planPhaseFor(monthId: String, activeMonthId: String): PlanPhase = when {
-        monthId == activeMonthId -> PlanPhase.CURRENT
-        monthId < activeMonthId -> PlanPhase.REGISTERED
-        else -> PlanPhase.PROJECTED
-    }
+    fun planPhaseFor(
+        monthId: String,
+        activeMonthId: String,
+    ): PlanPhase =
+        when {
+            monthId == activeMonthId -> PlanPhase.CURRENT
+            monthId < activeMonthId -> PlanPhase.REGISTERED
+            else -> PlanPhase.PROJECTED
+        }
 
     fun buildMonthlyMoneyPlan(
         monthId: String,
@@ -170,11 +208,12 @@ object Finance {
                 0.0
             }
         val incomeTotal = MoneyMath.roundCents(salaryIncomeTotal + extraIncomeTotal)
-        val relevant = occurrences.filter {
-            it.status != OccurrenceStatus.SKIPPED &&
-                it.dueDate >= effectiveRange.start &&
-                it.dueDate <= effectiveRange.end
-        }
+        val relevant =
+            occurrences.filter {
+                it.status != OccurrenceStatus.SKIPPED &&
+                    it.dueDate >= effectiveRange.start &&
+                    it.dueDate <= effectiveRange.end
+            }
         val paidOccurrences = relevant.filter { it.status == OccurrenceStatus.PAID }
         val pendingSummary = Pending.monthPendingSummary(relevant, month, effectiveRange, includeCarryOver = false)
         val pendingOccurrences = pendingSummary.items
@@ -195,15 +234,16 @@ object Finance {
         val savingsGoalShortfall = maxOf(MoneyMath.roundCents(savingsTarget - maxSavingsCapacity), 0.0)
 
         val next = pendingOccurrences.minByOrNull { it.dueDate }
-        val nextPending = next?.let {
-            NextPendingOccurrence(
-                id = it.id,
-                name = it.template.name,
-                dueDate = it.dueDate,
-                amount = it.template.amount,
-                overdue = Pending.isOccurrenceOverdue(it, today),
-            )
-        }
+        val nextPending =
+            next?.let {
+                NextPendingOccurrence(
+                    id = it.id,
+                    name = it.template.name,
+                    dueDate = it.dueDate,
+                    amount = it.template.amount,
+                    overdue = Pending.isOccurrenceOverdue(it, today),
+                )
+            }
 
         return MonthlyMoneyPlan(
             month = month,
@@ -241,8 +281,10 @@ object Finance {
     fun occurrenceAmount(occurrence: ExpenseOccurrence): Double =
         if (occurrence.status == OccurrenceStatus.PAID) paidAmount(occurrence) else occurrence.template.amount
 
-    fun occurrenceRecordId(templateId: String, occurrenceDate: String): String =
-        "record:$templateId:$occurrenceDate"
+    fun occurrenceRecordId(
+        templateId: String,
+        occurrenceDate: String,
+    ): String = "record:$templateId:$occurrenceDate"
 
     fun generateStoreOccurrences(
         store: ExpenseStore,
@@ -252,19 +294,21 @@ object Finance {
     ): List<ExpenseOccurrence> {
         val dynamic = Recurrence.generateOccurrences(store.templates, store.overrides, fromDate, toDate, language)
         val overridesByKey = store.overrides.associateBy { Overrides.occurrenceKeyOf(it) }
-        val records = store.occurrenceRecords.mapNotNull { record ->
-            val override = overridesByKey[Overrides.occurrenceKeyOf(record.templateId, record.occurrenceDate)]
-            val dueDate = override?.dueDate ?: record.dueDate
-            if (dueDate in fromDate..toDate) occurrenceFromRecord(record, override, language) else null
-        }
-        val recordedTemplateMonths = store.occurrenceRecords
-            .map { "${it.templateId}:${it.occurrenceDate.take(7)}" }
-            .toSet()
+        val records =
+            store.occurrenceRecords.mapNotNull { record ->
+                val override = overridesByKey[Overrides.occurrenceKeyOf(record.templateId, record.occurrenceDate)]
+                val dueDate = override?.dueDate ?: record.dueDate
+                if (dueDate in fromDate..toDate) occurrenceFromRecord(record, override, language) else null
+            }
+        val recordedTemplateMonths =
+            store.occurrenceRecords
+                .map { "${it.templateId}:${it.occurrenceDate.take(7)}" }
+                .toSet()
 
         return (
             dynamic.filter { "${it.template.id}:${it.occurrenceDate.take(7)}" !in recordedTemplateMonths } +
                 records
-            ).sortedWith(compareBy({ it.dueDate }, { it.sortOrder }))
+        ).sortedWith(compareBy({ it.dueDate }, { it.sortOrder }))
     }
 
     fun occurrencesDueBetween(
@@ -273,21 +317,23 @@ object Finance {
         toDate: String,
         language: AppLanguage = AppLanguage.ES,
     ): List<ExpenseOccurrence> {
-        val inRange = generateStoreOccurrences(store, fromDate, toDate, language)
-            .filter { it.dueDate in fromDate..toDate }
+        val inRange =
+            generateStoreOccurrences(store, fromDate, toDate, language)
+                .filter { it.dueDate in fromDate..toDate }
         val seenIds = inRange.map { it.id }.toMutableSet()
-        val movedIn = store.overrides.flatMap { override ->
-            val targetDate = override.dueDate ?: return@flatMap emptyList()
-            if (targetDate !in fromDate..toDate || override.occurrenceDate in fromDate..toDate) {
-                return@flatMap emptyList()
-            }
-            generateStoreOccurrences(store, override.occurrenceDate, override.occurrenceDate, language)
-                .filter { occurrence ->
-                    occurrence.template.id == override.templateId &&
-                        occurrence.dueDate in fromDate..toDate &&
-                        seenIds.add(occurrence.id)
+        val movedIn =
+            store.overrides.flatMap { override ->
+                val targetDate = override.dueDate ?: return@flatMap emptyList()
+                if (targetDate !in fromDate..toDate || override.occurrenceDate in fromDate..toDate) {
+                    return@flatMap emptyList()
                 }
-        }
+                generateStoreOccurrences(store, override.occurrenceDate, override.occurrenceDate, language)
+                    .filter { occurrence ->
+                        occurrence.template.id == override.templateId &&
+                            occurrence.dueDate in fromDate..toDate &&
+                            seenIds.add(occurrence.id)
+                    }
+            }
         return (inRange + movedIn).sortedWith(compareBy({ it.dueDate }, { it.sortOrder }))
     }
 
@@ -304,36 +350,37 @@ object Finance {
         val existingById = store.occurrenceRecords.associateBy { it.id }
         val categoriesById = store.categories.associate { it.id to it.name }
         val occurrences = generateStoreOccurrences(store, firstDate, closedThrough, store.preferences.language)
-        val materialized = occurrences.map { occurrence ->
-            val id = occurrenceRecordId(occurrence.template.id, occurrence.occurrenceDate)
-            val existing = existingById[id]
-            val evidenceTime =
-                occurrence.override?.updatedAt
-                    ?: occurrence.override?.paidAt
-                    ?: existing?.updatedAt
-                    ?: occurrence.template.updatedAt
-            ExpenseOccurrenceRecord(
-                id = id,
-                userId = occurrence.template.userId,
-                templateId = occurrence.template.id,
-                occurrenceDate = occurrence.occurrenceDate,
-                monthId = occurrence.dueDate.take(7),
-                dueDate = occurrence.dueDate,
-                name = occurrence.template.name,
-                description = occurrence.template.description,
-                plannedAmount = occurrence.template.amount,
-                currency = occurrence.template.currency,
-                categoryId = occurrence.template.categoryId,
-                categoryName = existing?.categoryName ?: categoriesById[occurrence.template.categoryId] ?: "General",
-                status = occurrence.status,
-                sortOrder = occurrence.sortOrder,
-                paidAt = occurrence.override?.paidAt ?: existing?.paidAt,
-                amountPaid = occurrence.override?.amountPaid ?: existing?.amountPaid,
-                source = existing?.source ?: source,
-                createdAt = existing?.createdAt ?: evidenceTime,
-                updatedAt = evidenceTime,
-            )
-        }
+        val materialized =
+            occurrences.map { occurrence ->
+                val id = occurrenceRecordId(occurrence.template.id, occurrence.occurrenceDate)
+                val existing = existingById[id]
+                val evidenceTime =
+                    occurrence.override?.updatedAt
+                        ?: occurrence.override?.paidAt
+                        ?: existing?.updatedAt
+                        ?: occurrence.template.updatedAt
+                ExpenseOccurrenceRecord(
+                    id = id,
+                    userId = occurrence.template.userId,
+                    templateId = occurrence.template.id,
+                    occurrenceDate = occurrence.occurrenceDate,
+                    monthId = occurrence.dueDate.take(7),
+                    dueDate = occurrence.dueDate,
+                    name = occurrence.template.name,
+                    description = occurrence.template.description,
+                    plannedAmount = occurrence.template.amount,
+                    currency = occurrence.template.currency,
+                    categoryId = occurrence.template.categoryId,
+                    categoryName = existing?.categoryName ?: categoriesById[occurrence.template.categoryId] ?: "General",
+                    status = occurrence.status,
+                    sortOrder = occurrence.sortOrder,
+                    paidAt = occurrence.override?.paidAt ?: existing?.paidAt,
+                    amountPaid = occurrence.override?.amountPaid ?: existing?.amountPaid,
+                    source = existing?.source ?: source,
+                    createdAt = existing?.createdAt ?: evidenceTime,
+                    updatedAt = evidenceTime,
+                )
+            }
         val materializedIds = materialized.map { it.id }.toSet()
         return store.copy(
             schemaVersion = 3,
@@ -348,33 +395,35 @@ object Finance {
     ): ExpenseOccurrence {
         val dueDate = override?.dueDate ?: record.dueDate
         val estimate = Calendar.estimateChargeDate(dueDate, language)
-        val effectiveRecord = record.copy(
-            dueDate = dueDate,
-            name = override?.name ?: record.name,
-            plannedAmount = override?.amount ?: record.plannedAmount,
-            categoryId = override?.categoryId ?: record.categoryId,
-            status = override?.status ?: record.status,
-            paidAt = override?.paidAt ?: record.paidAt,
-            amountPaid = override?.amountPaid ?: record.amountPaid,
-            sortOrder = override?.sortOrder ?: record.sortOrder,
-        )
+        val effectiveRecord =
+            record.copy(
+                dueDate = dueDate,
+                name = override?.name ?: record.name,
+                plannedAmount = override?.amount ?: record.plannedAmount,
+                categoryId = override?.categoryId ?: record.categoryId,
+                status = override?.status ?: record.status,
+                paidAt = override?.paidAt ?: record.paidAt,
+                amountPaid = override?.amountPaid ?: record.amountPaid,
+                sortOrder = override?.sortOrder ?: record.sortOrder,
+            )
         return ExpenseOccurrence(
             id = "${record.templateId}:${record.occurrenceDate}",
-            template = ExpenseTemplate(
-                id = record.templateId,
-                userId = record.userId,
-                name = effectiveRecord.name,
-                description = record.description,
-                amount = effectiveRecord.plannedAmount,
-                currency = record.currency,
-                categoryId = effectiveRecord.categoryId,
-                startDate = record.occurrenceDate,
-                dueDay = record.occurrenceDate.takeLast(2).toIntOrNull() ?: 1,
-                recurrence = RecurrenceRule(RecurrenceFrequency.ONCE),
-                active = false,
-                createdAt = record.createdAt,
-                updatedAt = effectiveRecord.updatedAt,
-            ),
+            template =
+                ExpenseTemplate(
+                    id = record.templateId,
+                    userId = record.userId,
+                    name = effectiveRecord.name,
+                    description = record.description,
+                    amount = effectiveRecord.plannedAmount,
+                    currency = record.currency,
+                    categoryId = effectiveRecord.categoryId,
+                    startDate = record.occurrenceDate,
+                    dueDay = record.occurrenceDate.takeLast(2).toIntOrNull() ?: 1,
+                    recurrence = RecurrenceRule(RecurrenceFrequency.ONCE),
+                    active = false,
+                    createdAt = record.createdAt,
+                    updatedAt = effectiveRecord.updatedAt,
+                ),
             occurrenceDate = record.occurrenceDate,
             dueDate = dueDate,
             estimatedChargeDate = estimate.date,
@@ -391,7 +440,7 @@ object Finance {
             store.templates.map { it.startDate } +
                 store.overrides.map { it.occurrenceDate } +
                 store.occurrenceRecords.map { it.occurrenceDate }
-            ).filter { it.isNotEmpty() }.minOrNull()
+        ).filter { it.isNotEmpty() }.minOrNull()
 
     fun hasUserData(store: ExpenseStore): Boolean =
         store.templates.isNotEmpty() ||
@@ -400,7 +449,8 @@ object Finance {
             store.finance.incomeEvents.isNotEmpty() ||
             store.finance.monthlySalary.isNotEmpty() ||
             store.finance.monthlySavingsTargets.isNotEmpty() ||
-            store.finance.savingsEntries.values.any { it.deletedAt == null } ||
+            store.finance.savingsEntries.values
+                .any { it.deletedAt == null } ||
             store.finance.salaryExtraPays.isNotEmpty() ||
             store.finance.salaryReceipts.isNotEmpty() ||
             store.finance.balanceCheckins.isNotEmpty() ||
@@ -413,15 +463,16 @@ object Finance {
         receivedAt: String,
         note: String? = null,
         now: String = IsoTimestamps.now(),
-    ): IncomeEvent = IncomeEvent(
-        id = "evt-${UUID.randomUUID()}",
-        userId = "demo",
-        name = name.trim().ifEmpty { "Ingreso extra" },
-        amount = amount,
-        currency = "EUR",
-        receivedAt = receivedAt,
-        note = note?.trim()?.takeIf { it.isNotEmpty() },
-        createdAt = now,
-        updatedAt = now,
-    )
+    ): IncomeEvent =
+        IncomeEvent(
+            id = "evt-${UUID.randomUUID()}",
+            userId = "demo",
+            name = name.trim().ifEmpty { "Ingreso extra" },
+            amount = amount,
+            currency = "EUR",
+            receivedAt = receivedAt,
+            note = note?.trim()?.takeIf { it.isNotEmpty() },
+            createdAt = now,
+            updatedAt = now,
+        )
 }

@@ -16,11 +16,16 @@ data class MonthPendingSummary(
 )
 
 object Pending {
-    fun isOccurrenceOverdue(status: OccurrenceStatus, estimatedChargeDate: String, today: String): Boolean =
-        status == OccurrenceStatus.DUE && estimatedChargeDate < today
+    fun isOccurrenceOverdue(
+        status: OccurrenceStatus,
+        estimatedChargeDate: String,
+        today: String,
+    ): Boolean = status == OccurrenceStatus.DUE && estimatedChargeDate < today
 
-    fun isOccurrenceOverdue(occurrence: ExpenseOccurrence, today: String): Boolean =
-        isOccurrenceOverdue(occurrence.status, occurrence.estimatedChargeDate, today)
+    fun isOccurrenceOverdue(
+        occurrence: ExpenseOccurrence,
+        today: String,
+    ): Boolean = isOccurrenceOverdue(occurrence.status, occurrence.estimatedChargeDate, today)
 
     fun monthPendingSummary(
         occurrences: List<ExpenseOccurrence>,
@@ -28,9 +33,10 @@ object Pending {
         range: DateRange = DateRange("$monthId-01", "$monthId-31"),
         includeCarryOver: Boolean = false,
     ): MonthPendingSummary {
-        val monthItems = occurrences.filter {
-            it.status == OccurrenceStatus.DUE && it.dueDate >= range.start && it.dueDate <= range.end
-        }
+        val monthItems =
+            occurrences.filter {
+                it.status == OccurrenceStatus.DUE && it.dueDate >= range.start && it.dueDate <= range.end
+            }
         val carryOverItems =
             if (includeCarryOver) {
                 occurrences.filter { it.status == OccurrenceStatus.DUE && it.dueDate < range.start }
@@ -44,9 +50,10 @@ object Pending {
             total = MoneyMath.roundCents(monthTotal + carryTotal),
             count = allItems.size,
             items = allItems,
-            spillToNextMonthTotal = MoneyMath.roundCents(
-                monthItems.filter { it.estimatedChargeDate > range.end }.sumOf { it.template.amount },
-            ),
+            spillToNextMonthTotal =
+                MoneyMath.roundCents(
+                    monthItems.filter { it.estimatedChargeDate > range.end }.sumOf { it.template.amount },
+                ),
             monthTotal = monthTotal,
             overdueCarryOverTotal = carryTotal,
             overdueCarryOverCount = carryOverItems.size,

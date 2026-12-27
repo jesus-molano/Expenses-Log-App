@@ -17,7 +17,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
-data class UpcomingCharge(val occurrence: ExpenseOccurrence, val template: ExpenseTemplate, val amount: Double)
+data class UpcomingCharge(
+    val occurrence: ExpenseOccurrence,
+    val template: ExpenseTemplate,
+    val amount: Double,
+)
 
 data class ProvisionNext(
     val dueDate: String,
@@ -49,7 +53,10 @@ data class LargeBill(
     val daysUntil: Int,
 )
 
-data class LargeBillsResult(val items: List<LargeBill>, val total: Double)
+data class LargeBillsResult(
+    val items: List<LargeBill>,
+    val total: Double,
+)
 
 data class ExpenseCost(
     val templateId: String,
@@ -128,7 +135,11 @@ object PlanInsights {
     const val LARGE_BILL_MIN_AMOUNT = 50.0
     const val MONTH_SUMMARY_CHANGES = 5
 
-    fun costWindow(monthId: String, cycle: BudgetCycle = BudgetCycle.Calendar, months: Int = COST_WINDOW_MONTHS): DateRange =
+    fun costWindow(
+        monthId: String,
+        cycle: BudgetCycle = BudgetCycle.Calendar,
+        months: Int = COST_WINDOW_MONTHS,
+    ): DateRange =
         DateRange(
             start = BudgetCycles.periodRange(monthId, cycle).start,
             end = BudgetCycles.periodRange(BudgetCycles.addMonthId(monthId, months - 1), cycle).end,
@@ -137,15 +148,26 @@ object PlanInsights {
     fun isLongCycleRule(rule: RecurrenceRule): Boolean {
         val interval = maxOf(rule.interval ?: 1, 1)
         return when (rule.frequency) {
-            RecurrenceFrequency.QUARTERLY, RecurrenceFrequency.YEARLY -> true
-            RecurrenceFrequency.MONTHLY -> interval > 1
-            RecurrenceFrequency.CUSTOM -> when (rule.unit ?: CustomRecurrenceUnit.MONTH) {
-                CustomRecurrenceUnit.YEAR -> true
-                CustomRecurrenceUnit.WEEK -> interval >= 5
-                CustomRecurrenceUnit.DAY -> interval > 31
-                CustomRecurrenceUnit.MONTH -> interval > 1
+            RecurrenceFrequency.QUARTERLY, RecurrenceFrequency.YEARLY -> {
+                true
             }
-            else -> false
+
+            RecurrenceFrequency.MONTHLY -> {
+                interval > 1
+            }
+
+            RecurrenceFrequency.CUSTOM -> {
+                when (rule.unit ?: CustomRecurrenceUnit.MONTH) {
+                    CustomRecurrenceUnit.YEAR -> true
+                    CustomRecurrenceUnit.WEEK -> interval >= 5
+                    CustomRecurrenceUnit.DAY -> interval > 31
+                    CustomRecurrenceUnit.MONTH -> interval > 1
+                }
+            }
+
+            else -> {
+                false
+            }
         }
     }
 
@@ -193,20 +215,27 @@ object PlanInsights {
             byTemplate[template.id] = current.copy(annual = updatedAnnual, next = updatedNext)
         }
 
-        val items = byTemplate.values
-            .map {
-                val annual = MoneyMath.roundCents(it.annual)
-                it.copy(annual = annual, monthly = MoneyMath.roundCents(annual / COST_WINDOW_MONTHS))
-            }
-            .filter { it.annual > 0.0 || it.next != null }
-            .sortedWith(compareBy({ it.next?.dueDate ?: "9999" }, { it.template.name }))
+        val items =
+            byTemplate.values
+                .map {
+                    val annual = MoneyMath.roundCents(it.annual)
+                    it.copy(annual = annual, monthly = MoneyMath.roundCents(annual / COST_WINDOW_MONTHS))
+                }.filter { it.annual > 0.0 || it.next != null }
+                .sortedWith(compareBy({ it.next?.dueDate ?: "9999" }, { it.template.name }))
         val annualTotal = MoneyMath.roundCents(items.sumOf { it.annual })
-        val monthlyToSetAside = MoneyMath.roundCents(
-            items.sumOf { item ->
-                val next = item.next
-                if (next == null) item.monthly else if (next.monthsUntil <= 1) 0.0 else next.perMonthUntilDue
-            },
-        )
+        val monthlyToSetAside =
+            MoneyMath.roundCents(
+                items.sumOf { item ->
+                    val next = item.next
+                    if (next == null) {
+                        item.monthly
+                    } else if (next.monthsUntil <= 1) {
+                        0.0
+                    } else {
+                        next.perMonthUntilDue
+                    }
+                },
+            )
         return ProvisionPlan(
             monthlyToSetAside = monthlyToSetAside,
             monthlyTotal = MoneyMath.roundCents(annualTotal / COST_WINDOW_MONTHS),
@@ -224,25 +253,24 @@ object PlanInsights {
     ): LargeBillsResult {
         val base = LocalDate.parse(today)
         val range = DateRange(base.minusDays(7).toString(), base.plusDays(days).toString())
-        val items = upcomingRecurringCharges(store, range, language, includeOnce = true)
-            .filter { (occ, tpl, amount) ->
-                occ.status == OccurrenceStatus.DUE &&
-                    occ.estimatedChargeDate >= today &&
-                    occ.dueDate <= range.end &&
-                    amount >= minAmount &&
-                    (tpl.recurrence.frequency == RecurrenceFrequency.ONCE || isLongCycleRule(tpl.recurrence))
-            }
-            .map { (occ, tpl, amount) ->
-                LargeBill(
-                    occurrenceId = occ.id,
-                    name = occ.template.name.ifEmpty { tpl.name },
-                    dueDate = occ.dueDate,
-                    chargeDate = occ.estimatedChargeDate,
-                    amount = amount,
-                    daysUntil = Calendar.daysBetween(today, occ.estimatedChargeDate),
-                )
-            }
-            .sortedWith(compareBy({ it.chargeDate }, { it.name }))
+        val items =
+            upcomingRecurringCharges(store, range, language, includeOnce = true)
+                .filter { (occ, tpl, amount) ->
+                    occ.status == OccurrenceStatus.DUE &&
+                        occ.estimatedChargeDate >= today &&
+                        occ.dueDate <= range.end &&
+                        amount >= minAmount &&
+                        (tpl.recurrence.frequency == RecurrenceFrequency.ONCE || isLongCycleRule(tpl.recurrence))
+                }.map { (occ, tpl, amount) ->
+                    LargeBill(
+                        occurrenceId = occ.id,
+                        name = occ.template.name.ifEmpty { tpl.name },
+                        dueDate = occ.dueDate,
+                        chargeDate = occ.estimatedChargeDate,
+                        amount = amount,
+                        daysUntil = Calendar.daysBetween(today, occ.estimatedChargeDate),
+                    )
+                }.sortedWith(compareBy({ it.chargeDate }, { it.name }))
         return LargeBillsResult(items, MoneyMath.roundCents(items.sumOf { it.amount }))
     }
 
@@ -262,25 +290,25 @@ object PlanInsights {
         }
 
         val annualTotal = MoneyMath.roundCents(byCategory.values.sumOf { m -> m.values.sumOf { it.annual } })
-        val categories = byCategory.entries
-            .map { (categoryId, expenses) ->
-                val items = expenses.values
-                    .map {
-                        val ann = MoneyMath.roundCents(it.annual)
-                        it.copy(annual = ann, monthly = MoneyMath.roundCents(ann / COST_WINDOW_MONTHS))
-                    }
-                    .sortedWith(compareByDescending<ExpenseCost> { it.annual }.thenBy { it.name })
-                val annual = MoneyMath.roundCents(items.sumOf { it.annual })
-                CategoryCost(
-                    categoryId = categoryId,
-                    category = categoriesById[categoryId],
-                    annual = annual,
-                    monthly = MoneyMath.roundCents(annual / COST_WINDOW_MONTHS),
-                    share = if (annualTotal > 0.0) annual / annualTotal else 0.0,
-                    expenses = items,
-                )
-            }
-            .sortedWith(compareByDescending<CategoryCost> { it.annual }.thenBy { it.category?.name.orEmpty() })
+        val categories =
+            byCategory.entries
+                .map { (categoryId, expenses) ->
+                    val items =
+                        expenses.values
+                            .map {
+                                val ann = MoneyMath.roundCents(it.annual)
+                                it.copy(annual = ann, monthly = MoneyMath.roundCents(ann / COST_WINDOW_MONTHS))
+                            }.sortedWith(compareByDescending<ExpenseCost> { it.annual }.thenBy { it.name })
+                    val annual = MoneyMath.roundCents(items.sumOf { it.annual })
+                    CategoryCost(
+                        categoryId = categoryId,
+                        category = categoriesById[categoryId],
+                        annual = annual,
+                        monthly = MoneyMath.roundCents(annual / COST_WINDOW_MONTHS),
+                        share = if (annualTotal > 0.0) annual / annualTotal else 0.0,
+                        expenses = items,
+                    )
+                }.sortedWith(compareByDescending<CategoryCost> { it.annual }.thenBy { it.category?.name.orEmpty() })
         val monthlyAverage = MoneyMath.roundCents(annualTotal / COST_WINDOW_MONTHS)
         val salary = Finance.getMonthSalary(store.finance, monthId)
         return RecurringCostInsights(
@@ -349,21 +377,24 @@ object PlanInsights {
         val current = totals(occurrences)
         val previous = totals(previousOccurrences)
         val ids = (current.keys + previous.keys).toSet()
-        return ids.mapNotNull { id ->
-            val now = current[id]
-            val before = previous[id]
-            val amount = now?.second ?: 0.0
-            val previousAmount = before?.second ?: 0.0
-            val delta = MoneyMath.roundCents(amount - previousAmount)
-            if (delta == 0.0) return@mapNotNull null
-            val kind = when {
-                previousAmount == 0.0 -> MonthSummaryChangeKind.NEW
-                amount == 0.0 -> MonthSummaryChangeKind.GONE
-                delta > 0.0 -> MonthSummaryChangeKind.UP
-                else -> MonthSummaryChangeKind.DOWN
-            }
-            MonthSummaryChange(id, now?.first ?: before?.first ?: id, kind, amount, previousAmount, delta)
-        }.sortedWith(compareByDescending<MonthSummaryChange> { abs(it.delta) }.thenBy { it.name }).take(limit)
+        return ids
+            .mapNotNull { id ->
+                val now = current[id]
+                val before = previous[id]
+                val amount = now?.second ?: 0.0
+                val previousAmount = before?.second ?: 0.0
+                val delta = MoneyMath.roundCents(amount - previousAmount)
+                if (delta == 0.0) return@mapNotNull null
+                val kind =
+                    when {
+                        previousAmount == 0.0 -> MonthSummaryChangeKind.NEW
+                        amount == 0.0 -> MonthSummaryChangeKind.GONE
+                        delta > 0.0 -> MonthSummaryChangeKind.UP
+                        else -> MonthSummaryChangeKind.DOWN
+                    }
+                MonthSummaryChange(id, now?.first ?: before?.first ?: id, kind, amount, previousAmount, delta)
+            }.sortedWith(compareByDescending<MonthSummaryChange> { abs(it.delta) }.thenBy { it.name })
+            .take(limit)
     }
 
     fun buildAnnualSeries(
@@ -379,15 +410,16 @@ object PlanInsights {
         return (1..12).map { month ->
             val ym = YearMonth.of(year, month)
             val monthId = ym.toString()
-            val plan = BudgetMonth.buildMonthPlan(
-                store = store,
-                monthId = monthId,
-                today = today,
-                cycle = cycle,
-                activeMonthId = activeMonthId,
-                language = language,
-                includeExtraIncome = monthId <= activeMonthId,
-            )
+            val plan =
+                BudgetMonth.buildMonthPlan(
+                    store = store,
+                    monthId = monthId,
+                    today = today,
+                    cycle = cycle,
+                    activeMonthId = activeMonthId,
+                    language = language,
+                    includeExtraIncome = monthId <= activeMonthId,
+                )
             AnnualMonthItem(
                 monthId = monthId,
                 label = ym.atDay(1).format(shortFmt).replace(".", ""),
@@ -404,17 +436,39 @@ object PlanInsights {
         }
     }
 
-    fun availableYears(store: ExpenseStore, today: LocalDate, extraMonthIds: List<String> = emptyList()): List<Int> {
+    fun availableYears(
+        store: ExpenseStore,
+        today: LocalDate,
+        extraMonthIds: List<String> = emptyList(),
+    ): List<Int> {
         val years = mutableSetOf(today.year)
         if (today.monthValue == 12) years += today.year + 1
         extraMonthIds.forEach { it.take(4).toIntOrNull()?.let(years::add) }
-        store.templates.forEach { it.startDate.take(4).toIntOrNull()?.let(years::add) }
-        store.finance.incomeEvents.forEach { it.receivedAt.take(4).toIntOrNull()?.let(years::add) }
-        store.occurrenceRecords.forEach { it.dueDate.take(4).toIntOrNull()?.let(years::add) }
+        store.templates.forEach {
+            it.startDate
+                .take(4)
+                .toIntOrNull()
+                ?.let(years::add)
+        }
+        store.finance.incomeEvents.forEach {
+            it.receivedAt
+                .take(4)
+                .toIntOrNull()
+                ?.let(years::add)
+        }
+        store.occurrenceRecords.forEach {
+            it.dueDate
+                .take(4)
+                .toIntOrNull()
+                ?.let(years::add)
+        }
         return years.sortedDescending()
     }
 
-    private fun monthDistance(fromMonthId: String, toMonthId: String): Int {
+    private fun monthDistance(
+        fromMonthId: String,
+        toMonthId: String,
+    ): Int {
         val from = YearMonth.parse(fromMonthId.take(7))
         val to = YearMonth.parse(toMonthId.take(7))
         return (to.year - from.year) * 12 + (to.monthValue - from.monthValue)
