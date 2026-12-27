@@ -1,7 +1,6 @@
 package dev.jesusmolano.expenselog.core.util
 
 import kotlin.math.floor
-import kotlin.math.isFinite
 
 /**
  * Redondeo equivalente a `Math.round` de JavaScript (`floor(x + 0.5)`), nunca al par como
