@@ -12,6 +12,7 @@
 - Sin iconos repetidos dentro de círculos tinted en cada fila ni pills/badges decorativos en datos neutros.
 - Sin encabezados de saludo, copy de relleno, pesos 700–900 ni etiquetas en mayúsculas con tracking agresivo.
 - Sin tiradores decorativos inertes, animaciones en bucle ni acciones destructivas junto a acciones primarias.
+- Sin cajas dentro de cajas (`InstrumentPanel` eliminado): la pantalla y la hoja inferior ya son el contenedor; las secciones se separan con filetes de 1 px a sangre, controles tonales sin borde y aire vertical. Los bordes de campo se reservan a inputs de texto/importe (`borderControl` ≥ 3:1).
 
 ## 9 paletas oficiales Noctalia (`~/.config/noctalia/palettes/`)
 | ID | Nombre | Modo | Fondo | Superficie | Acento | Radio base |

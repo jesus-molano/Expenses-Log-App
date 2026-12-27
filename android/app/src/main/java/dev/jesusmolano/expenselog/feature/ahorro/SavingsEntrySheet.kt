@@ -35,6 +35,7 @@ import dev.jesusmolano.expenselog.ui.components.SheetTitle
 import dev.jesusmolano.expenselog.ui.components.formatShortDate
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
+import dev.jesusmolano.expenselog.ui.theme.instrumentDatePickerColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -47,6 +48,8 @@ private enum class EntryKind { DEPOSIT, WITHDRAWAL }
 fun SavingsEntrySheet(
     existing: SavingsEntry?,
     defaultDate: String,
+    prefillAmount: Double? = null,
+    prefillNote: String? = null,
     onDismiss: () -> Unit,
     onSave: (date: String, signedAmount: Double, note: String?) -> Unit,
     onDelete: (() -> Unit)? = null,
@@ -57,11 +60,17 @@ fun SavingsEntrySheet(
     var kind by remember(existing?.id) {
         mutableStateOf(if ((existing?.amount ?: 1.0) < 0.0) EntryKind.WITHDRAWAL else EntryKind.DEPOSIT)
     }
-    var amountText by remember(existing?.id) {
-        mutableStateOf(existing?.let { MoneyMath.formatInput(abs(it.amount)) }.orEmpty())
+    var amountText by remember(existing?.id, prefillAmount) {
+        mutableStateOf(
+            existing?.let { MoneyMath.formatInput(abs(it.amount)) }
+                ?: prefillAmount?.takeIf { it > 0.0 }?.let { MoneyMath.formatInput(it) }
+                ?: "",
+        )
     }
     var date by remember(existing?.id) { mutableStateOf(existing?.date ?: defaultDate) }
-    var note by remember(existing?.id) { mutableStateOf(existing?.note.orEmpty()) }
+    var note by remember(existing?.id, prefillNote) {
+        mutableStateOf(existing?.note ?: prefillNote.orEmpty())
+    }
     var showDatePicker by remember { mutableStateOf(false) }
 
     val parsed = MoneyMath.parseMoneyInput(amountText)
@@ -99,7 +108,7 @@ fun SavingsEntrySheet(
                 onClick = { showDatePicker = true },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(palette.radiusBase),
-                border = BorderStroke(1.dp, palette.borderControl),
+                border = BorderStroke(1.dp, palette.borderHairline),
             ) {
                 Text("Fecha: ${formatShortDate(date)}", color = palette.textPrimary)
             }
@@ -166,7 +175,7 @@ fun SavingsEntrySheet(
                 TextButton(onClick = { showDatePicker = false }) { Text("Cancelar", color = palette.textSecondary) }
             },
         ) {
-            DatePicker(state = pickerState)
+            DatePicker(state = pickerState, colors = instrumentDatePickerColors())
         }
     }
 }

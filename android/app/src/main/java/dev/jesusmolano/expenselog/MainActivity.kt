@@ -40,10 +40,14 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.jesusmolano.expenselog.ai.GeminiNanoCapture
+import dev.jesusmolano.expenselog.core.capture.CaptureIntent
+import dev.jesusmolano.expenselog.core.commands.SeriesAmountScope
 import dev.jesusmolano.expenselog.core.domain.BudgetCycles
 import dev.jesusmolano.expenselog.core.domain.BudgetMonth
 import dev.jesusmolano.expenselog.core.domain.Finance
 import dev.jesusmolano.expenselog.core.domain.Pending
+import dev.jesusmolano.expenselog.core.domain.SeriesAmountPrompt
+import dev.jesusmolano.expenselog.core.domain.SeriesLifecycle
 import dev.jesusmolano.expenselog.core.model.AppLanguage
 import dev.jesusmolano.expenselog.core.model.ExpenseOccurrence
 import dev.jesusmolano.expenselog.core.model.ExpenseTemplate
@@ -57,11 +61,13 @@ import dev.jesusmolano.expenselog.data.DeviceSettings
 import dev.jesusmolano.expenselog.feature.ahorro.AhorroScreen
 import dev.jesusmolano.expenselog.feature.ahorro.SavingsEntrySheet
 import dev.jesusmolano.expenselog.feature.ajustes.AjustesSheet
+import dev.jesusmolano.expenselog.feature.ajustes.CategoryManagerSheet
 import dev.jesusmolano.expenselog.feature.mes.AddExpenseSheet
 import dev.jesusmolano.expenselog.feature.mes.MesScreen
 import dev.jesusmolano.expenselog.feature.mes.MonthBalanceSheet
 import dev.jesusmolano.expenselog.feature.mes.MonthCloseSheet
 import dev.jesusmolano.expenselog.feature.mes.OccurrenceSheet
+import dev.jesusmolano.expenselog.feature.mes.SeriesAmountPromptSheet
 import dev.jesusmolano.expenselog.feature.mes.SeriesSheet
 import dev.jesusmolano.expenselog.feature.prevision.PrevisionScreen
 import dev.jesusmolano.expenselog.reminders.ReminderAlarmScheduler
@@ -156,6 +162,7 @@ private fun ExpenseLogApp(
     var activeTabName by rememberSaveable { mutableStateOf(AppTab.MES.name) }
     val activeTab = remember(activeTabName) { AppTab.entries.firstOrNull { it.name == activeTabName } ?: AppTab.MES }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showCategories by rememberSaveable { mutableStateOf(false) }
     var showAddExpense by rememberSaveable { mutableStateOf(false) }
     var selectedOccurrenceKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSeriesId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -163,6 +170,9 @@ private fun ExpenseLogApp(
     var showCloseSheet by rememberSaveable { mutableStateOf(false) }
     var showSavingsSheet by rememberSaveable { mutableStateOf(false) }
     var editingSavingsId by rememberSaveable { mutableStateOf<String?>(null) }
+    var prefillSavingsAmount by remember { mutableStateOf<Double?>(null) }
+    var prefillSavingsNote by remember { mutableStateOf<String?>(null) }
+    var seriesAmountPrompt by remember { mutableStateOf<SeriesAmountPrompt?>(null) }
     var pendingImportPreview by remember { mutableStateOf<BackupImportPreview?>(null) }
     var snapshotRefreshTick by remember { mutableStateOf(0) }
 
@@ -287,6 +297,11 @@ private fun ExpenseLogApp(
                         dismissedCloseMonth = deviceSettings.dismissedCloseMonth,
                         dismissedSalaryPrompt = deviceSettings.dismissedSalaryPrompt,
                         onStepMonth = { container.expenseRepository.stepViewMonth(it) },
+                        onResetToActiveMonth = { container.expenseRepository.resetViewMonthToActive() },
+                        onReopenMonth = { m ->
+                            container.expenseRepository.reopenMonth(m)
+                            undoState.inform("Mes reabierto")
+                        },
                         onOpenOccurrence = { selectedOccurrenceKey = "${it.template.id}|${it.occurrenceDate}" },
                         onTogglePaid = { occ -> undoState.show(container.expenseRepository.togglePaid(occ)) },
                         onRestoreSkipped = { occ -> undoState.show(container.expenseRepository.restoreOccurrence(occ)) },
@@ -306,12 +321,23 @@ private fun ExpenseLogApp(
                         today = today,
                         listState = ahorroListState,
                         onStepMonth = { container.expenseRepository.stepViewMonth(it) },
+                        onResetToActiveMonth = { container.expenseRepository.resetViewMonthToActive() },
                         onOpenAddEntry = {
                             editingSavingsId = null
+                            prefillSavingsAmount = null
+                            prefillSavingsNote = null
+                            showSavingsSheet = true
+                        },
+                        onOpenAddEntryPrefilled = { amount, note ->
+                            editingSavingsId = null
+                            prefillSavingsAmount = amount
+                            prefillSavingsNote = note
                             showSavingsSheet = true
                         },
                         onEditEntry = { entry ->
                             editingSavingsId = entry.id
+                            prefillSavingsAmount = null
+                            prefillSavingsNote = null
                             showSavingsSheet = true
                         },
                         onRecordPrimaryBalance = { date, amt -> container.expenseRepository.recordPrimaryBalance(date, amt) },
@@ -327,6 +353,10 @@ private fun ExpenseLogApp(
                         today = today,
                         listState = previsionListState,
                         onOpenSeries = { selectedSeriesId = it.id },
+                        onOpenMonth = { monthId ->
+                            container.expenseRepository.setViewMonth(monthId)
+                            activeTabName = AppTab.MES.name
+                        },
                     )
                 }
             }
@@ -352,6 +382,8 @@ private fun ExpenseLogApp(
                     onTogglePaid = { undoState.show(container.expenseRepository.togglePaid(occ)) },
                     onSavePaidDetails = { amt, paidAt ->
                         undoState.show(container.expenseRepository.payOccurrence(occ, amt, paidAt))
+                        val prompt = SeriesLifecycle.seriesAmountPromptFor(container.expenseRepository.store.value, occ.template.id, amt, today)
+                        if (prompt != null) seriesAmountPrompt = prompt
                     },
                     onEditOccurrence = { patch ->
                         undoState.show(container.expenseRepository.editOccurrence(occ, patch))
@@ -401,6 +433,8 @@ private fun ExpenseLogApp(
             // Hoja de alta con borrador persistido, dictado por voz y Gemini Nano opcional.
             if (showAddExpense) {
                 AddExpenseSheet(
+                    store = store,
+                    viewMonthId = viewMonthId,
                     draft = draft,
                     categories = store.categories,
                     today = today,
@@ -408,6 +442,31 @@ private fun ExpenseLogApp(
                     onClearDraft = { container.expenseRepository.clearDraft() },
                     onSave = { built, status ->
                         undoState.show(container.expenseRepository.addExpense(built, status))
+                    },
+                    onSaveMultiple = { drafts, status ->
+                        undoState.show(container.expenseRepository.addExpensesBatch(drafts, status))
+                    },
+                    onExecuteCommands = { items ->
+                        var lastTicket: dev.jesusmolano.expenselog.data.UndoTicket? = null
+                        var lastPayPrompt: SeriesAmountPrompt? = null
+                        items.forEach { (resolved, moveSeries) ->
+                            val ticket = container.expenseRepository.executeCaptureCommand(resolved, moveSeries)
+                            if (ticket != null) lastTicket = ticket
+                            if (resolved.command.intent == CaptureIntent.PAY && resolved.amount != null && resolved.occurrence != null) {
+                                lastPayPrompt = SeriesLifecycle.seriesAmountPromptFor(
+                                    container.expenseRepository.store.value,
+                                    resolved.occurrence!!.template.id,
+                                    resolved.amount!!,
+                                    today,
+                                )
+                            }
+                        }
+                        if (items.size > 1) {
+                            undoState.inform("${items.size} acciones aplicadas")
+                        } else {
+                            lastTicket?.let { undoState.show(it) }
+                        }
+                        lastPayPrompt?.let { seriesAmountPrompt = it }
                     },
                     onDismiss = { showAddExpense = false },
                     voiceSlot = { onTranscript ->
@@ -441,7 +500,27 @@ private fun ExpenseLogApp(
                 val plan = remember(store, viewMonthId, today, cycle, activeMonthId) {
                     BudgetMonth.buildMonthPlan(store, viewMonthId, today, cycle, activeMonthId, AppLanguage.ES)
                 }
-                MonthBalanceSheet(plan = plan, onDismiss = { showBalanceSheet = false })
+                MonthBalanceSheet(
+                    store = store,
+                    plan = plan,
+                    today = today,
+                    onDismiss = { showBalanceSheet = false },
+                    onTransferSurplusToSavings = { surplus ->
+                        editingSavingsId = null
+                        prefillSavingsAmount = surplus
+                        prefillSavingsNote = "Sobrante del mes"
+                        showSavingsSheet = true
+                    },
+                    onAddIncome = { name, amt, receivedAt, note ->
+                        undoState.show(container.expenseRepository.addIncomeEvent(name, amt, receivedAt, note))
+                    },
+                    onUpdateIncome = { id, name, amt, receivedAt, note ->
+                        undoState.show(container.expenseRepository.updateIncomeEvent(id, name, amt, receivedAt, note))
+                    },
+                    onDeleteIncome = { id ->
+                        undoState.show(container.expenseRepository.deleteIncomeEvent(id))
+                    },
+                )
             }
 
             // Hoja de cierre de mes (siempre ofrece ahorro si está vacío).
@@ -471,9 +550,13 @@ private fun ExpenseLogApp(
                 SavingsEntrySheet(
                     existing = existing,
                     defaultDate = defaultDate,
+                    prefillAmount = prefillSavingsAmount,
+                    prefillNote = prefillSavingsNote,
                     onDismiss = {
                         showSavingsSheet = false
                         editingSavingsId = null
+                        prefillSavingsAmount = null
+                        prefillSavingsNote = null
                     },
                     onSave = { date, signed, note ->
                         val ticket = if (existing == null) {
@@ -486,6 +569,34 @@ private fun ExpenseLogApp(
                     onDelete = existing?.let { entry ->
                         { undoState.show(container.expenseRepository.deleteSavingsEntry(entry.id)) }
                     },
+                )
+            }
+
+            seriesAmountPrompt?.let { prompt ->
+                SeriesAmountPromptSheet(
+                    prompt = prompt,
+                    onKeep = { seriesAmountPrompt = null },
+                    onUpdateSeries = {
+                        undoState.show(
+                            container.expenseRepository.updateTemplate(
+                                prompt.templateId,
+                                SeriesAmountScope.CURRENT,
+                                prompt.to,
+                            ) { prev -> prev.copy(amount = prompt.to) },
+                        )
+                        seriesAmountPrompt = null
+                    },
+                )
+            }
+
+            if (showCategories) {
+                CategoryManagerSheet(
+                    store = store,
+                    onDismiss = { showCategories = false },
+                    onAddCategory = { name, tone, icon -> undoState.show(container.expenseRepository.addCategory(name, tone, icon)) },
+                    onUpdateCategory = { id, name, tone, icon -> undoState.show(container.expenseRepository.updateCategory(id, name, tone, icon)) },
+                    onSetPresetTone = { presetName, tone, icon -> undoState.show(container.expenseRepository.setPresetCategoryTone(presetName, tone, icon)) },
+                    onDeleteCategory = { id -> undoState.show(container.expenseRepository.deleteCategory(id)) },
                 )
             }
 
@@ -508,6 +619,7 @@ private fun ExpenseLogApp(
                         container.expenseRepository.updateSavingsTarget(activeMonthId, target)
                         undoState.inform("Objetivo guardado")
                     },
+                    onOpenCategories = { showCategories = true },
                     onUpdateCycle = { anchor -> container.expenseRepository.updateBudgetCycle(anchor) },
                     onUpdateReminders = { transform ->
                         container.expenseRepository.updateReminderPreferences(transform)

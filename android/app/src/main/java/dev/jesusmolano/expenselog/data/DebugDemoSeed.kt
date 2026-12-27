@@ -90,6 +90,23 @@ object DebugDemoSeed {
                     recurrence = RecurrenceRule(RecurrenceFrequency.MONTHLY),
                 ),
                 DraftExpense(
+                    name = "Agua",
+                    amount = 24.50,
+                    categoryName = "Servicios",
+                    dueDay = 14,
+                    startDate = twoMonthsAgo.toString(),
+                    recurrence = RecurrenceRule(RecurrenceFrequency.MONTHLY),
+                    reminder = ExpenseReminderSettings(enabled = true, daysBeforeCharge = 2),
+                ),
+                DraftExpense(
+                    name = "Nube fotos",
+                    amount = 9.99,
+                    categoryName = "Suscripciones",
+                    dueDay = 29,
+                    startDate = twoMonthsAgo.toString(),
+                    recurrence = RecurrenceRule(RecurrenceFrequency.MONTHLY),
+                ),
+                DraftExpense(
                     name = "Seguro coche",
                     amount = 420.00,
                     categoryName = "Vehiculo",
@@ -203,6 +220,15 @@ object DebugDemoSeed {
                 "Mes anterior",
                 "sav-demo-prev",
                 now,
+            )
+
+        store =
+            FinanceCommands.addIncomeEvent(
+                store,
+                "Venta bici",
+                120.0,
+                month.withDayOfMonth(9).toString(),
+                "Extra puntual",
             )
 
         // Saldo manual reciente para probar el indicador opcional de cobertura en Mes y Ahorro.

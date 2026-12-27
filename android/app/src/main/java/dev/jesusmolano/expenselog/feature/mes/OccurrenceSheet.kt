@@ -1,13 +1,14 @@
 package dev.jesusmolano.expenselog.feature.mes
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,8 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -53,7 +53,6 @@ import dev.jesusmolano.expenselog.core.model.ExpenseStore
 import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
 import dev.jesusmolano.expenselog.core.model.RecurrenceFrequency
 import dev.jesusmolano.expenselog.core.util.MoneyMath
-import dev.jesusmolano.expenselog.ui.components.InstrumentPanel
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
@@ -64,16 +63,16 @@ import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoHeroStyle
+import dev.jesusmolano.expenselog.ui.theme.instrumentDatePickerColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
- * Ficha única del cobro (`DESIGN.md`): muestra previsto y pagado por separado, permite editar
- * importe/fecha real incluso ya pagado, mover con parche parcial dentro de `occurrenceMoveRange`,
- * saltar/restaurar, consultar historial y abrir la serie si sigue activa.
+ * Ficha única del cobro sin paneles anidados: previsto y pagado explícitos, importe/fecha real,
+ * atajos rápidos inline para «Mover» (+ calendario Noctalia), historial y enlace a la serie.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun OccurrenceSheet(
     occurrence: ExpenseOccurrence,
@@ -99,6 +98,9 @@ fun OccurrenceSheet(
     val moveRange = remember(openMonthId, active.cycle, today) {
         BudgetMonth.occurrenceMoveRange(openMonthId, active.cycle, today)
     }
+    val moveShortcuts = remember(today, occurrence.dueDate, moveRange) {
+        buildMoveShortcuts(today, occurrence.dueDate, moveRange)
+    }
     val canMove = remember(occurrence, openMonthId, active.cycle, today) {
         BudgetMonth.canMoveOccurrence(occurrence, openMonthId, active.cycle, today)
     }
@@ -111,6 +113,7 @@ fun OccurrenceSheet(
 
     var editingAmount by remember(occurrence.id) { mutableStateOf(false) }
     var editingPlanned by remember(occurrence.id) { mutableStateOf(false) }
+    var showMovePanel by remember(occurrence.id) { mutableStateOf(false) }
     var amountText by remember(occurrence.id, paidAmount, plannedAmount) {
         mutableStateOf(MoneyMath.formatInput(if (isPaid) paidAmount else plannedAmount))
     }
@@ -125,6 +128,18 @@ fun OccurrenceSheet(
     var showHistory by remember { mutableStateOf(false) }
     val isRecurringActive = hasActiveSeries && occurrence.template.recurrence.frequency != RecurrenceFrequency.ONCE
 
+    val applyMove: (String) -> Unit = { targetDate ->
+        InstrumentHaptics.done(view)
+        if (moveSeriesScope && isRecurringActive) {
+            onMoveOccurrenceSeries(targetDate)
+        } else {
+            onEditOccurrence(OccurrenceEditPatch(dueDate = targetDate))
+        }
+        showMovePanel = false
+        showMovePicker = false
+        onDismiss()
+    }
+
     InstrumentSheet(
         onDismiss = onDismiss,
         expanded = false,
@@ -132,6 +147,7 @@ fun OccurrenceSheet(
             SheetTitle(
                 title = occurrence.template.name,
                 subtitle = "Vence ${formatShortDate(occurrence.dueDate)} · Cargo est. ${formatShortDate(occurrence.estimatedChargeDate)}",
+                showDivider = true,
             )
         },
     ) {
@@ -139,13 +155,13 @@ fun OccurrenceSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(bottom = 24.dp),
         ) {
             // Dos datos explícitos: previsto y pagado.
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom,
             ) {
@@ -167,11 +183,7 @@ fun OccurrenceSheet(
                         Text(MoneyMath.formatEur(plannedAmount), style = MonoBodyStyle, color = palette.textSecondary)
                         val paidDate = (occurrence.override?.paidAt ?: occurrence.record?.paidAt)?.take(10)
                         if (paidDate != null) {
-                            Text(
-                                "Fecha pago ${formatShortDate(paidDate)}",
-                                style = MonoCaptionStyle,
-                                color = palette.textMuted,
-                            )
+                            Text("Fecha pago ${formatShortDate(paidDate)}", style = MonoCaptionStyle, color = palette.textMuted)
                         }
                     }
                 }
@@ -186,13 +198,13 @@ fun OccurrenceSheet(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
                     .heightIn(min = 52.dp),
                 shape = RoundedCornerShape(palette.radiusBase),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isPaid) palette.surfaceVariant else palette.accent,
                     contentColor = if (isPaid) palette.textPrimary else palette.onAccent,
                 ),
-                border = if (isPaid) BorderStroke(1.dp, palette.borderControl) else null,
             ) {
                 Text(
                     text = when {
@@ -204,150 +216,32 @@ fun OccurrenceSheet(
                 )
             }
 
-            // Importe real y fecha de pago (disponible incluso en cobros ya pagados).
-            if (!isSkipped) {
-                InstrumentPanel {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .clickable { editingAmount = !editingAmount }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            if (isPaid) "Corregir importe pagado" else "Pagar otro importe",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.textPrimary,
-                        )
-                        Text(
-                            MoneyMath.formatEur(if (isPaid) paidAmount else plannedAmount),
-                            style = MonoBodyStyle,
-                            color = palette.accentText,
-                        )
-                    }
-                    if (editingAmount) {
-                        Column(
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            MoneyField(
-                                value = amountText,
-                                onValueChange = {
-                                    amountText = it
-                                    amountError = null
-                                },
-                                label = "Importe real pagado",
-                                isError = amountError != null,
-                                supportingText = amountError,
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OutlinedButton(
-                                    onClick = { showPaidDatePicker = true },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                    shape = RoundedCornerShape(palette.radiusBase),
-                                    border = BorderStroke(1.dp, palette.borderControl),
-                                ) {
-                                    Text("Fecha de pago", color = palette.textPrimary)
-                                }
-                                Button(
-                                    onClick = {
-                                        val parsed = MoneyMath.parseMoneyInput(amountText)
-                                        if (parsed != null && parsed > 0.0) {
-                                            InstrumentHaptics.done(view)
-                                            onSavePaidDetails(parsed, null)
-                                            onDismiss()
-                                        } else {
-                                            amountError = "Introduce un importe mayor que 0"
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                    shape = RoundedCornerShape(palette.radiusBase),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.accent,
-                                        contentColor = palette.onAccent,
-                                    ),
-                                ) {
-                                    Text("Guardar pago")
-                                }
-                            }
-                        }
-                    }
-                    // M12: permite ajustar el importe previsto solo de este cobro sin marcarlo pagado.
-                    if (!isPaid) {
-                        HorizontalDivider(color = palette.borderHairline)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clickable { editingPlanned = !editingPlanned }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Cambiar previsto (solo este cobro)", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                            Text(MoneyMath.formatEur(plannedAmount), style = MonoBodyStyle, color = palette.textSecondary)
-                        }
-                        if (editingPlanned) {
-                            Column(
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                MoneyField(
-                                    value = plannedText,
-                                    onValueChange = {
-                                        plannedText = it
-                                        plannedError = null
-                                    },
-                                    label = "Nuevo importe previsto",
-                                    isError = plannedError != null,
-                                    supportingText = plannedError,
-                                )
-                                Button(
-                                    onClick = {
-                                        val parsed = MoneyMath.parseMoneyInput(plannedText)
-                                        if (parsed != null && parsed > 0.0) {
-                                            InstrumentHaptics.done(view)
-                                            onEditOccurrence(OccurrenceEditPatch(amount = parsed))
-                                            onDismiss()
-                                        } else {
-                                            plannedError = "Introduce un importe mayor que 0"
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                    shape = RoundedCornerShape(palette.radiusBase),
-                                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
-                                ) {
-                                    Text("Guardar importe previsto")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Acciones secundarias: Mover, Saltar, Aviso.
+            // Acciones secundarias tonales sin bordes.
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (canMove) {
-                    OutlinedButton(
-                        onClick = { showMovePicker = true },
+                    Button(
+                        onClick = {
+                            InstrumentHaptics.select(view)
+                            showMovePanel = !showMovePanel
+                        },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         shape = RoundedCornerShape(palette.radiusBase),
-                        border = BorderStroke(1.dp, palette.borderControl),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (showMovePanel) palette.surfaceHover else palette.surfaceVariant,
+                            contentColor = if (showMovePanel) palette.accentText else palette.textPrimary,
+                        ),
                     ) {
-                        Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.textPrimary)
+                        Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Mover", color = palette.textPrimary, maxLines = 1)
+                        Text("Mover", maxLines = 1)
                     }
                 }
-                OutlinedButton(
+                Button(
                     onClick = {
                         InstrumentHaptics.select(view)
                         onSkipOrRestore()
@@ -355,14 +249,17 @@ fun OccurrenceSheet(
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     shape = RoundedCornerShape(palette.radiusBase),
-                    border = BorderStroke(1.dp, palette.borderControl),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.surfaceVariant,
+                        contentColor = palette.textPrimary,
+                    ),
                 ) {
-                    Icon(Icons.Filled.SkipNext, contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.textPrimary)
+                    Icon(Icons.Filled.SkipNext, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (isSkipped) "Restaurar" else "Saltar", color = palette.textPrimary, maxLines = 1)
+                    Text(if (isSkipped) "Restaurar" else "Saltar", maxLines = 1)
                 }
                 if (!isPaid && !isSkipped) {
-                    OutlinedButton(
+                    Button(
                         onClick = {
                             InstrumentHaptics.select(view)
                             onDismissReminder()
@@ -370,85 +267,245 @@ fun OccurrenceSheet(
                         },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         shape = RoundedCornerShape(palette.radiusBase),
-                        border = BorderStroke(1.dp, palette.borderControl),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.surfaceVariant,
+                            contentColor = palette.textPrimary,
+                        ),
                     ) {
-                        Icon(Icons.Filled.NotificationsOff, contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.textPrimary)
+                        Icon(Icons.Filled.NotificationsOff, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Aviso", color = palette.textPrimary, maxLines = 1)
+                        Text("Aviso", maxLines = 1)
                     }
                 }
+            }
+
+            // Atajos rápidos inline para mover fecha.
+            AnimatedVisibility(visible = showMovePanel && canMove) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (isRecurringActive) {
+                        SegmentedControl(
+                            options = listOf(false to "Solo este cobro", true to "Este y siguientes"),
+                            selected = moveSeriesScope,
+                            onSelect = { moveSeriesScope = it },
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        moveShortcuts.forEach { sc ->
+                            Button(
+                                onClick = { applyMove(sc.date) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.surfaceVariant,
+                                    contentColor = palette.textPrimary,
+                                ),
+                                shape = RoundedCornerShape(palette.radiusBase),
+                                modifier = Modifier.heightIn(min = 44.dp),
+                            ) {
+                                Text("${sc.label} · ${formatShortDate(sc.date)}", style = MonoCaptionStyle)
+                            }
+                        }
+                        TextButton(
+                            onClick = { showMovePicker = true },
+                            modifier = Modifier.heightIn(min = 44.dp),
+                        ) {
+                            Text("Elegir fecha…", color = palette.accentText)
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(top = 6.dp))
+
+            // Importe real y fecha de pago.
+            if (!isSkipped) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clickable { editingAmount = !editingAmount }
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (isPaid) "Corregir importe pagado" else "Pagar otro importe",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textPrimary,
+                    )
+                    Text(MoneyMath.formatEur(if (isPaid) paidAmount else plannedAmount), style = MonoBodyStyle, color = palette.accentText)
+                }
+                if (editingAmount) {
+                    Column(
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        MoneyField(
+                            value = amountText,
+                            onValueChange = {
+                                amountText = it
+                                amountError = null
+                            },
+                            label = "Importe real pagado",
+                            isError = amountError != null,
+                            supportingText = amountError,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                onClick = { showPaidDatePicker = true },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(palette.radiusBase),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.surfaceVariant,
+                                    contentColor = palette.textPrimary,
+                                ),
+                            ) {
+                                Text("Fecha de pago")
+                            }
+                            Button(
+                                onClick = {
+                                    val parsed = MoneyMath.parseMoneyInput(amountText)
+                                    if (parsed != null && parsed > 0.0) {
+                                        InstrumentHaptics.done(view)
+                                        onSavePaidDetails(parsed, null)
+                                        onDismiss()
+                                    } else {
+                                        amountError = "Introduce un importe mayor que 0"
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(palette.radiusBase),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.accent,
+                                    contentColor = palette.onAccent,
+                                ),
+                            ) {
+                                Text("Guardar pago")
+                            }
+                        }
+                    }
+                }
+
+                if (!isPaid) {
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                            .clickable { editingPlanned = !editingPlanned }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Cambiar previsto (solo este cobro)", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                        Text(MoneyMath.formatEur(plannedAmount), style = MonoBodyStyle, color = palette.textSecondary)
+                    }
+                    if (editingPlanned) {
+                        Column(
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            MoneyField(
+                                value = plannedText,
+                                onValueChange = {
+                                    plannedText = it
+                                    plannedError = null
+                                },
+                                label = "Nuevo importe previsto",
+                                isError = plannedError != null,
+                                supportingText = plannedError,
+                            )
+                            Button(
+                                onClick = {
+                                    val parsed = MoneyMath.parseMoneyInput(plannedText)
+                                    if (parsed != null && parsed > 0.0) {
+                                        InstrumentHaptics.done(view)
+                                        onEditOccurrence(OccurrenceEditPatch(amount = parsed))
+                                        onDismiss()
+                                    } else {
+                                        plannedError = "Introduce un importe mayor que 0"
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(palette.radiusBase),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
+                            ) {
+                                Text("Guardar importe previsto")
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
             }
 
             // Historial de cobros desplegable.
             if (history.isNotEmpty()) {
-                InstrumentPanel {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable { showHistory = !showHistory }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp), tint = palette.textMuted)
-                            Text("Últimos cobros (${history.size})", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                        }
-                        Text(if (showHistory) "Ocultar" else "Ver", style = MaterialTheme.typography.bodySmall, color = palette.accentText)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .clickable { showHistory = !showHistory }
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp), tint = palette.textMuted)
+                        Text("Últimos cobros (${history.size})", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                     }
-                    if (showHistory) {
-                        HorizontalDivider(color = palette.borderHairline)
-                        history.forEach { item ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(formatShortDate(item.occurrence.dueDate), style = MonoCaptionStyle, color = palette.textMuted)
-                                Text(
-                                    MoneyMath.formatEur(item.paid ?: item.planned),
-                                    style = MonoBodyStyle,
-                                    color = palette.textPrimary,
-                                )
-                            }
+                    Text(if (showHistory) "Ocultar" else "Ver", style = MaterialTheme.typography.bodySmall, color = palette.accentText)
+                }
+                if (showHistory) {
+                    history.forEach { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(formatShortDate(item.occurrence.dueDate), style = MonoCaptionStyle, color = palette.textMuted)
+                            Text(MoneyMath.formatEur(item.paid ?: item.planned), style = MonoBodyStyle, color = palette.textPrimary)
                         }
                     }
                 }
+                HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
             }
 
-            // Enlace a la serie solo si sigue activa (evita el callejón «Gasto no encontrado»).
+            // Enlace a la serie si sigue activa.
             if (hasActiveSeries) {
-                InstrumentPanel {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .clickable {
-                                onDismiss()
-                                onOpenSeries(occurrence.template.id)
-                            }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column {
-                            Text("Ver gasto / serie", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                            Text(
-                                "Editar nombre, precio, calendario o pausar",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textMuted,
-                            )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clickable {
+                            onDismiss()
+                            onOpenSeries(occurrence.template.id)
                         }
-                        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = palette.textMuted)
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Ver gasto / serie", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                        Text("Editar nombre, precio, calendario o pausar", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
                     }
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = palette.textMuted)
                 }
             } else {
                 Text(
                     text = "Este cobro pertenece al historial de una serie eliminada.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textMuted,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 )
             }
         }
@@ -461,8 +518,8 @@ fun OccurrenceSheet(
         val minMillis = LocalDate.parse(moveRange.min).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val maxMillis = LocalDate.parse(moveRange.max).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initialMillis,
-            selectableDates = object : androidx.compose.material3.SelectableDates {
+            initialSelectedDateMillis = initialMillis.coerceIn(minMillis, maxMillis),
+            selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis in minMillis..maxMillis
             },
         )
@@ -473,18 +530,10 @@ fun OccurrenceSheet(
                     onClick = {
                         pickerState.selectedDateMillis?.let { millis ->
                             val targetDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
-                            if (moveSeriesScope && isRecurringActive) {
-                                onMoveOccurrenceSeries(targetDate)
-                            } else {
-                                onEditOccurrence(OccurrenceEditPatch(dueDate = targetDate))
-                            }
-                            showMovePicker = false
-                            onDismiss()
+                            applyMove(targetDate)
                         }
                     },
-                ) {
-                    Text("Mover", color = palette.accentText)
-                }
+                ) { Text("Mover", color = palette.accentText) }
             },
             dismissButton = {
                 TextButton(onClick = { showMovePicker = false }) { Text("Cancelar", color = palette.textSecondary) }
@@ -499,7 +548,7 @@ fun OccurrenceSheet(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     )
                 }
-                DatePicker(state = pickerState)
+                DatePicker(state = pickerState, colors = instrumentDatePickerColors())
             }
         }
     }
@@ -523,15 +572,13 @@ fun OccurrenceSheet(
                             onDismiss()
                         }
                     },
-                ) {
-                    Text("Guardar fecha", color = palette.accentText)
-                }
+                ) { Text("Guardar fecha", color = palette.accentText) }
             },
             dismissButton = {
                 TextButton(onClick = { showPaidDatePicker = false }) { Text("Cancelar", color = palette.textSecondary) }
             },
         ) {
-            DatePicker(state = pickerState)
+            DatePicker(state = pickerState, colors = instrumentDatePickerColors())
         }
     }
 }

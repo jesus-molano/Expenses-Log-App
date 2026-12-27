@@ -11,7 +11,7 @@ Esta guía resume las tres acciones que dependen directamente del dueño del rep
 1. En el panel de **Supabase → Authentication → URL Configuration → Redirect URLs**, añade estas dos URLs exactas:
    - **Release:** `expenselog://auth/callback`
    - **Debug:** `expenselog-debug://auth/callback`
-2. Para probar la sincronización real y Google OAuth en local, crea `android/local.properties` (ignorado por Git; nunca lo subas al repo):
+2. En local, el build Android **reutiliza automáticamente** `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (o `NEXT_PUBLIC_SUPABASE_ANON_KEY`) del `.env.local` de la WebApp en la raíz si existe (nunca lee `SUPABASE_SERVICE_ROLE_KEY` ni claves privadas). Si no tienes `.env.local`, puedes definirlas en `android/local.properties` (ignorado por Git):
 
 ```properties
 SUPABASE_URL=https://<tu-proyecto>.supabase.co

@@ -1,6 +1,5 @@
 package dev.jesusmolano.expenselog.feature.mes
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,8 +19,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -34,13 +34,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.commands.SeriesAmountScope
+import dev.jesusmolano.expenselog.core.domain.Categories
 import dev.jesusmolano.expenselog.core.domain.Recurrence
+import dev.jesusmolano.expenselog.core.model.AppLanguage
 import dev.jesusmolano.expenselog.core.model.ExpenseCategory
 import dev.jesusmolano.expenselog.core.model.ExpenseReminderSettings
 import dev.jesusmolano.expenselog.core.model.ExpenseTemplate
 import dev.jesusmolano.expenselog.core.model.RecurrenceFrequency
 import dev.jesusmolano.expenselog.core.util.MoneyMath
-import dev.jesusmolano.expenselog.ui.components.InstrumentPanel
+import dev.jesusmolano.expenselog.ui.components.CategoryIcons
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
@@ -190,7 +192,15 @@ fun SeriesSheet(
                             FilterChip(
                                 selected = categoryId == cat.id,
                                 onClick = { categoryId = cat.id },
-                                label = { Text(cat.name) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = CategoryIcons.resolve(cat.icon, cat.name),
+                                        contentDescription = null,
+                                        tint = if (categoryId == cat.id) palette.accentText else palette.categoryToneColor(cat.tone),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                label = { Text(Categories.label(cat.name, AppLanguage.ES)) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = palette.surfaceVariant,
                                     selectedLabelColor = palette.accentText,
@@ -201,31 +211,28 @@ fun SeriesSheet(
                 }
             }
 
-            InstrumentPanel {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Aviso antes del cobro", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                    Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
-                }
-                if (reminderEnabled) {
-                    OutlinedTextField(
-                        value = reminderDaysText,
-                        onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) reminderDaysText = it },
-                        label = { Text("Días antes") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                        shape = RoundedCornerShape(palette.radiusBase),
-                    )
-                }
+            HorizontalDivider(color = palette.borderHairline)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Aviso antes del cobro", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
             }
+            if (reminderEnabled) {
+                OutlinedTextField(
+                    value = reminderDaysText,
+                    onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) reminderDaysText = it },
+                    label = { Text("Días antes") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(palette.radiusBase),
+                )
+            }
+            HorizontalDivider(color = palette.borderHairline)
 
             OutlinedTextField(
                 value = notes,
@@ -277,27 +284,33 @@ fun SeriesSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(
+                Button(
                     onClick = {
                         if (isPaused) onResume() else onPause(today, null)
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     shape = RoundedCornerShape(palette.radiusBase),
-                    border = BorderStroke(1.dp, palette.borderControl),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.surfaceVariant,
+                        contentColor = palette.textPrimary,
+                    ),
                 ) {
-                    Text(if (isPaused) "Reanudar" else "Pausar", color = palette.textPrimary)
+                    Text(if (isPaused) "Reanudar" else "Pausar")
                 }
-                OutlinedButton(
+                Button(
                     onClick = {
                         if (hasEndDate) onEndSeries(null) else onEndSeries(today)
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     shape = RoundedCornerShape(palette.radiusBase),
-                    border = BorderStroke(1.dp, palette.borderControl),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.surfaceVariant,
+                        contentColor = palette.textPrimary,
+                    ),
                 ) {
-                    Text(if (hasEndDate) "Reactivar" else "Finalizar hoy", color = palette.textPrimary)
+                    Text(if (hasEndDate) "Reactivar" else "Finalizar hoy")
                 }
             }
 

@@ -18,12 +18,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -37,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +62,6 @@ import dev.jesusmolano.expenselog.data.DeviceSettings
 import dev.jesusmolano.expenselog.data.HapticLevel
 import dev.jesusmolano.expenselog.data.MotionStyle
 import dev.jesusmolano.expenselog.data.SyncStatus
-import dev.jesusmolano.expenselog.ui.components.InstrumentPanel
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
@@ -67,8 +73,8 @@ import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
 import dev.jesusmolano.expenselog.ui.theme.NoctaliaPalettes
 
 /**
- * Ajustes agrupados en 5 bloques claros (`DESIGN.md`):
- * Plan · Avisos · Apariencia (9 paletas Noctalia) · Datos · Cuenta + zona de peligro aislada.
+ * Ajustes sin cajas anidadas (solo divisores de 1 px sobre el lienzo de la hoja):
+ * Plan · Avisos locales · Apariencia (9 paletas Noctalia) · Datos y copias · Cuenta.
  */
 @Composable
 fun AjustesSheet(
@@ -81,6 +87,7 @@ fun AjustesSheet(
     onDismiss: () -> Unit,
     onUpdateSalary: (amount: Double, day: Int) -> Unit,
     onUpdateSavingsTarget: (Double) -> Unit,
+    onOpenCategories: () -> Unit,
     onUpdateCycle: (BudgetCycleAnchor) -> Unit,
     onUpdateReminders: ((ReminderPreferences) -> ReminderPreferences) -> Unit,
     onTestNotification: () -> Unit,
@@ -117,29 +124,37 @@ fun AjustesSheet(
     InstrumentSheet(
         onDismiss = onDismiss,
         expanded = true,
-        header = { SheetTitle(title = "Ajustes", subtitle = "Expense Log ${BuildConfig.VERSION_NAME}") },
+        header = { SheetTitle(title = "Ajustes", subtitle = "Expense Log ${BuildConfig.VERSION_NAME}", showDivider = true) },
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(bottom = 36.dp),
         ) {
             // 1. PLAN
             item("plan") {
-                GroupSection("Plan") {
+                GroupSection("Plan", showTopDivider = false) {
                     SettingsValueRow(
                         title = "Sueldo mensual",
                         value = "${MoneyMath.formatEur(salary.amount)} · día ${salary.dayOfMonth}",
                         onClick = { showSalaryDialog = true },
                     )
-                    HorizontalDivider(color = palette.borderHairline)
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
                     SettingsValueRow(
                         title = "Objetivo de ahorro",
                         value = MoneyMath.formatEur(savingsTarget),
                         onClick = { showTargetDialog = true },
                     )
-                    HorizontalDivider(color = palette.borderHairline)
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    SettingsValueRow(
+                        title = "Categorías",
+                        value = "${store.categories.size} configuradas",
+                        onClick = onOpenCategories,
+                    )
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    Column(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Text("Ciclo del mes", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                         SegmentedControl(
                             options = listOf(
@@ -161,48 +176,49 @@ fun AjustesSheet(
                         checked = reminders.defaultEnabled,
                         onCheckedChange = { on -> onUpdateReminders { it.copy(defaultEnabled = on) } },
                     )
-                    HorizontalDivider(color = palette.borderHairline)
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
                     SwitchRow(
                         title = "Recordatorio día de cobro",
                         checked = reminders.onChargeDay,
                         onCheckedChange = { on -> onUpdateReminders { it.copy(onChargeDay = on) } },
                     )
-                    HorizontalDivider(color = palette.borderHairline)
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
                     SwitchRow(
                         title = "Aviso cierre de mes y nómina",
                         checked = reminders.monthClose || reminders.payday,
                         onCheckedChange = { on -> onUpdateReminders { it.copy(monthClose = on, payday = on) } },
                     )
-                    HorizontalDivider(color = palette.borderHairline)
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        OutlinedButton(
+                        Button(
                             onClick = onTestNotification,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(palette.radiusBase),
-                            border = BorderStroke(1.dp, palette.borderControl),
-                        ) {
-                            Text("Probar aviso", color = palette.textPrimary, maxLines = 1)
-                        }
-                        OutlinedButton(
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.surfaceVariant,
+                                contentColor = palette.textPrimary,
+                            ),
+                        ) { Text("Probar aviso", maxLines = 1) }
+                        Button(
                             onClick = onOpenBatterySettings,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(palette.radiusBase),
-                            border = BorderStroke(1.dp, palette.borderControl),
-                        ) {
-                            Text("Batería", color = palette.textPrimary, maxLines = 1)
-                        }
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.surfaceVariant,
+                                contentColor = palette.textPrimary,
+                            ),
+                        ) { Text("Batería", maxLines = 1) }
                     }
                 }
             }
 
-            // 3. APARIENCIA — 9 paletas oficiales Noctalia.
+            // 3. APARIENCIA — 9 paletas oficiales Noctalia directamente sobre la hoja.
             item("apariencia") {
                 GroupSection("Apariencia (solo este dispositivo)") {
                     Column(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text("Paleta Noctalia", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
@@ -217,40 +233,37 @@ fun AjustesSheet(
                                     Surface(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 66.dp)
+                                            .heightIn(min = 64.dp)
                                             .clickable {
                                                 InstrumentHaptics.select(view)
                                                 onSelectTheme(itemPalette.theme)
                                             },
                                         shape = RoundedCornerShape(itemPalette.radiusBase),
-                                        color = itemPalette.surface,
-                                        border = BorderStroke(
-                                            width = if (selected) 2.dp else 1.dp,
-                                            color = if (selected) itemPalette.accent else itemPalette.borderHairline,
-                                        ),
+                                        color = itemPalette.surfaceVariant,
+                                        border = if (selected) BorderStroke(2.dp, itemPalette.accent) else null,
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(8.dp),
+                                            modifier = Modifier.padding(9.dp),
                                             verticalArrangement = Arrangement.SpaceBetween,
                                         ) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Box(
                                                     Modifier
-                                                        .size(12.dp)
+                                                        .size(11.dp)
                                                         .clip(RoundedCornerShape(3.dp))
                                                         .background(itemPalette.accent),
                                                 )
                                                 Box(
                                                     Modifier
-                                                        .size(12.dp)
+                                                        .size(11.dp)
                                                         .clip(RoundedCornerShape(3.dp))
                                                         .background(itemPalette.statusPaid),
                                                 )
                                                 Box(
                                                     Modifier
-                                                        .size(12.dp)
+                                                        .size(11.dp)
                                                         .clip(RoundedCornerShape(3.dp))
-                                                        .background(itemPalette.surfaceVariant),
+                                                        .background(itemPalette.textPrimary),
                                                 )
                                             }
                                             Spacer(Modifier.height(6.dp))
@@ -290,50 +303,23 @@ fun AjustesSheet(
                 }
             }
 
-            // 4. DATOS
+            // 4. DATOS — filas directas separadas por divisores finos (sin rejilla de cajas).
             item("datos") {
                 GroupSection("Datos y copias") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = onExportJson,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(palette.radiusBase),
-                            border = BorderStroke(1.dp, palette.borderControl),
-                        ) { Text("Exportar JSON", color = palette.textPrimary, maxLines = 1) }
-                        OutlinedButton(
-                            onClick = onExportCsv,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(palette.radiusBase),
-                            border = BorderStroke(1.dp, palette.borderControl),
-                        ) { Text("Exportar CSV", color = palette.textPrimary, maxLines = 1) }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = onImportBackup,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(palette.radiusBase),
-                            border = BorderStroke(1.dp, palette.borderControl),
-                        ) { Text("Importar copia", color = palette.textPrimary, maxLines = 1) }
-                        OutlinedButton(
-                            onClick = onCreateSnapshot,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(palette.radiusBase),
-                            border = BorderStroke(1.dp, palette.borderControl),
-                        ) { Text("Instantánea", color = palette.textPrimary, maxLines = 1) }
-                    }
+                    ActionRow(icon = Icons.Outlined.FileDownload, title = "Exportar copia JSON", onClick = onExportJson)
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    ActionRow(icon = Icons.Outlined.Description, title = "Exportar CSV", onClick = onExportCsv)
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    ActionRow(icon = Icons.Outlined.FileUpload, title = "Importar copia", onClick = onImportBackup)
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    ActionRow(icon = Icons.Outlined.History, title = "Crear instantánea local", onClick = onCreateSnapshot)
                     if (snapshots.isNotEmpty()) {
-                        HorizontalDivider(color = palette.borderHairline)
+                        HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
                         snapshots.take(3).forEach { snap ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -341,14 +327,14 @@ fun AjustesSheet(
                                     Text("${snap.reason.wire} · ${snap.createdAt.take(10)}", style = MonoCaptionStyle, color = palette.textPrimary)
                                     Text("${snap.summary.expenses} gastos · ${snap.summary.payments} pagos", style = MonoCaptionStyle, color = palette.textMuted)
                                 }
-                                TextButton(onClick = { pendingRestoreSnapshot = snap }) {
+                                TextButton(onClick = { pendingRestoreSnapshot = snap }, modifier = Modifier.heightIn(min = 48.dp)) {
                                     Text("Restaurar", color = palette.accentText)
                                 }
                             }
                         }
                     }
                     if (BuildConfig.DEBUG) {
-                        HorizontalDivider(color = palette.borderHairline)
+                        HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
                         TextButton(
                             onClick = {
                                 onLoadDebugDemo()
@@ -362,12 +348,12 @@ fun AjustesSheet(
                 }
             }
 
-            // 5. CUENTA Y SINCRONIZACIÓN
+            // 5. CUENTA Y SINCRONIZACIÓN — directamente sobre el lienzo.
             item("cuenta") {
                 GroupSection("Cuenta y sincronización") {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val accountText = when (authState) {
                             is AuthState.Unconfigured -> "Supabase no configurado en este build (modo local)."
@@ -390,14 +376,15 @@ fun AjustesSheet(
                         Text(syncLabel, style = MonoCaptionStyle, color = palette.textMuted)
 
                         if (syncStatus is SyncStatus.ForeignAccount) {
-                            OutlinedButton(
+                            Button(
                                 onClick = onResolveForeignAccount,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(palette.radiusBase),
-                                border = BorderStroke(1.dp, palette.statusWarning),
-                            ) {
-                                Text("Usar datos de la nube (limpiar móvil)", color = palette.statusWarning)
-                            }
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.surfaceVariant,
+                                    contentColor = palette.statusWarning,
+                                ),
+                            ) { Text("Usar datos de la nube (limpiar móvil)") }
                         }
 
                         when (authState) {
@@ -409,12 +396,15 @@ fun AjustesSheet(
                                         shape = RoundedCornerShape(palette.radiusBase),
                                         colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
                                     ) { Text("Sincronizar") }
-                                    OutlinedButton(
+                                    Button(
                                         onClick = { showSignOutDialog = true },
                                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                         shape = RoundedCornerShape(palette.radiusBase),
-                                        border = BorderStroke(1.dp, palette.borderControl),
-                                    ) { Text("Cerrar sesión", color = palette.textPrimary) }
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = palette.surfaceVariant,
+                                            contentColor = palette.textPrimary,
+                                        ),
+                                    ) { Text("Cerrar sesión") }
                                 }
                             }
 
@@ -433,12 +423,12 @@ fun AjustesSheet(
                 }
             }
 
-            // ZONA DE PELIGRO AISLADA
+            // Zona de peligro aislada.
             item("danger") {
-                Spacer(Modifier.height(6.dp))
+                HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(top = 8.dp))
                 TextButton(
                     onClick = { confirmWipe = true },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp),
                 ) {
                     Text("Borrar datos del dispositivo", color = palette.statusError)
                 }
@@ -586,11 +576,23 @@ fun AjustesSheet(
 }
 
 @Composable
-private fun GroupSection(title: String, content: @Composable () -> Unit) {
+private fun GroupSection(
+    title: String,
+    showTopDivider: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     val palette = LocalInstrumentPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = palette.textMuted, modifier = Modifier.padding(horizontal = 4.dp))
-        InstrumentPanel { content() }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (showTopDivider) {
+            HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(top = 10.dp))
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = palette.textMuted,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
+        )
+        content()
     }
 }
 
@@ -602,13 +604,34 @@ private fun SettingsValueRow(title: String, value: String, onClick: () -> Unit) 
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
         Spacer(Modifier.width(12.dp))
-        Text(value, style = MonoCaptionStyle, color = palette.accentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(value, style = MonoCaptionStyle, color = palette.accentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(icon: ImageVector, title: String, onClick: () -> Unit) {
+    val palette = LocalInstrumentPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary, modifier = Modifier.weight(1f))
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -620,7 +643,7 @@ private fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

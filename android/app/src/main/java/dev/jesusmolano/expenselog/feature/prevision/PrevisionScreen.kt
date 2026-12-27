@@ -1,34 +1,46 @@
 package dev.jesusmolano.expenselog.feature.prevision
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,23 +51,32 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.domain.BudgetCycles
 import dev.jesusmolano.expenselog.core.domain.BudgetMonth
+import dev.jesusmolano.expenselog.core.domain.Categories
+import dev.jesusmolano.expenselog.core.domain.MonthSummaryChangeKind
 import dev.jesusmolano.expenselog.core.domain.PlanInsights
 import dev.jesusmolano.expenselog.core.domain.Recurrence
 import dev.jesusmolano.expenselog.core.model.AppLanguage
+import dev.jesusmolano.expenselog.core.model.CategoryTone
 import dev.jesusmolano.expenselog.core.model.ExpenseStore
 import dev.jesusmolano.expenselog.core.model.ExpenseTemplate
+import dev.jesusmolano.expenselog.core.model.PlanPhase
 import dev.jesusmolano.expenselog.core.util.MoneyMath
-import dev.jesusmolano.expenselog.ui.components.InstrumentPanel
+import dev.jesusmolano.expenselog.ui.components.CategoryIcons
 import dev.jesusmolano.expenselog.ui.components.formatShortDate
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoHeroStyle
+import dev.jesusmolano.expenselog.ui.theme.MonoMediumStyle
+import kotlin.math.roundToInt
 
 /**
- * Pestaña **Previsión**: próximos recibos grandes, cuánto apartar al mes (provisión),
- * catálogo completo «Todos los gastos» con coste anual, desglose por categorías y gráfico anual.
+ * Pestaña **Previsión** sin cajas anidadas:
+ * - Provisión mensual + cuadrícula 2×2 de indicadores de control (`salaryShare`, media, coste anual, hucha anual).
+ * - Mapa interactivo de los 12 meses del año (`buildAnnualSeries`) con salto directo «Abrir [mes]».
+ * - Resumen y cambios frente al mes anterior (`buildMonthSummary`).
+ * - Desglose de la hucha/provisión (`provision.items`), próximos recibos grandes, categorías con acento y catálogo.
  */
 @Composable
 fun PrevisionScreen(
@@ -64,6 +85,7 @@ fun PrevisionScreen(
     today: String,
     listState: LazyListState,
     onOpenSeries: (ExpenseTemplate) -> Unit,
+    onOpenMonth: (String) -> Unit,
 ) {
     val palette = LocalInstrumentPalette.current
     val view = LocalView.current
@@ -73,7 +95,7 @@ fun PrevisionScreen(
     val activeMonthId = remember(store.finance, today, cycle) {
         BudgetMonth.resolveActiveMonth(today, store.finance.monthClosures, cycle)
     }
-    val year = remember(viewMonthId) { viewMonthId.take(4).toIntOrNull() ?: 2026 }
+    var selectedYear by remember(viewMonthId) { mutableIntStateOf(viewMonthId.take(4).toIntOrNull() ?: 2026) }
     val largeBills = remember(store, today) {
         PlanInsights.buildLargeUpcomingBills(store, today, AppLanguage.ES)
     }
@@ -83,17 +105,23 @@ fun PrevisionScreen(
     val costs = remember(store, viewMonthId, cycle) {
         PlanInsights.buildRecurringCostInsights(store, viewMonthId, cycle, AppLanguage.ES)
     }
-    val annualSeries = remember(store, year, today, activeMonthId, cycle) {
-        PlanInsights.buildAnnualSeries(store, year, today, activeMonthId, cycle, AppLanguage.ES)
+    val monthSummary = remember(store, viewMonthId, today, cycle) {
+        PlanInsights.buildMonthSummary(store, viewMonthId, today, cycle, AppLanguage.ES)
     }
-    var selectedBarIdx by remember(year) { mutableStateOf<Int?>(null) }
+    val annualSeries = remember(store, selectedYear, today, activeMonthId, cycle) {
+        PlanInsights.buildAnnualSeries(store, selectedYear, today, activeMonthId, cycle, AppLanguage.ES)
+    }
+    var selectedBarIdx by remember(selectedYear, viewMonthId) {
+        val matchIdx = annualSeries.indexOfFirst { it.monthId == viewMonthId }.takeIf { it >= 0 }
+        mutableStateOf(matchIdx)
+    }
 
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 112.dp),
+        contentPadding = PaddingValues(bottom = 104.dp),
     ) {
-        // Hero: cuánto apartar al mes para cubrir recibos anuales y periódicos.
+        // Hero: provisión mensual + cuadrícula 2×2 plana de indicadores de control.
         item("hero-provision") {
             Column(
                 modifier = Modifier
@@ -107,173 +135,357 @@ fun PrevisionScreen(
                     style = MonoHeroStyle,
                     color = palette.textPrimary,
                 )
-                Text(
-                    text = "Coste anual recurrente ${MoneyMath.formatEur(costs.annualTotal)} · media ${MoneyMath.formatEur(costs.monthlyAverage)}/mes",
-                    style = MonoCaptionStyle,
-                    color = palette.textMuted,
+            }
+            HorizontalDivider(color = palette.borderHairline)
+            Row(modifier = Modifier.fillMaxWidth()) {
+                val shareLabel = costs.salaryShare?.let { "${(it * 100.0).roundToInt()} %" } ?: "—"
+                KpiCell(
+                    label = "Ingresos comprometidos",
+                    value = shareLabel,
+                    modifier = Modifier.weight(1f),
                 )
+                Box(modifier = Modifier.width(1.dp).height(64.dp).background(palette.borderHairline))
+                KpiCell(
+                    label = "Media mensual",
+                    value = MoneyMath.formatEur(costs.monthlyAverage),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            HorizontalDivider(color = palette.borderHairline)
+            Row(modifier = Modifier.fillMaxWidth()) {
+                KpiCell(
+                    label = "Coste anual",
+                    value = MoneyMath.formatEur(costs.annualTotal),
+                    modifier = Modifier.weight(1f),
+                )
+                Box(modifier = Modifier.width(1.dp).height(64.dp).background(palette.borderHairline))
+                KpiCell(
+                    label = "Hucha anual",
+                    value = MoneyMath.formatEur(provision.annualTotal),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            HorizontalDivider(color = palette.borderHairline)
+        }
+
+        // Mapa interactivo de los 12 meses del año con salto directo a Mes.
+        item("annual-chart") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { selectedYear-- }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.ChevronLeft, contentDescription = "Año anterior", tint = palette.textPrimary)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Mapa $selectedYear", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
+                        Text("Gastos · Ahorro (toca un mes)", style = MonoCaptionStyle, color = palette.textMuted)
+                    }
+                    IconButton(onClick = { selectedYear++ }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.ChevronRight, contentDescription = "Año siguiente", tint = palette.textPrimary)
+                    }
+                }
+                val maxVal = annualSeries.maxOfOrNull { maxOf(it.expenses, it.savings) }?.coerceAtLeast(1.0) ?: 1.0
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp)
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .pointerInput(annualSeries) {
+                            detectTapGestures { offset ->
+                                val idx = ((offset.x / size.width) * 12).toInt().coerceIn(0, 11)
+                                selectedBarIdx = idx
+                                InstrumentHaptics.step(view)
+                            }
+                        },
+                ) {
+                    val slotW = size.width / 12f
+                    val barW = (slotW * 0.32f).coerceAtLeast(4.dp.toPx())
+                    val chartH = size.height - 20.dp.toPx()
+
+                    annualSeries.forEachIndexed { idx, item ->
+                        val cx = idx * slotW + slotW / 2f
+                        val isSelected = selectedBarIdx == idx
+                        val expH = ((item.expenses / maxVal).toFloat() * chartH).coerceAtLeast(if (item.expenses > 0) 2.dp.toPx() else 0f)
+                        val savH = ((item.savings / maxVal).toFloat() * chartH).coerceAtLeast(if (item.savings > 0) 2.dp.toPx() else 0f)
+
+                        if (expH > 0f) {
+                            drawRoundRect(
+                                color = if (isSelected) palette.accent else palette.textSecondary.copy(alpha = 0.65f),
+                                topLeft = Offset(cx - barW - 1.dp.toPx(), chartH - expH),
+                                size = Size(barW, expH),
+                                cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx()),
+                            )
+                        }
+                        if (savH > 0f) {
+                            drawRoundRect(
+                                color = palette.statusPaid,
+                                topLeft = Offset(cx + 1.dp.toPx(), chartH - savH),
+                                size = Size(barW, savH),
+                                cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx()),
+                            )
+                        }
+                        val layout = textMeasurer.measure(
+                            text = item.label.take(1).uppercase(),
+                            style = MonoCaptionStyle.copy(color = if (isSelected) palette.accentText else palette.textMuted),
+                        )
+                        drawText(textLayoutResult = layout, topLeft = Offset(cx - layout.size.width / 2f, chartH + 4.dp.toPx()))
+                    }
+                }
+                selectedBarIdx?.let { idx ->
+                    val item = annualSeries[idx]
+                    val phaseLabel = when (item.phase) {
+                        PlanPhase.REGISTERED -> "Registrado"
+                        PlanPhase.CURRENT -> "Actual"
+                        PlanPhase.PROJECTED -> "Previsto"
+                    }
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${item.label.replaceFirstChar { it.uppercase() }} $selectedYear · $phaseLabel",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = palette.textPrimary,
+                            )
+                            Text(
+                                "Sobra ${MoneyMath.formatEur(item.remaining)}",
+                                style = MonoBodyStyle,
+                                color = if (item.remaining > 0.0) palette.statusPaid else palette.textSecondary,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text("Gastos ${MoneyMath.formatEur(item.expenses)}", style = MonoCaptionStyle, color = palette.textSecondary)
+                            Text("Ahorro ${MoneyMath.formatEur(item.savings)}", style = MonoCaptionStyle, color = palette.statusPaid)
+                        }
+                        Button(
+                            onClick = { onOpenMonth(item.monthId) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.surfaceVariant,
+                                contentColor = palette.textPrimary,
+                            ),
+                            shape = RoundedCornerShape(palette.radiusBase),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text("Abrir ${item.label}")
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+                HorizontalDivider(color = palette.borderHairline)
             }
         }
 
-        // Recibos grandes próximos (90 días).
+        // Resumen y cambios frente al mes anterior (`buildMonthSummary`).
+        item("month-summary") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Cambios frente al mes anterior", style = MaterialTheme.typography.labelLarge, color = palette.textMuted)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Gastos previstos", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                    Text(
+                        MoneyMath.formatEur(monthSummary.plannedDelta, signed = true),
+                        style = MonoBodyStyle,
+                        color = when {
+                            monthSummary.plannedDelta > 0.0 -> palette.statusWarning
+                            monthSummary.plannedDelta < 0.0 -> palette.statusPaid
+                            else -> palette.textSecondary
+                        },
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Ahorro del mes", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                    Text(
+                        MoneyMath.formatEur(monthSummary.savingsDelta, signed = true),
+                        style = MonoBodyStyle,
+                        color = when {
+                            monthSummary.savingsDelta > 0.0 -> palette.statusPaid
+                            monthSummary.savingsDelta < 0.0 -> palette.statusError
+                            else -> palette.textSecondary
+                        },
+                    )
+                }
+                monthSummary.changes.forEach { change ->
+                    val tag = when (change.kind) {
+                        MonthSummaryChangeKind.NEW -> "NUEVO"
+                        MonthSummaryChangeKind.GONE -> "FIN"
+                        MonthSummaryChangeKind.UP -> "SUBE"
+                        MonthSummaryChangeKind.DOWN -> "BAJA"
+                    }
+                    val tagColor = when (change.kind) {
+                        MonthSummaryChangeKind.NEW, MonthSummaryChangeKind.UP -> palette.statusWarning
+                        MonthSummaryChangeKind.GONE, MonthSummaryChangeKind.DOWN -> palette.statusPaid
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(tag, style = MonoCaptionStyle, color = tagColor, modifier = Modifier.width(52.dp))
+                        Text(change.name, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                        Text(MoneyMath.formatEur(change.delta, signed = true), style = MonoCaptionStyle, color = tagColor)
+                    }
+                }
+            }
+            HorizontalDivider(color = palette.borderHairline)
+        }
+
+        // Desglose de la hucha / provisión (`provision.items`).
+        if (provision.items.isNotEmpty()) {
+            item("provision-hdr") {
+                Text(
+                    "Desglose de la hucha (${provision.items.size})",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.textMuted,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
+                )
+            }
+            items(provision.items, key = { "prov-${it.template.id}" }) { item ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenSeries(item.template) },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(item.template.name, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                            val next = item.next
+                            Text(
+                                if (next != null) {
+                                    val monthsTxt = if (next.monthsUntil == 1) "En 1 mes" else "En ${next.monthsUntil} meses"
+                                    "$monthsTxt (${formatShortDate(next.dueDate)}) · ${MoneyMath.formatEur(item.annual)}/año"
+                                } else {
+                                    "${MoneyMath.formatEur(item.annual)}/año"
+                                },
+                                style = MonoCaptionStyle,
+                                color = palette.textMuted,
+                            )
+                        }
+                        Text(
+                            "${MoneyMath.formatEur(item.next?.perMonthUntilDue ?: item.monthly)}/mes",
+                            style = MonoBodyStyle,
+                            color = palette.accentText,
+                        )
+                    }
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
+                }
+            }
+        }
+
+        // Próximos recibos grandes (90 días).
         if (largeBills.items.isNotEmpty()) {
             item("large-hdr") {
                 Text(
                     "Próximos recibos grandes (${largeBills.items.size})",
                     style = MaterialTheme.typography.labelLarge,
                     color = palette.textMuted,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
                 )
             }
-            item("large-panel") {
-                InstrumentPanel(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    largeBills.items.forEachIndexed { idx, bill ->
-                        if (idx > 0) HorizontalDivider(color = palette.borderHairline)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(bill.name, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                                Text(
-                                    "${formatShortDate(bill.dueDate)} · en ${bill.daysUntil} días",
-                                    style = MonoCaptionStyle,
-                                    color = if (bill.daysUntil <= 14) palette.statusWarning else palette.textMuted,
-                                )
-                            }
-                            Text(MoneyMath.formatEur(bill.amount), style = MonoBodyStyle, color = palette.textPrimary)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Gráfico anual interactivo (gastos vs ahorro).
-        item("annual-chart") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Resumen $year", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
-                    Text("Gastos · Ahorro", style = MonoCaptionStyle, color = palette.textMuted)
-                }
-                InstrumentPanel {
-                    val maxVal = annualSeries.maxOfOrNull { maxOf(it.expenses, it.savings) }?.coerceAtLeast(1.0) ?: 1.0
-                    Canvas(
+            items(largeBills.items, key = { "large-${it.occurrenceId}" }) { bill ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(148.dp)
-                            .padding(horizontal = 12.dp, vertical = 12.dp)
-                            .pointerInput(annualSeries) {
-                                detectTapGestures { offset ->
-                                    val idx = ((offset.x / size.width) * 12).toInt().coerceIn(0, 11)
-                                    selectedBarIdx = if (selectedBarIdx == idx) null else idx
-                                    InstrumentHaptics.step(view)
-                                }
-                            },
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val slotW = size.width / 12f
-                        val barW = (slotW * 0.32f).coerceAtLeast(4.dp.toPx())
-                        val chartH = size.height - 20.dp.toPx()
-
-                        annualSeries.forEachIndexed { idx, item ->
-                            val cx = idx * slotW + slotW / 2f
-                            val isSelected = selectedBarIdx == idx
-
-                            val expH = ((item.expenses / maxVal).toFloat() * chartH).coerceAtLeast(if (item.expenses > 0) 2.dp.toPx() else 0f)
-                            val savH = ((item.savings / maxVal).toFloat() * chartH).coerceAtLeast(if (item.savings > 0) 2.dp.toPx() else 0f)
-
-                            if (expH > 0f) {
-                                drawRoundRect(
-                                    color = if (isSelected) palette.accent else palette.textSecondary.copy(alpha = 0.72f),
-                                    topLeft = Offset(cx - barW - 1.dp.toPx(), chartH - expH),
-                                    size = Size(barW, expH),
-                                    cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx()),
-                                )
-                            }
-                            if (savH > 0f) {
-                                drawRoundRect(
-                                    color = palette.statusPaid,
-                                    topLeft = Offset(cx + 1.dp.toPx(), chartH - savH),
-                                    size = Size(barW, savH),
-                                    cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx()),
-                                )
-                            }
-
-                            val layout = textMeasurer.measure(
-                                text = item.label.take(1).uppercase(),
-                                style = MonoCaptionStyle.copy(color = if (isSelected) palette.accentText else palette.textMuted),
-                            )
-                            drawText(
-                                textLayoutResult = layout,
-                                topLeft = Offset(cx - layout.size.width / 2f, chartH + 4.dp.toPx()),
-                            )
-                        }
-                    }
-
-                    selectedBarIdx?.let { idx ->
-                        val item = annualSeries[idx]
-                        HorizontalDivider(color = palette.borderHairline)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(item.label.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(bill.name, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                             Text(
-                                "Gastos ${MoneyMath.formatEur(item.expenses)} · Ahorro ${MoneyMath.formatEur(item.savings)}",
+                                "${formatShortDate(bill.dueDate)} · ${if (bill.daysUntil == 1) "en 1 día" else "en ${bill.daysUntil} días"}",
                                 style = MonoCaptionStyle,
-                                color = palette.textSecondary,
+                                color = if (bill.daysUntil <= 14) palette.statusWarning else palette.textMuted,
                             )
                         }
+                        Text(MoneyMath.formatEur(bill.amount), style = MonoBodyStyle, color = palette.textPrimary)
                     }
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
         }
 
-        // Desglose por categorías.
+        // Desglose por categorías con nombre localizado («Vehículo») y barra de acento de 3 dp.
         if (costs.categories.isNotEmpty()) {
             item("cat-hdr") {
                 Text(
                     "Por categoría (anual)",
                     style = MaterialTheme.typography.labelLarge,
                     color = palette.textMuted,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
                 )
             }
-            item("cat-panel") {
-                InstrumentPanel(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    costs.categories.forEachIndexed { idx, cat ->
-                        if (idx > 0) HorizontalDivider(color = palette.borderHairline)
-                        Row(
+            items(costs.categories, key = { "cat-${it.categoryId}" }) { cat ->
+                val tone = cat.category?.tone ?: CategoryTone.SLATE
+                val displayName = Categories.label(cat.category?.name ?: "General", AppLanguage.ES)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(cat.category?.name ?: "General", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                                Text(
-                                    "${(cat.share * 100).toInt()} % · ${MoneyMath.formatEur(cat.monthly)}/mes",
-                                    style = MonoCaptionStyle,
-                                    color = palette.textMuted,
-                                )
-                            }
-                            Text(MoneyMath.formatEur(cat.annual), style = MonoBodyStyle, color = palette.textPrimary)
+                                .width(3.dp)
+                                .height(26.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(palette.categoryToneColor(tone)),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            imageVector = CategoryIcons.resolve(cat.category?.icon, cat.category?.name),
+                            contentDescription = null,
+                            tint = palette.categoryToneColor(tone),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(displayName, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                            Text(
+                                "${(cat.share * 100).roundToInt()} % · ${MoneyMath.formatEur(cat.monthly)}/mes",
+                                style = MonoCaptionStyle,
+                                color = palette.textMuted,
+                            )
                         }
+                        Text(MoneyMath.formatEur(cat.annual), style = MonoBodyStyle, color = palette.textPrimary)
                     }
+                    HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
         }
@@ -284,12 +496,14 @@ fun PrevisionScreen(
                 "Todos los gastos (${store.templates.size})",
                 style = MaterialTheme.typography.labelLarge,
                 color = palette.textMuted,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp),
             )
         }
         val annualById = costs.categories.flatMap { it.expenses }.associateBy { it.templateId }
+        val categoriesById = store.categories.associateBy { it.id }
         items(store.templates.sortedBy { it.name.lowercase() }, key = { it.id }) { tpl ->
             val annual = annualById[tpl.id]?.annual
+            val cat = categoriesById[tpl.categoryId]
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -298,10 +512,17 @@ fun PrevisionScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 58.dp)
+                        .heightIn(min = 56.dp)
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Icon(
+                        imageVector = CategoryIcons.resolve(cat?.icon, cat?.name),
+                        contentDescription = null,
+                        tint = palette.categoryToneColor(cat?.tone ?: CategoryTone.SLATE),
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(tpl.name, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                         Text(
@@ -325,5 +546,21 @@ fun PrevisionScreen(
                 HorizontalDivider(color = palette.borderHairline, modifier = Modifier.padding(horizontal = 20.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun KpiCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalInstrumentPalette.current
+    Column(
+        modifier = modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = palette.textMuted, maxLines = 1)
+        Text(value, style = MonoMediumStyle, color = palette.textPrimary, maxLines = 1)
     }
 }
