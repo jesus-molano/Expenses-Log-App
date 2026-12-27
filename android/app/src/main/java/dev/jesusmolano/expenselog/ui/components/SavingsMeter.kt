@@ -132,17 +132,17 @@ fun SavingsMeter(
             growth.snapTo(1f)
         } else if (deposits.size > lastCount.intValue) {
             growth.snapTo(0f)
-            growth.animateTo(1f, InstrumentMotion.move())
+            growth.animateTo(1f, InstrumentMotion.springGentle())
         } else {
             growth.snapTo(0.82f)
-            growth.animateTo(1f, InstrumentMotion.move())
+            growth.animateTo(1f, InstrumentMotion.springGentle())
         }
         lastCount.intValue = deposits.size
     }
 
     val animatedScaleMax by animateFloatAsState(
         targetValue = scaleMax.toFloat(),
-        animationSpec = if (animationsOn) InstrumentMotion.move() else InstrumentMotion.fast(),
+        animationSpec = InstrumentMotion.maybeSnap(animationsOn, InstrumentMotion.springGentle()),
         label = "savingsScaleMax",
     )
 

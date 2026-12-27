@@ -2,7 +2,6 @@ package dev.jesusmolano.expenselog.feature.ahorro
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,14 +29,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +49,7 @@ import dev.jesusmolano.expenselog.core.model.SavingsEntry
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.ui.components.AnimatedMoneyText
 import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
+import dev.jesusmolano.expenselog.ui.components.MonthNavigatorHeader
 import dev.jesusmolano.expenselog.ui.components.SavingsMeter
 import dev.jesusmolano.expenselog.ui.components.formatMonthTitle
 import dev.jesusmolano.expenselog.ui.components.formatShortDate
@@ -118,8 +116,6 @@ fun AhorroScreen(
         }
 
     var selectedEntryId by remember(viewMonthId) { mutableStateOf<String?>(null) }
-    val edgeGuardPx = with(density) { 24.dp.toPx() }
-    val monthSwipeThresholdPx = with(density) { 64.dp.toPx() }
     val activeYear = activeMonthId.take(4).toIntOrNull() ?: viewYear
 
     LazyColumn(
@@ -127,87 +123,31 @@ fun AhorroScreen(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 104.dp),
     ) {
-        // Barra de mes con gesto horizontal y guardia de borde.
+        // Barra de mes con seguimiento 1:1 del dedo, guardia de borde e impulso amortiguado.
         item("month-nav") {
-            var dragAcc by remember { mutableFloatStateOf(0f) }
-            var dragAllowed by remember { mutableStateOf(false) }
-            Column(
-                modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .pointerInput(viewMonthId) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { start ->
-                                dragAllowed = start.x > edgeGuardPx && start.x < size.width - edgeGuardPx
-                                dragAcc = 0f
-                            },
-                            onHorizontalDrag = { _, dragAmount ->
-                                if (dragAllowed) dragAcc += dragAmount
-                            },
-                            onDragEnd = {
-                                if (dragAllowed) {
-                                    if (dragAcc <= -monthSwipeThresholdPx) {
-                                        InstrumentHaptics.step(view)
-                                        onStepMonth(1)
-                                    } else if (dragAcc >= monthSwipeThresholdPx) {
-                                        InstrumentHaptics.step(view)
-                                        onStepMonth(-1)
-                                    }
-                                }
-                                dragAllowed = false
-                                dragAcc = 0f
-                            },
-                            onDragCancel = {
-                                dragAllowed = false
-                                dragAcc = 0f
-                            },
-                        )
-                    },
-            ) {
-                Row(
-                    modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { onStepMonth(-1) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.ChevronLeft, contentDescription = "Mes anterior", tint = palette.textPrimary)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = formatMonthTitle(viewMonthId),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = palette.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (cycle is BudgetCycle.Payday) {
+            MonthNavigatorHeader(
+                monthId = viewMonthId,
+                rangeLabel = if (cycle is BudgetCycle.Payday) {
+                    "${formatShortDate(range.start)} – ${formatShortDate(range.end)}"
+                } else {
+                    null
+                },
+                onStepMonth = onStepMonth,
+                statusAction = {
+                    if (!insight.isActiveMonth) {
+                        TextButton(
+                            onClick = onResetToActiveMonth,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
+                        ) {
                             Text(
-                                text = "${formatShortDate(range.start)} – ${formatShortDate(range.end)}",
-                                style = MonoCaptionStyle,
-                                color = palette.textMuted,
+                                text = "Volver a ${formatMonthTitle(activeMonthId).substringBefore(" ").lowercase()}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.accentText,
                             )
                         }
                     }
-                    IconButton(onClick = { onStepMonth(1) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.ChevronRight, contentDescription = "Mes siguiente", tint = palette.textPrimary)
-                    }
-                }
-                if (!insight.isActiveMonth) {
-                    TextButton(
-                        onClick = onResetToActiveMonth,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            text = "Volver a ${formatMonthTitle(activeMonthId).substringBefore(" ").lowercase()}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = palette.accentText,
-                        )
-                    }
-                }
-            }
+                },
+            )
         }
 
         // Hero dual + SavingsMeter calibrado + objetivo tocable.

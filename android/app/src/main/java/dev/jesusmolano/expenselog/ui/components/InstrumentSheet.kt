@@ -1,6 +1,5 @@
 package dev.jesusmolano.expenselog.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,16 +27,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowInsetsControllerCompat
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import kotlinx.coroutines.launch
 
@@ -68,7 +71,11 @@ fun InstrumentSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
         modifier = Modifier.followBack(back, SheetLayer, SHEET_BACK_FADE),
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
+        properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = false,
+            isAppearanceLightStatusBars = palette.isLight,
+            isAppearanceLightNavigationBars = palette.isLight,
+        ),
         shape = RoundedCornerShape(topStart = palette.radiusSheet, topEnd = palette.radiusSheet),
         containerColor = palette.surface,
         contentColor = palette.textPrimary,
@@ -94,6 +101,19 @@ fun InstrumentSheet(
         },
     ) {
         val undo = LocalUndo.current
+        val sheetView = LocalView.current
+        // Material3 1.4.0 no reaplica el modo de iconos del sistema en el Dialog al cambiar de tema en vivo.
+        if (!sheetView.isInEditMode) {
+            LaunchedEffect(palette.isLight) {
+                val dialogWindow = (sheetView.parent as? DialogWindowProvider)?.window
+                if (dialogWindow != null) {
+                    WindowInsetsControllerCompat(dialogWindow, sheetView).apply {
+                        isAppearanceLightStatusBars = palette.isLight
+                        isAppearanceLightNavigationBars = palette.isLight
+                    }
+                }
+            }
+        }
         FollowingBackHandler(back, layer = { SheetLayer }) {
             val step = onBack
             if (step != null) {
@@ -192,7 +212,9 @@ fun InstrumentDivider(
     val palette = LocalInstrumentPalette.current
     HorizontalDivider(
         modifier = modifier,
-        thickness = 0.5.dp,
-        color = palette.borderHairline.copy(alpha = if (subtle) 0.42f else 0.72f),
+        thickness = palette.dividerThickness,
+        color = palette.borderHairline.copy(
+            alpha = if (subtle) palette.dividerAlpha * 0.55f else palette.dividerAlpha,
+        ),
     )
 }

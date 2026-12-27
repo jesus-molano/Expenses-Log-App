@@ -60,6 +60,8 @@ import dev.jesusmolano.expenselog.ui.components.SheetTitle
 import dev.jesusmolano.expenselog.ui.components.formatShortDate
 import dev.jesusmolano.expenselog.ui.components.formatSmartDate
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
+import dev.jesusmolano.expenselog.ui.theme.InstrumentMotion
+import dev.jesusmolano.expenselog.ui.theme.LocalAnimationsOn
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
@@ -90,6 +92,7 @@ fun OccurrenceSheet(
 ) {
     val palette = LocalInstrumentPalette.current
     val view = LocalView.current
+    val animationsOn = LocalAnimationsOn.current
     val isPaid = occurrence.status == OccurrenceStatus.PAID
     val isSkipped = occurrence.status == OccurrenceStatus.SKIPPED
     val plannedAmount = occurrence.template.amount
@@ -281,7 +284,11 @@ fun OccurrenceSheet(
             }
 
             // Atajos rápidos inline para mover fecha.
-            AnimatedVisibility(visible = showMovePanel && canMove) {
+            AnimatedVisibility(
+                visible = showMovePanel && canMove,
+                enter = InstrumentMotion.expandEnter(animationsOn),
+                exit = InstrumentMotion.collapseExit(animationsOn),
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -342,7 +349,11 @@ fun OccurrenceSheet(
                     )
                     Text(MoneyMath.formatEur(if (isPaid) paidAmount else plannedAmount), style = MonoBodyStyle, color = palette.accentText)
                 }
-                if (editingAmount) {
+                AnimatedVisibility(
+                    visible = editingAmount,
+                    enter = InstrumentMotion.expandEnter(animationsOn),
+                    exit = InstrumentMotion.collapseExit(animationsOn),
+                ) {
                     Column(
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -410,7 +421,11 @@ fun OccurrenceSheet(
                         Text("Cambiar previsto (solo este cobro)", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                         Text(MoneyMath.formatEur(plannedAmount), style = MonoBodyStyle, color = palette.textSecondary)
                     }
-                    if (editingPlanned) {
+                    AnimatedVisibility(
+                        visible = editingPlanned,
+                        enter = InstrumentMotion.expandEnter(animationsOn),
+                        exit = InstrumentMotion.collapseExit(animationsOn),
+                    ) {
                         Column(
                             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -465,16 +480,22 @@ fun OccurrenceSheet(
                     }
                     Text(if (showHistory) "Ocultar" else "Ver", style = MaterialTheme.typography.bodySmall, color = palette.accentText)
                 }
-                if (showHistory) {
-                    history.forEach { item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(formatSmartDate(item.occurrence.dueDate, today), style = MonoCaptionStyle, color = palette.textMuted)
-                            Text(MoneyMath.formatEur(item.paid ?: item.planned), style = MonoBodyStyle, color = palette.textPrimary)
+                AnimatedVisibility(
+                    visible = showHistory,
+                    enter = InstrumentMotion.expandEnter(animationsOn),
+                    exit = InstrumentMotion.collapseExit(animationsOn),
+                ) {
+                    Column {
+                        history.forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(formatSmartDate(item.occurrence.dueDate, today), style = MonoCaptionStyle, color = palette.textMuted)
+                                Text(MoneyMath.formatEur(item.paid ?: item.planned), style = MonoBodyStyle, color = palette.textPrimary)
+                            }
                         }
                     }
                 }

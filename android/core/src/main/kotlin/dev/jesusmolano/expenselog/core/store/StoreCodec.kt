@@ -994,7 +994,7 @@ object StoreCodec {
                 )
             }
         return StorePreferences(
-            themeRaw = obj.str("theme") ?: AppTheme.VICE_AFTERGLOW.id,
+            themeRaw = obj.str("theme") ?: AppTheme.LEGACY_WEB_DEFAULT_ID,
             language = AppLanguage.normalize(obj.str("language")),
             reminders = reminders,
             extras = if (keepUnknown) unknownEntries(obj, PREFERENCE_KEYS) else EmptyJsonObject,

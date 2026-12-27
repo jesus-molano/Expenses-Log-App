@@ -1,6 +1,7 @@
 package dev.jesusmolano.expenselog.ui.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CreditCard
@@ -12,7 +13,6 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Pets
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.School
@@ -35,7 +35,7 @@ object CategoryIcons {
         listOf(
             "Home" to Icons.Outlined.Home,
             "Utensils" to Icons.Outlined.Restaurant,
-            "WalletCards" to Icons.Outlined.ReceiptLong,
+            "WalletCards" to Icons.AutoMirrored.Outlined.ReceiptLong,
             "Sparkles" to Icons.Outlined.AutoAwesome,
             "Car" to Icons.Outlined.DirectionsCar,
             "TrainFront" to Icons.Outlined.Train,

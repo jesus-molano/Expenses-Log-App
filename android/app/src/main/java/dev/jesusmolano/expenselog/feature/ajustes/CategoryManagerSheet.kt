@@ -1,9 +1,17 @@
 package dev.jesusmolano.expenselog.feature.ajustes
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +27,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -41,6 +52,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.domain.Categories
 import dev.jesusmolano.expenselog.core.domain.CategoryNameError
@@ -52,6 +68,9 @@ import dev.jesusmolano.expenselog.ui.components.CategoryIcons
 import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
+import dev.jesusmolano.expenselog.ui.components.instrumentPressScale
+import dev.jesusmolano.expenselog.ui.theme.InstrumentMotion
+import dev.jesusmolano.expenselog.ui.theme.LocalAnimationsOn
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
 
@@ -69,6 +88,7 @@ fun CategoryManagerSheet(
     onDeleteCategory: (categoryId: String) -> Unit,
 ) {
     val palette = LocalInstrumentPalette.current
+    val animationsOn = LocalAnimationsOn.current
     val options = remember(store.categories) { Categories.buildOptions(store.categories) }
 
     var newName by remember { mutableStateOf("") }
@@ -145,7 +165,15 @@ fun CategoryManagerSheet(
                 val usage = remember(store, opt.id) {
                     opt.id?.let { Categories.usage(store, it) }
                 }
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .animateItem(
+                            fadeInSpec = InstrumentMotion.itemFadeIn(animationsOn),
+                            placementSpec = InstrumentMotion.itemPlacement(animationsOn),
+                            fadeOutSpec = InstrumentMotion.itemFadeOut(animationsOn),
+                        )
+                        .fillMaxWidth(),
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -292,23 +320,91 @@ fun CategoryManagerSheet(
     }
 }
 
+private fun toneLabel(tone: CategoryTone): String = when (tone) {
+    CategoryTone.BLUE -> "Azul"
+    CategoryTone.GREEN -> "Verde"
+    CategoryTone.ORANGE -> "Naranja"
+    CategoryTone.ROSE -> "Rosa"
+    CategoryTone.VIOLET -> "Violeta"
+    CategoryTone.SLATE -> "Pizarra"
+}
+
 @Composable
 private fun TonePickerRow(
     selected: CategoryTone,
     onSelect: (CategoryTone) -> Unit,
 ) {
     val palette = LocalInstrumentPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    val animationsOn = LocalAnimationsOn.current
+    Row(
+        modifier = Modifier.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         CategoryTone.entries.forEach { tone ->
             val isSelected = tone == selected
-            Surface(
+            val selFrac by animateFloatAsState(
+                targetValue = if (isSelected) 1f else 0f,
+                animationSpec = InstrumentMotion.maybeSnap(animationsOn, InstrumentMotion.fast()),
+                label = "toneSelFrac",
+            )
+            val scale by animateFloatAsState(
+                targetValue = if (isSelected) 1.12f else 1f,
+                animationSpec = InstrumentMotion.maybeSnap(animationsOn, InstrumentMotion.springSnappy()),
+                label = "toneScale",
+            )
+            val borderColor = palette.textPrimary.copy(alpha = selFrac.coerceIn(0f, 1f))
+            val interactionSource = remember { MutableInteractionSource() }
+            Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clickable { onSelect(tone) },
-                shape = CircleShape,
-                color = palette.categoryToneColor(tone),
-                border = if (isSelected) BorderStroke(2.5.dp, palette.textPrimary) else null,
-            ) {}
+                    .size(48.dp)
+                    .semantics { contentDescription = "Tono ${toneLabel(tone)}" }
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.RadioButton,
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = { onSelect(tone) },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .instrumentPressScale(interactionSource)
+                        .graphicsLayer {
+                            val s = if (animationsOn) scale else 1f
+                            scaleX = s
+                            scaleY = s
+                        },
+                    shape = CircleShape,
+                    color = palette.categoryToneColor(tone),
+                    border = BorderStroke(if (selFrac > 0.02f) 2.dp else 0.dp, borderColor),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isSelected,
+                            enter = if (animationsOn) {
+                                scaleIn(InstrumentMotion.springSnappy(), initialScale = 0.5f) + fadeIn(InstrumentMotion.fast())
+                            } else {
+                                fadeIn(snap())
+                            },
+                            exit = if (animationsOn) {
+                                scaleOut(InstrumentMotion.springSnappy(), targetScale = 0.5f) + fadeOut(InstrumentMotion.exit())
+                            } else {
+                                fadeOut(snap())
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = if (palette.isLight) palette.surface else palette.bg,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -320,28 +416,46 @@ private fun IconPickerRow(
     onSelect: (String) -> Unit,
 ) {
     val palette = LocalInstrumentPalette.current
+    val animationsOn = LocalAnimationsOn.current
     val tint = palette.categoryToneColor(tone)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .selectableGroup()
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CategoryIcons.selectable.forEach { (key, vector) ->
             val isSelected = key == selectedIcon
+            val selFrac by animateFloatAsState(
+                targetValue = if (isSelected) 1f else 0f,
+                animationSpec = InstrumentMotion.maybeSnap(animationsOn, InstrumentMotion.fast()),
+                label = "iconSelFrac",
+            )
+            val clamped = selFrac.coerceIn(0f, 1f)
+            val bgColor = palette.surfaceHover.copy(alpha = clamped)
+            val iconColor = lerp(palette.textMuted, tint, clamped)
+            val interactionSource = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
+                    .instrumentPressScale(interactionSource)
                     .clip(RoundedCornerShape(palette.radiusBase))
-                    .background(if (isSelected) palette.surfaceHover else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable { onSelect(key) },
+                    .background(bgColor)
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.RadioButton,
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = { onSelect(key) },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = vector,
                     contentDescription = key,
-                    tint = if (isSelected) tint else palette.textMuted,
+                    tint = iconColor,
                     modifier = Modifier.size(20.dp),
                 )
             }
