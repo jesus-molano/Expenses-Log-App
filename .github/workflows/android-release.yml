@@ -114,8 +114,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            "expense-log-${{ steps.version.outputs.name }}.apk" \
-            "SHA256SUMS.txt" \
-            --title "Expense Log ${{ steps.version.outputs.name }}" \
-            --generate-notes
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "La release ${GITHUB_REF_NAME} ya existe; se conservan los artefactos publicados."
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              "expense-log-${{ steps.version.outputs.name }}.apk" \
+              "SHA256SUMS.txt" \
+              --title "Expense Log ${{ steps.version.outputs.name }}" \
+              --generate-notes
+          fi
