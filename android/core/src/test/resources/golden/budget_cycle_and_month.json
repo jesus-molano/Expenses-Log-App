@@ -1,0 +1,1125 @@
+{
+  "baseStore": {
+    "schemaVersion": 3,
+    "categories": [
+      {
+        "id": "cat-casa",
+        "userId": "user-1",
+        "name": "Casa",
+        "icon": "Home",
+        "tone": "green",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-deporte",
+        "userId": "user-1",
+        "name": "Deporte",
+        "icon": "Dumbbell",
+        "tone": "green",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-vehiculo",
+        "userId": "user-1",
+        "name": "Vehiculo",
+        "icon": "Car",
+        "tone": "orange",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-subs",
+        "userId": "user-1",
+        "name": "Suscripciones",
+        "icon": "Sparkles",
+        "tone": "violet",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-edu",
+        "userId": "user-1",
+        "name": "Educacion/Trabajo",
+        "icon": "BriefcaseBusiness",
+        "tone": "blue",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      }
+    ],
+    "templates": [
+      {
+        "id": "exp-rent",
+        "userId": "user-1",
+        "name": "Alquiler",
+        "description": "Piso",
+        "amount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "startDate": "2026-01-01",
+        "dueDay": 1,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "reminder": {
+          "enabled": true,
+          "daysBeforeCharge": 3
+        },
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-power",
+        "userId": "user-1",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "amount": 60,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "startDate": "2026-01-01",
+        "dueDay": 31,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "amountChanges": [
+          {
+            "from": "2026-03-01",
+            "amount": 65
+          },
+          {
+            "from": "2026-06-01",
+            "amount": 72.5
+          }
+        ],
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-06-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-gym",
+        "userId": "user-1",
+        "name": "Gimnasio",
+        "description": "",
+        "amount": 39.9,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "startDate": "2026-01-01",
+        "dueDay": 15,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "pauses": [
+          {
+            "from": "2026-08-01",
+            "to": "2026-08-31"
+          }
+        ],
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-07-15T10:00:00.000Z"
+      },
+      {
+        "id": "exp-insurance",
+        "userId": "user-1",
+        "name": "Seguro coche",
+        "description": "Todo riesgo",
+        "amount": 480,
+        "currency": "EUR",
+        "categoryId": "cat-vehiculo",
+        "startDate": "2026-01-01",
+        "dueDay": 10,
+        "recurrence": {
+          "frequency": "yearly",
+          "annualMonth": 5
+        },
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-water",
+        "userId": "user-1",
+        "name": "Agua",
+        "description": "",
+        "amount": 45,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "startDate": "2026-01-01",
+        "dueDay": 20,
+        "recurrence": {
+          "frequency": "quarterly"
+        },
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-netflix",
+        "userId": "user-1",
+        "name": "Netflix",
+        "description": "",
+        "amount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "startDate": "2026-01-01",
+        "dueDay": 12,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "endDate": "2026-10-31",
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-weekly",
+        "userId": "user-1",
+        "name": "Clases inglés",
+        "description": "",
+        "amount": 25,
+        "currency": "EUR",
+        "categoryId": "cat-edu",
+        "startDate": "2026-09-07",
+        "dueDay": 7,
+        "recurrence": {
+          "frequency": "custom",
+          "interval": 1,
+          "unit": "week"
+        },
+        "active": true,
+        "createdAt": "2026-09-01T10:00:00.000Z",
+        "updatedAt": "2026-09-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-once",
+        "userId": "user-1",
+        "name": "ITV",
+        "description": "",
+        "amount": 54.2,
+        "currency": "EUR",
+        "categoryId": "cat-vehiculo",
+        "startDate": "2026-11-18",
+        "dueDay": 18,
+        "recurrence": {
+          "frequency": "once"
+        },
+        "active": true,
+        "createdAt": "2026-10-01T10:00:00.000Z",
+        "updatedAt": "2026-10-01T10:00:00.000Z"
+      }
+    ],
+    "overrides": [
+      {
+        "id": "ovr:exp-rent:2026-10-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-10-01",
+        "status": "paid",
+        "paidAt": "2026-10-01T09:00:00.000Z",
+        "amountPaid": 850,
+        "updatedAt": "2026-10-01T09:00:00.000Z",
+        "statusUpdatedAt": "2026-10-01T09:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-power:2026-09-30",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-09-30",
+        "status": "paid",
+        "paidAt": "2026-09-30T11:00:00.000Z",
+        "amountPaid": 68.4,
+        "updatedAt": "2026-09-30T11:00:00.000Z",
+        "statusUpdatedAt": "2026-09-30T11:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-power:2026-08-31",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-08-31",
+        "status": "paid",
+        "paidAt": "2026-08-31T11:00:00.000Z",
+        "amountPaid": 74.1,
+        "updatedAt": "2026-08-31T11:00:00.000Z",
+        "statusUpdatedAt": "2026-08-31T11:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-gym:2026-10-15",
+        "userId": "user-1",
+        "templateId": "exp-gym",
+        "occurrenceDate": "2026-10-15",
+        "dueDate": "2026-10-18",
+        "status": "due",
+        "updatedAt": "2026-10-05T10:00:00.000Z",
+        "statusUpdatedAt": "1970-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-netflix:2026-10-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-10-12",
+        "status": "skipped",
+        "updatedAt": "2026-10-02T10:00:00.000Z",
+        "statusUpdatedAt": "2026-10-02T10:00:00.000Z"
+      }
+    ],
+    "occurrenceRecords": [],
+    "finance": {
+      "incomeEvents": [
+        {
+          "id": "evt-1",
+          "userId": "user-1",
+          "name": "Bizum cena",
+          "amount": 35.5,
+          "currency": "EUR",
+          "receivedAt": "2026-10-06",
+          "createdAt": "2026-10-06T12:00:00.000Z",
+          "updatedAt": "2026-10-06T12:00:00.000Z"
+        }
+      ],
+      "monthlySalary": {
+        "2026-01": {
+          "amount": 2200,
+          "dayOfMonth": 28,
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        },
+        "2026-10": {
+          "amount": 2400,
+          "dayOfMonth": 28,
+          "onlyThisMonth": true,
+          "updatedAt": "2026-10-01T00:00:00.000Z"
+        }
+      },
+      "monthlySavingsTargets": {
+        "2026-01": {
+          "amount": 300,
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        }
+      },
+      "monthlySavingsContributions": {
+        "2026-10": {
+          "id": "saving:2026-10",
+          "userId": "user-1",
+          "monthId": "2026-10",
+          "amount": 200,
+          "transferredAt": "2026-10-02",
+          "source": "manual",
+          "createdAt": "2026-10-02T09:00:00.000Z",
+          "updatedAt": "2026-10-02T09:00:00.000Z"
+        }
+      },
+      "salaryExtraPays": {
+        "2026-01": {
+          "months": [
+            6,
+            12
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        }
+      },
+      "balanceCheckins": {
+        "2026-10-01": {
+          "amount": 1850.25,
+          "updatedAt": "2026-10-01T08:00:00.000Z"
+        }
+      }
+    },
+    "deleted": {
+      "categories": [],
+      "templates": [],
+      "overrides": [],
+      "incomeEvents": [],
+      "occurrenceRecords": [],
+      "savingsContributions": [],
+      "monthlySalary": []
+    },
+    "preferences": {
+      "theme": "vice-afterglow",
+      "language": "es",
+      "reminders": {
+        "defaultEnabled": true,
+        "defaultDaysBefore": 3,
+        "longCycleDaysBefore": 14,
+        "onChargeDay": true,
+        "askIfCharged": true,
+        "monthClose": true,
+        "payday": true,
+        "pushHour": 8,
+        "timeZone": "Atlantic/Canary",
+        "updatedAt": "2026-10-01T08:00:00.000Z"
+      }
+    }
+  },
+  "today": "2026-10-14",
+  "addMonthId": [
+    [
+      "2026-12",
+      1,
+      "2027-01"
+    ],
+    [
+      "2026-01",
+      -1,
+      "2025-12"
+    ],
+    [
+      "2026-10",
+      3,
+      "2027-01"
+    ]
+  ],
+  "calendarPeriods": [
+    {
+      "monthId": "2026-02",
+      "range": {
+        "start": "2026-02-01",
+        "end": "2026-02-28"
+      }
+    },
+    {
+      "monthId": "2026-10",
+      "range": {
+        "start": "2026-10-01",
+        "end": "2026-10-31"
+      }
+    },
+    {
+      "monthId": "2026-11",
+      "range": {
+        "start": "2026-11-01",
+        "end": "2026-11-30"
+      }
+    },
+    {
+      "monthId": "2026-12",
+      "range": {
+        "start": "2026-12-01",
+        "end": "2026-12-31"
+      }
+    }
+  ],
+  "paydayPeriods": [
+    {
+      "monthId": "2026-02",
+      "start": "2026-01-28",
+      "range": {
+        "start": "2026-01-28",
+        "end": "2026-02-27"
+      }
+    },
+    {
+      "monthId": "2026-03",
+      "start": "2026-02-28",
+      "range": {
+        "start": "2026-02-28",
+        "end": "2026-03-27"
+      }
+    },
+    {
+      "monthId": "2026-10",
+      "start": "2026-09-28",
+      "range": {
+        "start": "2026-09-28",
+        "end": "2026-10-27"
+      }
+    },
+    {
+      "monthId": "2026-11",
+      "start": "2026-10-28",
+      "range": {
+        "start": "2026-10-28",
+        "end": "2026-11-27"
+      }
+    },
+    {
+      "monthId": "2026-12",
+      "start": "2026-11-28",
+      "range": {
+        "start": "2026-11-28",
+        "end": "2026-12-27"
+      }
+    }
+  ],
+  "paydayPeriodIdOf": [
+    {
+      "date": "2026-10-27",
+      "monthId": "2026-10"
+    },
+    {
+      "date": "2026-10-28",
+      "monthId": "2026-11"
+    },
+    {
+      "date": "2026-11-27",
+      "monthId": "2026-11"
+    },
+    {
+      "date": "2026-11-28",
+      "monthId": "2026-12"
+    }
+  ],
+  "monthPlanOct": {
+    "month": "2026-10",
+    "phase": "current",
+    "plannedIncomeTotal": 2435.5,
+    "incomeTotal": 2435.5,
+    "fixedIncomeTotal": 2400,
+    "salaryIncomeTotal": 2400,
+    "salaryExtraPayTotal": 0,
+    "extraIncomeTotal": 35.5,
+    "plannedExpensesTotal": 1107.4,
+    "paidExpensesTotal": 850,
+    "pendingExpensesTotal": 257.4,
+    "expectedExpensesTotal": 1107.4,
+    "plannedExpenseCount": 8,
+    "paidExpenseCount": 1,
+    "pendingExpenseCount": 7,
+    "savingsTarget": 300,
+    "savingsActual": 200,
+    "savingsReserved": 300,
+    "savingsGoalRemaining": 100,
+    "maxSavingsCapacity": 1328.1,
+    "freeAccordingToPlan": 1028.1,
+    "billsShortfall": 0,
+    "savingsGoalShortfall": 0,
+    "nextPending": {
+      "id": "exp-weekly:2026-10-05",
+      "name": "Clases inglés",
+      "dueDate": "2026-10-05",
+      "amount": 25,
+      "overdue": true
+    }
+  },
+  "monthPlanNov": {
+    "month": "2026-11",
+    "phase": "projected",
+    "plannedIncomeTotal": 2200,
+    "incomeTotal": 2200,
+    "fixedIncomeTotal": 2200,
+    "salaryIncomeTotal": 2200,
+    "salaryExtraPayTotal": 0,
+    "extraIncomeTotal": 0,
+    "plannedExpensesTotal": 1141.6,
+    "paidExpensesTotal": 0,
+    "pendingExpensesTotal": 1141.6,
+    "expectedExpensesTotal": 1141.6,
+    "plannedExpenseCount": 9,
+    "paidExpenseCount": 0,
+    "pendingExpenseCount": 9,
+    "savingsTarget": 300,
+    "savingsActual": 0,
+    "savingsReserved": 300,
+    "savingsGoalRemaining": 300,
+    "maxSavingsCapacity": 1058.4,
+    "freeAccordingToPlan": 758.4000000000001,
+    "billsShortfall": 0,
+    "savingsGoalShortfall": 0,
+    "nextPending": {
+      "id": "exp-rent:2026-11-01",
+      "name": "Alquiler",
+      "dueDate": "2026-11-01",
+      "amount": 850,
+      "overdue": false
+    }
+  },
+  "monthPlanDec": {
+    "month": "2026-12",
+    "phase": "projected",
+    "plannedIncomeTotal": 4400,
+    "incomeTotal": 4400,
+    "fixedIncomeTotal": 4400,
+    "salaryIncomeTotal": 4400,
+    "salaryExtraPayTotal": 2200,
+    "extraIncomeTotal": 0,
+    "plannedExpensesTotal": 1062.4,
+    "paidExpensesTotal": 0,
+    "pendingExpensesTotal": 1062.4,
+    "expectedExpensesTotal": 1062.4,
+    "plannedExpenseCount": 7,
+    "paidExpenseCount": 0,
+    "pendingExpenseCount": 7,
+    "savingsTarget": 300,
+    "savingsActual": 0,
+    "savingsReserved": 300,
+    "savingsGoalRemaining": 300,
+    "maxSavingsCapacity": 3337.6,
+    "freeAccordingToPlan": 3037.6,
+    "billsShortfall": 0,
+    "savingsGoalShortfall": 0,
+    "nextPending": {
+      "id": "exp-rent:2026-12-01",
+      "name": "Alquiler",
+      "dueDate": "2026-12-01",
+      "amount": 850,
+      "overdue": false
+    }
+  },
+  "monthPlanOctPayday": {
+    "month": "2026-10",
+    "phase": "current",
+    "plannedIncomeTotal": 2435.5,
+    "incomeTotal": 2435.5,
+    "fixedIncomeTotal": 2400,
+    "salaryIncomeTotal": 2400,
+    "salaryExtraPayTotal": 0,
+    "extraIncomeTotal": 35.5,
+    "plannedExpensesTotal": 1132.4,
+    "paidExpensesTotal": 918.4,
+    "pendingExpensesTotal": 209.9,
+    "expectedExpensesTotal": 1128.3,
+    "plannedExpenseCount": 9,
+    "paidExpenseCount": 2,
+    "pendingExpenseCount": 7,
+    "savingsTarget": 300,
+    "savingsActual": 200,
+    "savingsReserved": 300,
+    "savingsGoalRemaining": 100,
+    "maxSavingsCapacity": 1307.2,
+    "freeAccordingToPlan": 1007.2,
+    "billsShortfall": 0,
+    "savingsGoalShortfall": 0,
+    "nextPending": {
+      "id": "exp-weekly:2026-09-28",
+      "name": "Clases inglés",
+      "dueDate": "2026-09-28",
+      "amount": 25,
+      "overdue": true
+    }
+  },
+  "monthContext": {
+    "today": "2026-10-14",
+    "calendarMonthId": "2026-10",
+    "activeMonthId": "2026-10",
+    "nextMonthId": "2026-11",
+    "closeStatus": {
+      "monthId": "2026-10",
+      "paidCount": 1,
+      "pendingCount": 7,
+      "pendingTotal": 257.4,
+      "leftovers": [
+        {
+          "id": "exp-weekly:2026-10-05",
+          "template": {
+            "id": "exp-weekly",
+            "userId": "user-1",
+            "name": "Clases inglés",
+            "description": "",
+            "amount": 25,
+            "currency": "EUR",
+            "categoryId": "cat-edu",
+            "startDate": "2026-09-07",
+            "dueDay": 7,
+            "recurrence": {
+              "frequency": "custom",
+              "interval": 1,
+              "unit": "week"
+            },
+            "active": true,
+            "createdAt": "2026-09-01T10:00:00.000Z",
+            "updatedAt": "2026-09-01T10:00:00.000Z"
+          },
+          "occurrenceDate": "2026-10-05",
+          "dueDate": "2026-10-05",
+          "estimatedChargeDate": "2026-10-05",
+          "estimatedChargeLabel": "cobro lunes 5",
+          "status": "due",
+          "sortOrder": 6144
+        },
+        {
+          "id": "exp-weekly:2026-10-12",
+          "template": {
+            "id": "exp-weekly",
+            "userId": "user-1",
+            "name": "Clases inglés",
+            "description": "",
+            "amount": 25,
+            "currency": "EUR",
+            "categoryId": "cat-edu",
+            "startDate": "2026-09-07",
+            "dueDay": 7,
+            "recurrence": {
+              "frequency": "custom",
+              "interval": 1,
+              "unit": "week"
+            },
+            "active": true,
+            "createdAt": "2026-09-01T10:00:00.000Z",
+            "updatedAt": "2026-09-01T10:00:00.000Z"
+          },
+          "occurrenceDate": "2026-10-12",
+          "dueDate": "2026-10-12",
+          "estimatedChargeDate": "2026-10-13",
+          "estimatedChargeLabel": "estimado martes 13",
+          "status": "due",
+          "sortOrder": 6144
+        },
+        {
+          "id": "exp-gym:2026-10-15",
+          "template": {
+            "id": "exp-gym",
+            "userId": "user-1",
+            "name": "Gimnasio",
+            "description": "",
+            "amount": 39.9,
+            "currency": "EUR",
+            "categoryId": "cat-deporte",
+            "startDate": "2026-01-01",
+            "dueDay": 15,
+            "recurrence": {
+              "frequency": "monthly"
+            },
+            "pauses": [
+              {
+                "from": "2026-08-01",
+                "to": "2026-08-31"
+              }
+            ],
+            "active": true,
+            "createdAt": "2026-01-01T10:00:00.000Z",
+            "updatedAt": "2026-07-15T10:00:00.000Z"
+          },
+          "occurrenceDate": "2026-10-15",
+          "dueDate": "2026-10-18",
+          "estimatedChargeDate": "2026-10-19",
+          "estimatedChargeLabel": "estimado lunes 19",
+          "status": "due",
+          "sortOrder": 2048,
+          "override": {
+            "id": "ovr:exp-gym:2026-10-15",
+            "userId": "user-1",
+            "templateId": "exp-gym",
+            "occurrenceDate": "2026-10-15",
+            "dueDate": "2026-10-18",
+            "status": "due",
+            "updatedAt": "2026-10-05T10:00:00.000Z",
+            "statusUpdatedAt": "1970-01-01T00:00:00.000Z"
+          }
+        },
+        {
+          "id": "exp-weekly:2026-10-19",
+          "template": {
+            "id": "exp-weekly",
+            "userId": "user-1",
+            "name": "Clases inglés",
+            "description": "",
+            "amount": 25,
+            "currency": "EUR",
+            "categoryId": "cat-edu",
+            "startDate": "2026-09-07",
+            "dueDay": 7,
+            "recurrence": {
+              "frequency": "custom",
+              "interval": 1,
+              "unit": "week"
+            },
+            "active": true,
+            "createdAt": "2026-09-01T10:00:00.000Z",
+            "updatedAt": "2026-09-01T10:00:00.000Z"
+          },
+          "occurrenceDate": "2026-10-19",
+          "dueDate": "2026-10-19",
+          "estimatedChargeDate": "2026-10-19",
+          "estimatedChargeLabel": "cobro lunes 19",
+          "status": "due",
+          "sortOrder": 6144
+        },
+        {
+          "id": "exp-water:2026-10-20",
+          "template": {
+            "id": "exp-water",
+            "userId": "user-1",
+            "name": "Agua",
+            "description": "",
+            "amount": 45,
+            "currency": "EUR",
+            "categoryId": "cat-casa",
+            "startDate": "2026-01-01",
+            "dueDay": 20,
+            "recurrence": {
+              "frequency": "quarterly"
+            },
+            "active": true,
+            "createdAt": "2026-01-01T10:00:00.000Z",
+            "updatedAt": "2026-01-01T10:00:00.000Z"
+          },
+          "occurrenceDate": "2026-10-20",
+          "dueDate": "2026-10-20",
+          "estimatedChargeDate": "2026-10-20",
+          "estimatedChargeLabel": "cobro martes 20",
+          "status": "due",
+          "sortOrder": 4096
+        },
+        {
+          "id": "exp-weekly:2026-10-26",
+          "template": {
+            "id": "exp-weekly",
+            "userId": "user-1",
+            "name": "Clases inglés",
+            "description": "",
+            "amount": 25,
+            "currency": "EUR",
+            "categoryId": "cat-edu",
+            "startDate": "2026-09-07",
+            "dueDay": 7,
+            "recurrence": {
+              "frequency": "custom",
+              "interval": 1,
+              "unit": "week"
+            },
+            "active": true,
+            "createdAt": "2026-09-01T10:00:00.000Z",
+            "updatedAt": "2026-09-01T10:00:00.000Z"
+          },
+          "occurrenceDate": "2026-10-26",
+          "dueDate": "2026-10-26",
+          "estimatedChargeDate": "2026-10-26",
+          "estimatedChargeLabel": "cobro lunes 26",
+          "status": "due",
+          "sortOrder": 6144
+        },
+        {
+          "id": "exp-power:2026-10-31",
+          "template": {
+            "id": "exp-power",
+            "userId": "user-1",
+            "name": "Luz",
+            "description": "Recibo bimestral/mensual variable",
+            "amount": 72.5,
+            "currency": "EUR",
+            "categoryId": "cat-casa",
+            "startDate": "2026-01-01",
+            "dueDay": 31,
+            "recurrence": {
+              "frequency": "monthly"
+            },
+            "amountChanges": [
+              {
+                "from": "2026-03-01",
+                "amount": 65
+              },
+              {
+                "from": "2026-06-01",
+                "amount": 72.5
+              }
+            ],
+            "active": true,
+            "createdAt": "2026-01-01T10:00:00.000Z",
+            "updatedAt": "2026-06-01T10:00:00.000Z"
+          },
+          "occurrenceDate": "2026-10-31",
+          "dueDate": "2026-10-31",
+          "estimatedChargeDate": "2026-11-02",
+          "estimatedChargeLabel": "estimado lunes 2",
+          "status": "due",
+          "sortOrder": 1024
+        }
+      ]
+    },
+    "payday": 28,
+    "cycle": {
+      "anchor": "calendar"
+    }
+  },
+  "paydayOutlook": {
+    "payday": "2026-10-28",
+    "daysUntil": 14,
+    "total": 1187.79,
+    "itemIds": [
+      "exp-rent:2026-09-01",
+      "exp-weekly:2026-09-07",
+      "exp-netflix:2026-09-12",
+      "exp-weekly:2026-09-14",
+      "exp-gym:2026-09-15",
+      "exp-weekly:2026-09-21",
+      "exp-weekly:2026-09-28",
+      "exp-weekly:2026-10-05",
+      "exp-weekly:2026-10-12",
+      "exp-gym:2026-10-15",
+      "exp-weekly:2026-10-19",
+      "exp-water:2026-10-20",
+      "exp-weekly:2026-10-26"
+    ]
+  },
+  "moveRangeCalendar": {
+    "min": "2026-10-01",
+    "max": "2026-11-30"
+  },
+  "moveRangePayday": {
+    "min": "2026-10-28",
+    "max": "2026-12-27"
+  },
+  "canMoveCheck": [
+    {
+      "id": "exp-rent:2026-09-01",
+      "canMove": true
+    },
+    {
+      "id": "exp-weekly:2026-09-07",
+      "canMove": true
+    },
+    {
+      "id": "exp-netflix:2026-09-12",
+      "canMove": true
+    },
+    {
+      "id": "exp-weekly:2026-09-14",
+      "canMove": true
+    },
+    {
+      "id": "exp-gym:2026-09-15",
+      "canMove": true
+    },
+    {
+      "id": "exp-weekly:2026-09-21",
+      "canMove": true
+    },
+    {
+      "id": "exp-weekly:2026-09-28",
+      "canMove": true
+    },
+    {
+      "id": "exp-power:2026-09-30",
+      "canMove": false
+    },
+    {
+      "id": "exp-rent:2026-10-01",
+      "canMove": true
+    },
+    {
+      "id": "exp-weekly:2026-10-05",
+      "canMove": true
+    },
+    {
+      "id": "exp-netflix:2026-10-12",
+      "canMove": true
+    },
+    {
+      "id": "exp-weekly:2026-10-12",
+      "canMove": true
+    },
+    {
+      "id": "exp-gym:2026-10-15",
+      "canMove": true
+    },
+    {
+      "id": "exp-weekly:2026-10-19",
+      "canMove": true
+    },
+    {
+      "id": "exp-water:2026-10-20",
+      "canMove": true
+    },
+    {
+      "id": "exp-weekly:2026-10-26",
+      "canMove": true
+    },
+    {
+      "id": "exp-power:2026-10-31",
+      "canMove": true
+    }
+  ],
+  "carryOverOct": [
+    "exp-rent:2026-09-01",
+    "exp-weekly:2026-09-07",
+    "exp-netflix:2026-09-12",
+    "exp-weekly:2026-09-14",
+    "exp-gym:2026-09-15",
+    "exp-weekly:2026-09-21",
+    "exp-weekly:2026-09-28"
+  ],
+  "suggestedPower": {
+    "amount": 71.25,
+    "count": 2
+  },
+  "chargeHistoryPower": [
+    {
+      "id": "exp-power:2026-10-31",
+      "planned": 72.5,
+      "paid": null,
+      "difference": 0
+    },
+    {
+      "id": "exp-power:2026-09-30",
+      "planned": 72.5,
+      "paid": 68.4,
+      "difference": -4.1
+    },
+    {
+      "id": "exp-power:2026-08-31",
+      "planned": 72.5,
+      "paid": 74.1,
+      "difference": 1.6
+    },
+    {
+      "id": "exp-power:2026-07-31",
+      "planned": 72.5,
+      "paid": null,
+      "difference": 0
+    }
+  ],
+  "priceHistoryPower": [
+    {
+      "from": "2026-06-30",
+      "to": "2026-09-30",
+      "amount": 72.5
+    },
+    {
+      "from": "2026-03-31",
+      "to": "2026-05-31",
+      "amount": 65
+    },
+    {
+      "from": "2026-01-31",
+      "to": "2026-02-28",
+      "amount": 60
+    }
+  ],
+  "largeBills": {
+    "items": [
+      {
+        "occurrenceId": "exp-once:2026-11-18",
+        "name": "ITV",
+        "dueDate": "2026-11-18",
+        "chargeDate": "2026-11-18",
+        "amount": 54.2,
+        "daysUntil": 35
+      }
+    ],
+    "total": 54.2
+  },
+  "provision": {
+    "monthlyToSetAside": 60,
+    "monthlyTotal": 55,
+    "annualTotal": 660,
+    "items": [
+      {
+        "id": "exp-water",
+        "annual": 180,
+        "monthly": 15,
+        "next": {
+          "dueDate": "2026-10-20",
+          "amount": 45,
+          "monthsUntil": 1,
+          "perMonthUntilDue": 45
+        }
+      },
+      {
+        "id": "exp-insurance",
+        "annual": 480,
+        "monthly": 40,
+        "next": {
+          "dueDate": "2027-05-10",
+          "amount": 480,
+          "monthsUntil": 8,
+          "perMonthUntilDue": 60
+        }
+      }
+    ]
+  },
+  "recurringCosts": {
+    "annualTotal": 13508.8,
+    "monthlyAverage": 1125.73,
+    "salaryShare": 0.46905416666666666,
+    "categories": [
+      {
+        "categoryId": "cat-casa",
+        "annual": 11250,
+        "monthly": 937.5,
+        "share": 0.8327904773184888
+      },
+      {
+        "categoryId": "cat-edu",
+        "annual": 1300,
+        "monthly": 108.33,
+        "share": 0.09623356626791425
+      },
+      {
+        "categoryId": "cat-vehiculo",
+        "annual": 480,
+        "monthly": 40,
+        "share": 0.035532393698922186
+      },
+      {
+        "categoryId": "cat-deporte",
+        "annual": 478.8,
+        "monthly": 39.9,
+        "share": 0.03544356271467488
+      }
+    ]
+  },
+  "monthSummaryOct": {
+    "monthId": "2026-10",
+    "previousMonthId": "2026-09",
+    "phase": "current",
+    "plannedTotal": 1107.4,
+    "plannedCount": 8,
+    "paidTotal": 850,
+    "paidCount": 1,
+    "pendingTotal": 257.4,
+    "pendingCount": 7,
+    "skippedCount": 1,
+    "incomeTotal": 2435.5,
+    "savingsActual": 200,
+    "savingsTarget": 300,
+    "freeAccordingToPlan": 1028.1,
+    "deltas": {
+      "planned": 32.01,
+      "paid": 781.6,
+      "savings": 200
+    },
+    "changes": [
+      {
+        "templateId": "exp-water",
+        "name": "Agua",
+        "kind": "new",
+        "amount": 45,
+        "previousAmount": 0,
+        "delta": 45
+      },
+      {
+        "templateId": "exp-netflix",
+        "name": "Netflix",
+        "kind": "gone",
+        "amount": 0,
+        "previousAmount": 12.99,
+        "delta": -12.99
+      },
+      {
+        "templateId": "exp-power",
+        "name": "Luz",
+        "kind": "up",
+        "amount": 72.5,
+        "previousAmount": 68.4,
+        "delta": 4.1
+      }
+    ]
+  },
+  "moneyPlanSingle": {
+    "month": "2026-10",
+    "phase": "current",
+    "plannedIncomeTotal": 2435.5,
+    "incomeTotal": 2435.5,
+    "fixedIncomeTotal": 2400,
+    "salaryIncomeTotal": 2400,
+    "salaryExtraPayTotal": 0,
+    "extraIncomeTotal": 35.5,
+    "plannedExpensesTotal": 1107.4,
+    "paidExpensesTotal": 850,
+    "pendingExpensesTotal": 257.4,
+    "expectedExpensesTotal": 1107.4,
+    "plannedExpenseCount": 8,
+    "paidExpenseCount": 1,
+    "pendingExpenseCount": 7,
+    "savingsTarget": 300,
+    "savingsActual": 200,
+    "savingsReserved": 300,
+    "savingsGoalRemaining": 100,
+    "maxSavingsCapacity": 1328.1,
+    "freeAccordingToPlan": 1028.1,
+    "billsShortfall": 0,
+    "savingsGoalShortfall": 0,
+    "nextPending": {
+      "id": "exp-weekly:2026-10-05",
+      "name": "Clases inglés",
+      "dueDate": "2026-10-05",
+      "amount": 25,
+      "overdue": true
+    }
+  }
+}

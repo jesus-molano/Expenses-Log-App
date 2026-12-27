@@ -1,0 +1,1862 @@
+{
+  "overrideWin": {
+    "id": "ovr:exp-rent:2026-10-01",
+    "userId": "user-1",
+    "templateId": "exp-rent",
+    "occurrenceDate": "2026-10-01",
+    "dueDate": "2026-10-03",
+    "status": "paid",
+    "updatedAt": "2026-10-04T10:00:00.000Z",
+    "statusUpdatedAt": "2026-10-01T09:00:00.000Z",
+    "paidAt": "2026-10-01T09:00:00.000Z",
+    "amountPaid": 850
+  },
+  "deduped": [
+    {
+      "id": "ovr:exp-rent:2026-10-01",
+      "userId": "user-1",
+      "templateId": "exp-rent",
+      "occurrenceDate": "2026-10-01",
+      "dueDate": "2026-10-03",
+      "status": "paid",
+      "updatedAt": "2026-10-04T10:00:00.000Z",
+      "statusUpdatedAt": "2026-10-01T09:00:00.000Z",
+      "paidAt": "2026-10-01T09:00:00.000Z",
+      "amountPaid": 850
+    }
+  ],
+  "rawLocalWithUnknown": {
+    "schemaVersion": 3,
+    "categories": [
+      {
+        "id": "cat-casa",
+        "userId": "user-1",
+        "name": "Casa",
+        "icon": "Home",
+        "tone": "green",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-deporte",
+        "userId": "user-1",
+        "name": "Deporte",
+        "icon": "Dumbbell",
+        "tone": "green",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-vehiculo",
+        "userId": "user-1",
+        "name": "Vehiculo",
+        "icon": "Car",
+        "tone": "orange",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-subs",
+        "userId": "user-1",
+        "name": "Suscripciones",
+        "icon": "Sparkles",
+        "tone": "violet",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-edu",
+        "userId": "user-1",
+        "name": "Educacion/Trabajo",
+        "icon": "BriefcaseBusiness",
+        "tone": "blue",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      }
+    ],
+    "templates": [
+      {
+        "id": "exp-rent",
+        "userId": "user-1",
+        "name": "Alquiler",
+        "description": "Piso",
+        "amount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "startDate": "2026-01-01",
+        "dueDay": 1,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "reminder": {
+          "enabled": true,
+          "daysBeforeCharge": 3
+        },
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-power",
+        "userId": "user-1",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "amount": 60,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "startDate": "2026-01-01",
+        "dueDay": 31,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "amountChanges": [
+          {
+            "from": "2026-03-01",
+            "amount": 65
+          },
+          {
+            "from": "2026-06-01",
+            "amount": 72.5
+          }
+        ],
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-06-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-gym",
+        "userId": "user-1",
+        "name": "Gimnasio",
+        "description": "",
+        "amount": 39.9,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "startDate": "2026-01-01",
+        "dueDay": 15,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "pauses": [
+          {
+            "from": "2026-08-01",
+            "to": "2026-08-31"
+          }
+        ],
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-07-15T10:00:00.000Z"
+      },
+      {
+        "id": "exp-insurance",
+        "userId": "user-1",
+        "name": "Seguro coche",
+        "description": "Todo riesgo",
+        "amount": 480,
+        "currency": "EUR",
+        "categoryId": "cat-vehiculo",
+        "startDate": "2026-01-01",
+        "dueDay": 10,
+        "recurrence": {
+          "frequency": "yearly",
+          "annualMonth": 5
+        },
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-water",
+        "userId": "user-1",
+        "name": "Agua",
+        "description": "",
+        "amount": 45,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "startDate": "2026-01-01",
+        "dueDay": 20,
+        "recurrence": {
+          "frequency": "quarterly"
+        },
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-netflix",
+        "userId": "user-1",
+        "name": "Netflix",
+        "description": "",
+        "amount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "startDate": "2026-01-01",
+        "dueDay": 12,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "endDate": "2026-10-31",
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-weekly",
+        "userId": "user-1",
+        "name": "Clases inglés",
+        "description": "",
+        "amount": 25,
+        "currency": "EUR",
+        "categoryId": "cat-edu",
+        "startDate": "2026-09-07",
+        "dueDay": 7,
+        "recurrence": {
+          "frequency": "custom",
+          "interval": 1,
+          "unit": "week"
+        },
+        "active": true,
+        "createdAt": "2026-09-01T10:00:00.000Z",
+        "updatedAt": "2026-09-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-once",
+        "userId": "user-1",
+        "name": "ITV",
+        "description": "",
+        "amount": 54.2,
+        "currency": "EUR",
+        "categoryId": "cat-vehiculo",
+        "startDate": "2026-11-18",
+        "dueDay": 18,
+        "recurrence": {
+          "frequency": "once"
+        },
+        "active": true,
+        "createdAt": "2026-10-01T10:00:00.000Z",
+        "updatedAt": "2026-10-01T10:00:00.000Z"
+      }
+    ],
+    "overrides": [
+      {
+        "id": "ovr:exp-rent:2026-10-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-10-01",
+        "status": "paid",
+        "paidAt": "2026-10-01T09:00:00.000Z",
+        "amountPaid": 850,
+        "updatedAt": "2026-10-01T09:00:00.000Z",
+        "statusUpdatedAt": "2026-10-01T09:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-power:2026-09-30",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-09-30",
+        "status": "paid",
+        "paidAt": "2026-09-30T11:00:00.000Z",
+        "amountPaid": 68.4,
+        "updatedAt": "2026-09-30T11:00:00.000Z",
+        "statusUpdatedAt": "2026-09-30T11:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-power:2026-08-31",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-08-31",
+        "status": "paid",
+        "paidAt": "2026-08-31T11:00:00.000Z",
+        "amountPaid": 74.1,
+        "updatedAt": "2026-08-31T11:00:00.000Z",
+        "statusUpdatedAt": "2026-08-31T11:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-gym:2026-10-15",
+        "userId": "user-1",
+        "templateId": "exp-gym",
+        "occurrenceDate": "2026-10-15",
+        "dueDate": "2026-10-18",
+        "status": "due",
+        "updatedAt": "2026-10-05T10:00:00.000Z",
+        "statusUpdatedAt": "1970-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-netflix:2026-10-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-10-12",
+        "status": "skipped",
+        "updatedAt": "2026-10-02T10:00:00.000Z",
+        "statusUpdatedAt": "2026-10-02T10:00:00.000Z"
+      }
+    ],
+    "occurrenceRecords": [],
+    "finance": {
+      "incomeEvents": [
+        {
+          "id": "evt-1",
+          "userId": "user-1",
+          "name": "Bizum cena",
+          "amount": 35.5,
+          "currency": "EUR",
+          "receivedAt": "2026-10-06",
+          "createdAt": "2026-10-06T12:00:00.000Z",
+          "updatedAt": "2026-10-06T12:00:00.000Z"
+        }
+      ],
+      "monthlySalary": {
+        "2026-01": {
+          "amount": 2200,
+          "dayOfMonth": 28,
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        },
+        "2026-10": {
+          "amount": 2400,
+          "dayOfMonth": 28,
+          "onlyThisMonth": true,
+          "updatedAt": "2026-10-01T00:00:00.000Z"
+        }
+      },
+      "monthlySavingsTargets": {
+        "2026-01": {
+          "amount": 300,
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        }
+      },
+      "monthlySavingsContributions": {
+        "2026-10": {
+          "id": "saving:2026-10",
+          "userId": "user-1",
+          "monthId": "2026-10",
+          "amount": 200,
+          "transferredAt": "2026-10-02",
+          "source": "manual",
+          "createdAt": "2026-10-02T09:00:00.000Z",
+          "updatedAt": "2026-10-02T09:00:00.000Z"
+        }
+      },
+      "salaryExtraPays": {
+        "2026-01": {
+          "months": [
+            6,
+            12
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        }
+      },
+      "balanceCheckins": {
+        "2026-10-01": {
+          "amount": 1850.25,
+          "updatedAt": "2026-10-01T08:00:00.000Z"
+        }
+      },
+      "balanceAccounts": {
+        "acc-1": {
+          "name": "BBVA",
+          "role": "bills",
+          "order": 1,
+          "deletedAt": "2026-10-02T00:00:00.000Z",
+          "createdAt": "2026-09-01T00:00:00.000Z",
+          "updatedAt": "2026-10-02T00:00:00.000Z"
+        }
+      }
+    },
+    "deleted": {
+      "categories": [],
+      "templates": [],
+      "overrides": [],
+      "incomeEvents": [],
+      "occurrenceRecords": [],
+      "savingsContributions": [],
+      "monthlySalary": []
+    },
+    "preferences": {
+      "theme": "vice-afterglow",
+      "language": "es",
+      "reminders": {
+        "defaultEnabled": true,
+        "defaultDaysBefore": 3,
+        "longCycleDaysBefore": 14,
+        "onChargeDay": true,
+        "askIfCharged": true,
+        "monthClose": true,
+        "payday": true,
+        "pushHour": 8,
+        "timeZone": "Atlantic/Canary",
+        "updatedAt": "2026-10-01T08:00:00.000Z"
+      }
+    },
+    "futureRootField": "keep-me",
+    "bankMovements": [
+      {
+        "id": "legacy-should-be-dropped"
+      }
+    ]
+  },
+  "cloudCopy": {
+    "schemaVersion": 3,
+    "categories": [
+      {
+        "id": "cat-casa",
+        "userId": "user-1",
+        "name": "Casa",
+        "icon": "Home",
+        "tone": "green",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-deporte",
+        "userId": "user-1",
+        "name": "Deporte",
+        "icon": "Dumbbell",
+        "tone": "green",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-vehiculo",
+        "userId": "user-1",
+        "name": "Vehiculo",
+        "icon": "Car",
+        "tone": "orange",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-subs",
+        "userId": "user-1",
+        "name": "Suscripciones",
+        "icon": "Sparkles",
+        "tone": "violet",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-edu",
+        "userId": "user-1",
+        "name": "Educacion/Trabajo",
+        "icon": "BriefcaseBusiness",
+        "tone": "blue",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      }
+    ],
+    "templates": [
+      {
+        "id": "exp-rent",
+        "userId": "user-1",
+        "name": "Alquiler",
+        "description": "Piso",
+        "amount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "startDate": "2026-01-01",
+        "dueDay": 1,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "reminder": {
+          "enabled": true,
+          "daysBeforeCharge": 3
+        },
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-power",
+        "userId": "user-1",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "amount": 60,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "startDate": "2026-01-01",
+        "dueDay": 31,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "amountChanges": [
+          {
+            "from": "2026-03-01",
+            "amount": 65
+          },
+          {
+            "from": "2026-06-01",
+            "amount": 72.5
+          }
+        ],
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-06-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-gym",
+        "userId": "user-1",
+        "name": "Gimnasio",
+        "description": "",
+        "amount": 42,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "startDate": "2026-01-01",
+        "dueDay": 15,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "pauses": [
+          {
+            "from": "2026-08-01",
+            "to": "2026-08-31"
+          }
+        ],
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-10-10T12:00:00.000Z"
+      }
+    ],
+    "overrides": [
+      {
+        "id": "ovr:exp-rent:2026-10-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-10-01",
+        "dueDate": "2026-10-03",
+        "status": "due",
+        "updatedAt": "2026-10-04T10:00:00.000Z",
+        "statusUpdatedAt": "1970-01-01T00:00:00.000Z"
+      }
+    ],
+    "occurrenceRecords": [],
+    "finance": {
+      "incomeEvents": [
+        {
+          "id": "evt-1",
+          "userId": "user-1",
+          "name": "Bizum cena",
+          "amount": 35.5,
+          "currency": "EUR",
+          "receivedAt": "2026-10-06",
+          "createdAt": "2026-10-06T12:00:00.000Z",
+          "updatedAt": "2026-10-06T12:00:00.000Z"
+        }
+      ],
+      "monthlySalary": {
+        "2026-01": {
+          "amount": 2200,
+          "dayOfMonth": 28,
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        },
+        "2026-10": {
+          "amount": 2400,
+          "dayOfMonth": 28,
+          "onlyThisMonth": true,
+          "updatedAt": "2026-10-01T00:00:00.000Z"
+        }
+      },
+      "monthlySavingsTargets": {
+        "2026-01": {
+          "amount": 300,
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        }
+      },
+      "monthlySavingsContributions": {
+        "2026-10": {
+          "id": "saving:2026-10",
+          "userId": "user-1",
+          "monthId": "2026-10",
+          "amount": 200,
+          "transferredAt": "2026-10-02",
+          "source": "manual",
+          "createdAt": "2026-10-02T09:00:00.000Z",
+          "updatedAt": "2026-10-02T09:00:00.000Z"
+        }
+      },
+      "salaryExtraPays": {
+        "2026-01": {
+          "months": [
+            6,
+            12
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        }
+      },
+      "balanceCheckins": {
+        "2026-10-01": {
+          "amount": 1850.25,
+          "updatedAt": "2026-10-01T08:00:00.000Z"
+        }
+      },
+      "balanceAccounts": {
+        "acc-1": {
+          "name": "BBVA Recibos",
+          "role": "bills",
+          "order": 1,
+          "bankSource": "bbva",
+          "cardLast4": "4321",
+          "createdAt": "2026-09-01T00:00:00.000Z",
+          "updatedAt": "2026-09-01T00:00:00.000Z"
+        }
+      },
+      "futureFlag": {
+        "enabled": true
+      }
+    },
+    "deleted": {
+      "categories": [],
+      "templates": [],
+      "overrides": [],
+      "incomeEvents": [],
+      "occurrenceRecords": [],
+      "savingsContributions": [],
+      "monthlySalary": []
+    },
+    "preferences": {
+      "theme": "vice-afterglow",
+      "language": "es",
+      "reminders": {
+        "defaultEnabled": true,
+        "defaultDaysBefore": 3,
+        "longCycleDaysBefore": 14,
+        "onChargeDay": true,
+        "askIfCharged": true,
+        "monthClose": true,
+        "payday": true,
+        "pushHour": 8,
+        "timeZone": "Atlantic/Canary",
+        "updatedAt": "2026-10-01T08:00:00.000Z"
+      }
+    }
+  },
+  "normalizedLocal": {
+    "futureRootField": "keep-me",
+    "schemaVersion": 3,
+    "categories": [
+      {
+        "id": "cat-casa",
+        "userId": "user-1",
+        "name": "Casa",
+        "icon": "Home",
+        "tone": "green",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-deporte",
+        "userId": "user-1",
+        "name": "Deporte",
+        "icon": "Dumbbell",
+        "tone": "green",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-vehiculo",
+        "userId": "user-1",
+        "name": "Vehiculo",
+        "icon": "Car",
+        "tone": "orange",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-subs",
+        "userId": "user-1",
+        "name": "Suscripciones",
+        "icon": "Sparkles",
+        "tone": "violet",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "cat-edu",
+        "userId": "user-1",
+        "name": "Educacion/Trabajo",
+        "icon": "BriefcaseBusiness",
+        "tone": "blue",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      }
+    ],
+    "templates": [
+      {
+        "id": "exp-rent",
+        "userId": "user-1",
+        "name": "Alquiler",
+        "description": "Piso",
+        "amount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "startDate": "2026-01-01",
+        "dueDay": 1,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "reminder": {
+          "enabled": true,
+          "daysBeforeCharge": 3
+        },
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-power",
+        "userId": "user-1",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "amount": 60,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "startDate": "2026-01-01",
+        "dueDay": 31,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "amountChanges": [
+          {
+            "from": "2026-03-01",
+            "amount": 65
+          },
+          {
+            "from": "2026-06-01",
+            "amount": 72.5
+          }
+        ],
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-06-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-gym",
+        "userId": "user-1",
+        "name": "Gimnasio",
+        "description": "",
+        "amount": 39.9,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "startDate": "2026-01-01",
+        "dueDay": 15,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "pauses": [
+          {
+            "from": "2026-08-01",
+            "to": "2026-08-31"
+          }
+        ],
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-07-15T10:00:00.000Z"
+      },
+      {
+        "id": "exp-insurance",
+        "userId": "user-1",
+        "name": "Seguro coche",
+        "description": "Todo riesgo",
+        "amount": 480,
+        "currency": "EUR",
+        "categoryId": "cat-vehiculo",
+        "startDate": "2026-01-01",
+        "dueDay": 10,
+        "recurrence": {
+          "frequency": "yearly",
+          "annualMonth": 5
+        },
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-water",
+        "userId": "user-1",
+        "name": "Agua",
+        "description": "",
+        "amount": 45,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "startDate": "2026-01-01",
+        "dueDay": 20,
+        "recurrence": {
+          "frequency": "quarterly"
+        },
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-netflix",
+        "userId": "user-1",
+        "name": "Netflix",
+        "description": "",
+        "amount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "startDate": "2026-01-01",
+        "dueDay": 12,
+        "recurrence": {
+          "frequency": "monthly"
+        },
+        "endDate": "2026-10-31",
+        "active": true,
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-weekly",
+        "userId": "user-1",
+        "name": "Clases inglés",
+        "description": "",
+        "amount": 25,
+        "currency": "EUR",
+        "categoryId": "cat-edu",
+        "startDate": "2026-09-07",
+        "dueDay": 7,
+        "recurrence": {
+          "frequency": "custom",
+          "interval": 1,
+          "unit": "week"
+        },
+        "active": true,
+        "createdAt": "2026-09-01T10:00:00.000Z",
+        "updatedAt": "2026-09-01T10:00:00.000Z"
+      },
+      {
+        "id": "exp-once",
+        "userId": "user-1",
+        "name": "ITV",
+        "description": "",
+        "amount": 54.2,
+        "currency": "EUR",
+        "categoryId": "cat-vehiculo",
+        "startDate": "2026-11-18",
+        "dueDay": 18,
+        "recurrence": {
+          "frequency": "once"
+        },
+        "active": true,
+        "createdAt": "2026-10-01T10:00:00.000Z",
+        "updatedAt": "2026-10-01T10:00:00.000Z"
+      }
+    ],
+    "overrides": [
+      {
+        "id": "ovr:exp-rent:2026-10-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-10-01",
+        "status": "paid",
+        "paidAt": "2026-10-01T09:00:00.000Z",
+        "amountPaid": 850,
+        "updatedAt": "2026-10-01T09:00:00.000Z",
+        "statusUpdatedAt": "2026-10-01T09:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-power:2026-09-30",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-09-30",
+        "status": "paid",
+        "paidAt": "2026-09-30T11:00:00.000Z",
+        "amountPaid": 68.4,
+        "updatedAt": "2026-09-30T11:00:00.000Z",
+        "statusUpdatedAt": "2026-09-30T11:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-power:2026-08-31",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-08-31",
+        "status": "paid",
+        "paidAt": "2026-08-31T11:00:00.000Z",
+        "amountPaid": 74.1,
+        "updatedAt": "2026-08-31T11:00:00.000Z",
+        "statusUpdatedAt": "2026-08-31T11:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-gym:2026-10-15",
+        "userId": "user-1",
+        "templateId": "exp-gym",
+        "occurrenceDate": "2026-10-15",
+        "dueDate": "2026-10-18",
+        "status": "due",
+        "updatedAt": "2026-10-05T10:00:00.000Z",
+        "statusUpdatedAt": "1970-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "ovr:exp-netflix:2026-10-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-10-12",
+        "status": "skipped",
+        "updatedAt": "2026-10-02T10:00:00.000Z",
+        "statusUpdatedAt": "2026-10-02T10:00:00.000Z"
+      }
+    ],
+    "occurrenceRecords": [
+      {
+        "id": "record:exp-rent:2026-01-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-01-01",
+        "monthId": "2026-01",
+        "dueDate": "2026-01-01",
+        "name": "Alquiler",
+        "description": "Piso",
+        "plannedAmount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 0,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-netflix:2026-01-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-01-12",
+        "monthId": "2026-01",
+        "dueDate": "2026-01-12",
+        "name": "Netflix",
+        "description": "",
+        "plannedAmount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "categoryName": "Suscripciones",
+        "status": "due",
+        "sortOrder": 5120,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-gym:2026-01-15",
+        "userId": "user-1",
+        "templateId": "exp-gym",
+        "occurrenceDate": "2026-01-15",
+        "monthId": "2026-01",
+        "dueDate": "2026-01-15",
+        "name": "Gimnasio",
+        "description": "",
+        "plannedAmount": 39.9,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "categoryName": "Deporte",
+        "status": "due",
+        "sortOrder": 2048,
+        "source": "native",
+        "createdAt": "2026-07-15T10:00:00.000Z",
+        "updatedAt": "2026-07-15T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-water:2026-01-20",
+        "userId": "user-1",
+        "templateId": "exp-water",
+        "occurrenceDate": "2026-01-20",
+        "monthId": "2026-01",
+        "dueDate": "2026-01-20",
+        "name": "Agua",
+        "description": "",
+        "plannedAmount": 45,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 4096,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-power:2026-01-31",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-01-31",
+        "monthId": "2026-01",
+        "dueDate": "2026-01-31",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "plannedAmount": 60,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 1024,
+        "source": "native",
+        "createdAt": "2026-06-01T10:00:00.000Z",
+        "updatedAt": "2026-06-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-rent:2026-02-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-02-01",
+        "monthId": "2026-02",
+        "dueDate": "2026-02-01",
+        "name": "Alquiler",
+        "description": "Piso",
+        "plannedAmount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 0,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-netflix:2026-02-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-02-12",
+        "monthId": "2026-02",
+        "dueDate": "2026-02-12",
+        "name": "Netflix",
+        "description": "",
+        "plannedAmount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "categoryName": "Suscripciones",
+        "status": "due",
+        "sortOrder": 5120,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-gym:2026-02-15",
+        "userId": "user-1",
+        "templateId": "exp-gym",
+        "occurrenceDate": "2026-02-15",
+        "monthId": "2026-02",
+        "dueDate": "2026-02-15",
+        "name": "Gimnasio",
+        "description": "",
+        "plannedAmount": 39.9,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "categoryName": "Deporte",
+        "status": "due",
+        "sortOrder": 2048,
+        "source": "native",
+        "createdAt": "2026-07-15T10:00:00.000Z",
+        "updatedAt": "2026-07-15T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-power:2026-02-28",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-02-28",
+        "monthId": "2026-02",
+        "dueDate": "2026-02-28",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "plannedAmount": 60,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 1024,
+        "source": "native",
+        "createdAt": "2026-06-01T10:00:00.000Z",
+        "updatedAt": "2026-06-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-rent:2026-03-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-03-01",
+        "monthId": "2026-03",
+        "dueDate": "2026-03-01",
+        "name": "Alquiler",
+        "description": "Piso",
+        "plannedAmount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 0,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-netflix:2026-03-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-03-12",
+        "monthId": "2026-03",
+        "dueDate": "2026-03-12",
+        "name": "Netflix",
+        "description": "",
+        "plannedAmount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "categoryName": "Suscripciones",
+        "status": "due",
+        "sortOrder": 5120,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-gym:2026-03-15",
+        "userId": "user-1",
+        "templateId": "exp-gym",
+        "occurrenceDate": "2026-03-15",
+        "monthId": "2026-03",
+        "dueDate": "2026-03-15",
+        "name": "Gimnasio",
+        "description": "",
+        "plannedAmount": 39.9,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "categoryName": "Deporte",
+        "status": "due",
+        "sortOrder": 2048,
+        "source": "native",
+        "createdAt": "2026-07-15T10:00:00.000Z",
+        "updatedAt": "2026-07-15T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-power:2026-03-31",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-03-31",
+        "monthId": "2026-03",
+        "dueDate": "2026-03-31",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "plannedAmount": 65,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 1024,
+        "source": "native",
+        "createdAt": "2026-06-01T10:00:00.000Z",
+        "updatedAt": "2026-06-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-rent:2026-04-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-04-01",
+        "monthId": "2026-04",
+        "dueDate": "2026-04-01",
+        "name": "Alquiler",
+        "description": "Piso",
+        "plannedAmount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 0,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-netflix:2026-04-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-04-12",
+        "monthId": "2026-04",
+        "dueDate": "2026-04-12",
+        "name": "Netflix",
+        "description": "",
+        "plannedAmount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "categoryName": "Suscripciones",
+        "status": "due",
+        "sortOrder": 5120,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-gym:2026-04-15",
+        "userId": "user-1",
+        "templateId": "exp-gym",
+        "occurrenceDate": "2026-04-15",
+        "monthId": "2026-04",
+        "dueDate": "2026-04-15",
+        "name": "Gimnasio",
+        "description": "",
+        "plannedAmount": 39.9,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "categoryName": "Deporte",
+        "status": "due",
+        "sortOrder": 2048,
+        "source": "native",
+        "createdAt": "2026-07-15T10:00:00.000Z",
+        "updatedAt": "2026-07-15T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-water:2026-04-20",
+        "userId": "user-1",
+        "templateId": "exp-water",
+        "occurrenceDate": "2026-04-20",
+        "monthId": "2026-04",
+        "dueDate": "2026-04-20",
+        "name": "Agua",
+        "description": "",
+        "plannedAmount": 45,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 4096,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-power:2026-04-30",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-04-30",
+        "monthId": "2026-04",
+        "dueDate": "2026-04-30",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "plannedAmount": 65,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 1024,
+        "source": "native",
+        "createdAt": "2026-06-01T10:00:00.000Z",
+        "updatedAt": "2026-06-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-rent:2026-05-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-05-01",
+        "monthId": "2026-05",
+        "dueDate": "2026-05-01",
+        "name": "Alquiler",
+        "description": "Piso",
+        "plannedAmount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 0,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-insurance:2026-05-10",
+        "userId": "user-1",
+        "templateId": "exp-insurance",
+        "occurrenceDate": "2026-05-10",
+        "monthId": "2026-05",
+        "dueDate": "2026-05-10",
+        "name": "Seguro coche",
+        "description": "Todo riesgo",
+        "plannedAmount": 480,
+        "currency": "EUR",
+        "categoryId": "cat-vehiculo",
+        "categoryName": "Vehiculo",
+        "status": "due",
+        "sortOrder": 3072,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-netflix:2026-05-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-05-12",
+        "monthId": "2026-05",
+        "dueDate": "2026-05-12",
+        "name": "Netflix",
+        "description": "",
+        "plannedAmount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "categoryName": "Suscripciones",
+        "status": "due",
+        "sortOrder": 5120,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-gym:2026-05-15",
+        "userId": "user-1",
+        "templateId": "exp-gym",
+        "occurrenceDate": "2026-05-15",
+        "monthId": "2026-05",
+        "dueDate": "2026-05-15",
+        "name": "Gimnasio",
+        "description": "",
+        "plannedAmount": 39.9,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "categoryName": "Deporte",
+        "status": "due",
+        "sortOrder": 2048,
+        "source": "native",
+        "createdAt": "2026-07-15T10:00:00.000Z",
+        "updatedAt": "2026-07-15T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-power:2026-05-31",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-05-31",
+        "monthId": "2026-05",
+        "dueDate": "2026-05-31",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "plannedAmount": 65,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 1024,
+        "source": "native",
+        "createdAt": "2026-06-01T10:00:00.000Z",
+        "updatedAt": "2026-06-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-rent:2026-06-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-06-01",
+        "monthId": "2026-06",
+        "dueDate": "2026-06-01",
+        "name": "Alquiler",
+        "description": "Piso",
+        "plannedAmount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 0,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-netflix:2026-06-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-06-12",
+        "monthId": "2026-06",
+        "dueDate": "2026-06-12",
+        "name": "Netflix",
+        "description": "",
+        "plannedAmount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "categoryName": "Suscripciones",
+        "status": "due",
+        "sortOrder": 5120,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-gym:2026-06-15",
+        "userId": "user-1",
+        "templateId": "exp-gym",
+        "occurrenceDate": "2026-06-15",
+        "monthId": "2026-06",
+        "dueDate": "2026-06-15",
+        "name": "Gimnasio",
+        "description": "",
+        "plannedAmount": 39.9,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "categoryName": "Deporte",
+        "status": "due",
+        "sortOrder": 2048,
+        "source": "native",
+        "createdAt": "2026-07-15T10:00:00.000Z",
+        "updatedAt": "2026-07-15T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-power:2026-06-30",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-06-30",
+        "monthId": "2026-06",
+        "dueDate": "2026-06-30",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "plannedAmount": 72.5,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 1024,
+        "source": "native",
+        "createdAt": "2026-06-01T10:00:00.000Z",
+        "updatedAt": "2026-06-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-rent:2026-07-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-07-01",
+        "monthId": "2026-07",
+        "dueDate": "2026-07-01",
+        "name": "Alquiler",
+        "description": "Piso",
+        "plannedAmount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 0,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-netflix:2026-07-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-07-12",
+        "monthId": "2026-07",
+        "dueDate": "2026-07-12",
+        "name": "Netflix",
+        "description": "",
+        "plannedAmount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "categoryName": "Suscripciones",
+        "status": "due",
+        "sortOrder": 5120,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-gym:2026-07-15",
+        "userId": "user-1",
+        "templateId": "exp-gym",
+        "occurrenceDate": "2026-07-15",
+        "monthId": "2026-07",
+        "dueDate": "2026-07-15",
+        "name": "Gimnasio",
+        "description": "",
+        "plannedAmount": 39.9,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "categoryName": "Deporte",
+        "status": "due",
+        "sortOrder": 2048,
+        "source": "native",
+        "createdAt": "2026-07-15T10:00:00.000Z",
+        "updatedAt": "2026-07-15T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-water:2026-07-20",
+        "userId": "user-1",
+        "templateId": "exp-water",
+        "occurrenceDate": "2026-07-20",
+        "monthId": "2026-07",
+        "dueDate": "2026-07-20",
+        "name": "Agua",
+        "description": "",
+        "plannedAmount": 45,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 4096,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-power:2026-07-31",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-07-31",
+        "monthId": "2026-07",
+        "dueDate": "2026-07-31",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "plannedAmount": 72.5,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 1024,
+        "source": "native",
+        "createdAt": "2026-06-01T10:00:00.000Z",
+        "updatedAt": "2026-06-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-rent:2026-08-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-08-01",
+        "monthId": "2026-08",
+        "dueDate": "2026-08-01",
+        "name": "Alquiler",
+        "description": "Piso",
+        "plannedAmount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 0,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-netflix:2026-08-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-08-12",
+        "monthId": "2026-08",
+        "dueDate": "2026-08-12",
+        "name": "Netflix",
+        "description": "",
+        "plannedAmount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "categoryName": "Suscripciones",
+        "status": "due",
+        "sortOrder": 5120,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-power:2026-08-31",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-08-31",
+        "monthId": "2026-08",
+        "dueDate": "2026-08-31",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "plannedAmount": 72.5,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "paid",
+        "sortOrder": 1024,
+        "paidAt": "2026-08-31T11:00:00.000Z",
+        "amountPaid": 74.1,
+        "source": "native",
+        "createdAt": "2026-08-31T11:00:00.000Z",
+        "updatedAt": "2026-08-31T11:00:00.000Z"
+      },
+      {
+        "id": "record:exp-rent:2026-09-01",
+        "userId": "user-1",
+        "templateId": "exp-rent",
+        "occurrenceDate": "2026-09-01",
+        "monthId": "2026-09",
+        "dueDate": "2026-09-01",
+        "name": "Alquiler",
+        "description": "Piso",
+        "plannedAmount": 850,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "due",
+        "sortOrder": 0,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-weekly:2026-09-07",
+        "userId": "user-1",
+        "templateId": "exp-weekly",
+        "occurrenceDate": "2026-09-07",
+        "monthId": "2026-09",
+        "dueDate": "2026-09-07",
+        "name": "Clases inglés",
+        "description": "",
+        "plannedAmount": 25,
+        "currency": "EUR",
+        "categoryId": "cat-edu",
+        "categoryName": "Educacion/Trabajo",
+        "status": "due",
+        "sortOrder": 6144,
+        "source": "native",
+        "createdAt": "2026-09-01T10:00:00.000Z",
+        "updatedAt": "2026-09-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-netflix:2026-09-12",
+        "userId": "user-1",
+        "templateId": "exp-netflix",
+        "occurrenceDate": "2026-09-12",
+        "monthId": "2026-09",
+        "dueDate": "2026-09-12",
+        "name": "Netflix",
+        "description": "",
+        "plannedAmount": 12.99,
+        "currency": "EUR",
+        "categoryId": "cat-subs",
+        "categoryName": "Suscripciones",
+        "status": "due",
+        "sortOrder": 5120,
+        "source": "native",
+        "createdAt": "2026-01-01T10:00:00.000Z",
+        "updatedAt": "2026-01-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-weekly:2026-09-14",
+        "userId": "user-1",
+        "templateId": "exp-weekly",
+        "occurrenceDate": "2026-09-14",
+        "monthId": "2026-09",
+        "dueDate": "2026-09-14",
+        "name": "Clases inglés",
+        "description": "",
+        "plannedAmount": 25,
+        "currency": "EUR",
+        "categoryId": "cat-edu",
+        "categoryName": "Educacion/Trabajo",
+        "status": "due",
+        "sortOrder": 6144,
+        "source": "native",
+        "createdAt": "2026-09-01T10:00:00.000Z",
+        "updatedAt": "2026-09-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-gym:2026-09-15",
+        "userId": "user-1",
+        "templateId": "exp-gym",
+        "occurrenceDate": "2026-09-15",
+        "monthId": "2026-09",
+        "dueDate": "2026-09-15",
+        "name": "Gimnasio",
+        "description": "",
+        "plannedAmount": 39.9,
+        "currency": "EUR",
+        "categoryId": "cat-deporte",
+        "categoryName": "Deporte",
+        "status": "due",
+        "sortOrder": 2048,
+        "source": "native",
+        "createdAt": "2026-07-15T10:00:00.000Z",
+        "updatedAt": "2026-07-15T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-weekly:2026-09-21",
+        "userId": "user-1",
+        "templateId": "exp-weekly",
+        "occurrenceDate": "2026-09-21",
+        "monthId": "2026-09",
+        "dueDate": "2026-09-21",
+        "name": "Clases inglés",
+        "description": "",
+        "plannedAmount": 25,
+        "currency": "EUR",
+        "categoryId": "cat-edu",
+        "categoryName": "Educacion/Trabajo",
+        "status": "due",
+        "sortOrder": 6144,
+        "source": "native",
+        "createdAt": "2026-09-01T10:00:00.000Z",
+        "updatedAt": "2026-09-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-weekly:2026-09-28",
+        "userId": "user-1",
+        "templateId": "exp-weekly",
+        "occurrenceDate": "2026-09-28",
+        "monthId": "2026-09",
+        "dueDate": "2026-09-28",
+        "name": "Clases inglés",
+        "description": "",
+        "plannedAmount": 25,
+        "currency": "EUR",
+        "categoryId": "cat-edu",
+        "categoryName": "Educacion/Trabajo",
+        "status": "due",
+        "sortOrder": 6144,
+        "source": "native",
+        "createdAt": "2026-09-01T10:00:00.000Z",
+        "updatedAt": "2026-09-01T10:00:00.000Z"
+      },
+      {
+        "id": "record:exp-power:2026-09-30",
+        "userId": "user-1",
+        "templateId": "exp-power",
+        "occurrenceDate": "2026-09-30",
+        "monthId": "2026-09",
+        "dueDate": "2026-09-30",
+        "name": "Luz",
+        "description": "Recibo bimestral/mensual variable",
+        "plannedAmount": 72.5,
+        "currency": "EUR",
+        "categoryId": "cat-casa",
+        "categoryName": "Casa",
+        "status": "paid",
+        "sortOrder": 1024,
+        "paidAt": "2026-09-30T11:00:00.000Z",
+        "amountPaid": 68.4,
+        "source": "native",
+        "createdAt": "2026-09-30T11:00:00.000Z",
+        "updatedAt": "2026-09-30T11:00:00.000Z"
+      }
+    ],
+    "finance": {
+      "incomeEvents": [
+        {
+          "id": "evt-1",
+          "userId": "user-1",
+          "name": "Bizum cena",
+          "amount": 35.5,
+          "currency": "EUR",
+          "receivedAt": "2026-10-06",
+          "createdAt": "2026-10-06T12:00:00.000Z",
+          "updatedAt": "2026-10-06T12:00:00.000Z"
+        }
+      ],
+      "monthlySalary": {
+        "2026-01": {
+          "amount": 2200,
+          "dayOfMonth": 28,
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        },
+        "2026-10": {
+          "amount": 2400,
+          "dayOfMonth": 28,
+          "updatedAt": "2026-10-01T00:00:00.000Z",
+          "onlyThisMonth": true
+        }
+      },
+      "monthlySavingsTargets": {
+        "2026-01": {
+          "amount": 300,
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        }
+      },
+      "monthlySavingsContributions": {
+        "2026-10": {
+          "id": "saving:2026-10",
+          "userId": "user-1",
+          "monthId": "2026-10",
+          "amount": 200,
+          "transferredAt": "2026-10-02",
+          "source": "manual",
+          "createdAt": "2026-10-02T09:00:00.000Z",
+          "updatedAt": "2026-10-02T09:00:00.000Z"
+        }
+      },
+      "balanceCheckins": {
+        "2026-10-01": {
+          "amount": 1850.25,
+          "updatedAt": "2026-10-01T08:00:00.000Z"
+        }
+      },
+      "balanceAccounts": {
+        "acc-1": {
+          "name": "BBVA",
+          "role": "bills",
+          "order": 1,
+          "createdAt": "2026-09-01T00:00:00.000Z",
+          "updatedAt": "2026-10-02T00:00:00.000Z",
+          "deletedAt": "2026-10-02T00:00:00.000Z"
+        }
+      },
+      "salaryExtraPays": {
+        "2026-01": {
+          "months": [
+            6,
+            12
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        }
+      }
+    },
+    "deleted": {
+      "categories": [],
+      "templates": [],
+      "overrides": [],
+      "incomeEvents": [],
+      "occurrenceRecords": [],
+      "savingsContributions": [],
+      "monthlySalary": []
+    },
+    "preferences": {
+      "theme": "vice-afterglow",
+      "language": "es",
+      "reminders": {
+        "defaultEnabled": true,
+        "defaultDaysBefore": 3,
+        "longCycleDaysBefore": 14,
+        "onChargeDay": true,
+        "askIfCharged": true,
+        "monthClose": true,
+        "payday": true,
+        "pushHour": 8,
+        "timeZone": "Atlantic/Canary",
+        "updatedAt": "2026-10-01T08:00:00.000Z"
+      }
+    }
+  },
+  "mergedTemplateIds": [
+    "exp-rent",
+    "exp-power",
+    "exp-gym",
+    "exp-insurance",
+    "exp-water",
+    "exp-netflix",
+    "exp-weekly",
+    "exp-once"
+  ],
+  "mergedGymAmount": 42,
+  "mergedRentOverride": {
+    "id": "ovr:exp-rent:2026-10-01",
+    "userId": "user-1",
+    "templateId": "exp-rent",
+    "occurrenceDate": "2026-10-01",
+    "dueDate": "2026-10-03",
+    "status": "paid",
+    "updatedAt": "2026-10-04T10:00:00.000Z",
+    "statusUpdatedAt": "2026-10-01T09:00:00.000Z",
+    "paidAt": "2026-10-01T09:00:00.000Z",
+    "amountPaid": 850
+  },
+  "mergedAccountDeleted": true,
+  "mergedHasRootUnknown": true,
+  "mergedHasFinanceUnknown": true,
+  "mergedHasBankMovements": false,
+  "replacedTemplateIds": [
+    "exp-rent",
+    "exp-power",
+    "exp-gym"
+  ],
+  "replacedDeletedTemplates": [
+    "exp-insurance",
+    "exp-water",
+    "exp-netflix",
+    "exp-weekly",
+    "exp-once"
+  ],
+  "reconciledRentOverrides": [
+    {
+      "status": "paid",
+      "id": "ovr:exp-rent:2026-10-05",
+      "userId": "demo",
+      "templateId": "exp-rent",
+      "occurrenceDate": "2026-10-05",
+      "paidAt": "2026-10-01T09:00:00.000Z",
+      "amountPaid": 850,
+      "updatedAt": "2026-12-26T23:28:54.123Z",
+      "statusUpdatedAt": "2026-12-26T23:28:54.123Z"
+    },
+    {
+      "id": "ovr:exp-rent:2026-10-01",
+      "userId": "user-1",
+      "templateId": "exp-rent",
+      "occurrenceDate": "2026-10-01",
+      "status": "due",
+      "updatedAt": "2026-12-26T23:28:54.123Z",
+      "statusUpdatedAt": "2026-12-26T23:28:54.123Z"
+    }
+  ]
+}
