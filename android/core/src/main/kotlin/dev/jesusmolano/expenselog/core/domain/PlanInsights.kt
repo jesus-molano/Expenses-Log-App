@@ -51,6 +51,8 @@ data class LargeBill(
     val chargeDate: String,
     val amount: Double,
     val daysUntil: Int,
+    val templateId: String = "",
+    val occurrenceDate: String = "",
 )
 
 data class LargeBillsResult(
@@ -268,6 +270,8 @@ object PlanInsights {
                         chargeDate = occ.estimatedChargeDate,
                         amount = amount,
                         daysUntil = Calendar.daysBetween(today, occ.estimatedChargeDate),
+                        templateId = occ.template.id,
+                        occurrenceDate = occ.occurrenceDate,
                     )
                 }.sortedWith(compareBy({ it.chargeDate }, { it.name }))
         return LargeBillsResult(items, MoneyMath.roundCents(items.sumOf { it.amount }))
@@ -325,6 +329,7 @@ object PlanInsights {
         today: String,
         cycle: BudgetCycle = BudgetCycle.Calendar,
         language: AppLanguage = AppLanguage.ES,
+        excludeOneOffChanges: Boolean = false,
     ): MonthSummary {
         val previousMonthId = BudgetCycles.addMonthId(monthId, -1)
         val activeMonthId = BudgetMonth.resolveActiveMonth(today, store.finance.monthClosures, cycle)
@@ -334,6 +339,16 @@ object PlanInsights {
         val prevRange = BudgetCycles.periodRange(previousMonthId, cycle)
         val occurrences = Finance.occurrencesDueBetween(store, currentRange.start, currentRange.end, language)
         val previousOccurrences = Finance.occurrencesDueBetween(store, prevRange.start, prevRange.end, language)
+        // Closed-month records synthesize RecurrenceFrequency.ONCE on occ.template, so check live templates.
+        val excludedTemplateIds =
+            if (excludeOneOffChanges) {
+                store.templates
+                    .filter { it.recurrence.frequency == RecurrenceFrequency.ONCE }
+                    .map { it.id }
+                    .toSet()
+            } else {
+                emptySet()
+            }
 
         return MonthSummary(
             monthId = monthId,
@@ -353,7 +368,7 @@ object PlanInsights {
             plannedDelta = MoneyMath.roundCents(plan.plannedExpensesTotal - previous.plannedExpensesTotal),
             paidDelta = MoneyMath.roundCents(plan.paidExpensesTotal - previous.paidExpensesTotal),
             savingsDelta = MoneyMath.roundCents(plan.savingsActual - previous.savingsActual),
-            changes = biggestChanges(occurrences, previousOccurrences),
+            changes = biggestChanges(occurrences, previousOccurrences, excludedTemplateIds = excludedTemplateIds),
         )
     }
 
@@ -361,11 +376,12 @@ object PlanInsights {
         occurrences: List<ExpenseOccurrence>,
         previousOccurrences: List<ExpenseOccurrence>,
         limit: Int = MONTH_SUMMARY_CHANGES,
+        excludedTemplateIds: Set<String> = emptySet(),
     ): List<MonthSummaryChange> {
         fun totals(list: List<ExpenseOccurrence>): Map<String, Pair<String, Double>> {
             val map = LinkedHashMap<String, Pair<String, Double>>()
             for (occ in list) {
-                if (occ.status == OccurrenceStatus.SKIPPED) continue
+                if (occ.status == OccurrenceStatus.SKIPPED || occ.template.id in excludedTemplateIds) continue
                 val prev = map[occ.template.id]
                 val nextAmt = MoneyMath.roundCents((prev?.second ?: 0.0) + Finance.occurrenceAmount(occ))
                 map[occ.template.id] = occ.template.name to nextAmt

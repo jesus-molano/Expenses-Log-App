@@ -58,6 +58,7 @@ import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
 import dev.jesusmolano.expenselog.ui.components.formatShortDate
+import dev.jesusmolano.expenselog.ui.components.formatSmartDate
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
@@ -472,7 +473,7 @@ fun OccurrenceSheet(
                                 .padding(horizontal = 20.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(formatShortDate(item.occurrence.dueDate), style = MonoCaptionStyle, color = palette.textMuted)
+                            Text(formatSmartDate(item.occurrence.dueDate, today), style = MonoCaptionStyle, color = palette.textMuted)
                             Text(MoneyMath.formatEur(item.paid ?: item.planned), style = MonoBodyStyle, color = palette.textPrimary)
                         }
                     }

@@ -51,9 +51,9 @@ import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.domain.BudgetCycles
 import dev.jesusmolano.expenselog.core.domain.BudgetMonth
 import dev.jesusmolano.expenselog.core.domain.Categories
+import dev.jesusmolano.expenselog.core.domain.ExpenseCatalog
 import dev.jesusmolano.expenselog.core.domain.MonthSummaryChangeKind
 import dev.jesusmolano.expenselog.core.domain.PlanInsights
-import dev.jesusmolano.expenselog.core.domain.Recurrence
 import dev.jesusmolano.expenselog.core.model.AppLanguage
 import dev.jesusmolano.expenselog.core.model.CategoryTone
 import dev.jesusmolano.expenselog.core.model.ExpenseStore
@@ -62,7 +62,7 @@ import dev.jesusmolano.expenselog.core.model.PlanPhase
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.ui.components.CategoryIcons
 import dev.jesusmolano.expenselog.ui.components.InstrumentDivider
-import dev.jesusmolano.expenselog.ui.components.formatShortDate
+import dev.jesusmolano.expenselog.ui.components.formatSmartDate
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoBodyStyle
@@ -74,17 +74,20 @@ import kotlin.math.roundToInt
 /**
  * Pestaña **Previsión** sin cajas anidadas:
  * - Provisión mensual + cuadrícula 2×2 de indicadores de control (`salaryShare`, media, coste anual, hucha anual).
+ * - Fila-resumen de catálogo «Todos los gastos» (abre `CatalogSheet`).
  * - Mapa interactivo de los 12 meses del año (`buildAnnualSeries`) con salto directo «Abrir [mes]».
- * - Resumen y cambios frente al mes anterior (`buildMonthSummary`).
- * - Desglose de la hucha/provisión (`provision.items`), próximos recibos grandes, categorías con acento y catálogo.
+ * - Resumen y cambios frente al mes anterior (`buildMonthSummary`, sin puntuales).
+ * - Desglose de la hucha/provisión (`provision.items`), próximos recibos grandes y categorías que abren el catálogo filtrado.
  */
 @Composable
 fun PrevisionScreen(
     store: ExpenseStore,
-    viewMonthId: String,
+    catalog: ExpenseCatalog,
     today: String,
     listState: LazyListState,
     onOpenSeries: (ExpenseTemplate) -> Unit,
+    onOpenOccurrenceKey: (String) -> Unit,
+    onOpenCatalog: (categoryId: String?) -> Unit,
     onOpenMonth: (String) -> Unit,
 ) {
     val palette = LocalInstrumentPalette.current
@@ -95,24 +98,32 @@ fun PrevisionScreen(
     val activeMonthId = remember(store.finance, today, cycle) {
         BudgetMonth.resolveActiveMonth(today, store.finance.monthClosures, cycle)
     }
-    var selectedYear by remember(viewMonthId) { mutableIntStateOf(viewMonthId.take(4).toIntOrNull() ?: 2026) }
+    var selectedYear by remember(activeMonthId) { mutableIntStateOf(activeMonthId.take(4).toIntOrNull() ?: 2026) }
     val largeBills = remember(store, today) {
         PlanInsights.buildLargeUpcomingBills(store, today, AppLanguage.ES)
     }
-    val provision = remember(store, viewMonthId, cycle) {
-        PlanInsights.buildProvisionPlan(store, viewMonthId, cycle, AppLanguage.ES)
+    val provision = remember(store, activeMonthId, cycle) {
+        PlanInsights.buildProvisionPlan(store, activeMonthId, cycle, AppLanguage.ES)
     }
-    val costs = remember(store, viewMonthId, cycle) {
-        PlanInsights.buildRecurringCostInsights(store, viewMonthId, cycle, AppLanguage.ES)
+    val costs = remember(store, activeMonthId, cycle) {
+        PlanInsights.buildRecurringCostInsights(store, activeMonthId, cycle, AppLanguage.ES)
     }
-    val monthSummary = remember(store, viewMonthId, today, cycle) {
-        PlanInsights.buildMonthSummary(store, viewMonthId, today, cycle, AppLanguage.ES)
+    val monthSummary = remember(store, activeMonthId, today, cycle) {
+        PlanInsights.buildMonthSummary(
+            store = store,
+            monthId = activeMonthId,
+            today = today,
+            cycle = cycle,
+            language = AppLanguage.ES,
+            excludeOneOffChanges = true,
+        )
     }
+    val templatesById = remember(store.templates) { store.templates.associateBy { it.id } }
     val annualSeries = remember(store, selectedYear, today, activeMonthId, cycle) {
         PlanInsights.buildAnnualSeries(store, selectedYear, today, activeMonthId, cycle, AppLanguage.ES)
     }
-    var selectedBarIdx by remember(selectedYear, viewMonthId) {
-        val matchIdx = annualSeries.indexOfFirst { it.monthId == viewMonthId }.takeIf { it >= 0 }
+    var selectedBarIdx by remember(selectedYear, activeMonthId) {
+        val matchIdx = annualSeries.indexOfFirst { it.monthId == activeMonthId }.takeIf { it >= 0 }
         mutableStateOf(matchIdx)
     }
 
@@ -164,6 +175,54 @@ fun PrevisionScreen(
                     value = MoneyMath.formatEur(provision.annualTotal),
                     modifier = Modifier.weight(1f),
                 )
+            }
+            InstrumentDivider()
+        }
+
+        // Fila-resumen de catálogo completo «Todos los gastos».
+        item("catalog-entry") {
+            val summary = catalog.summary
+            val countsText =
+                buildList {
+                    if (summary.fixedTotalCount > 0) {
+                        add(if (summary.fixedTotalCount == 1) "1 fijo" else "${summary.fixedTotalCount} fijos")
+                    }
+                    if (summary.fixedPausedCount > 0) {
+                        add("${summary.fixedPausedCount} en pausa")
+                    }
+                    if (summary.oneOffCount > 0) {
+                        add(if (summary.oneOffCount == 1) "1 puntual" else "${summary.oneOffCount} puntuales")
+                    }
+                    if (isEmpty() && summary.finishedCount > 0) {
+                        add(if (summary.finishedCount == 1) "1 terminado" else "${summary.finishedCount} terminados")
+                    }
+                }.joinToString(" · ").ifEmpty { "Sin gastos registrados" }
+            val endingHint =
+                when (summary.endingCommitmentsCount) {
+                    0 -> null
+                    1 -> "1 permanencia acaba pronto"
+                    else -> "${summary.endingCommitmentsCount} permanencias acaban pronto"
+                }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 58.dp)
+                    .clickable {
+                        InstrumentHaptics.select(view)
+                        onOpenCatalog(null)
+                    }
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Todos los gastos", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                    Text(countsText, style = MonoCaptionStyle, color = palette.textMuted)
+                    if (endingHint != null) {
+                        Text(endingHint, style = MonoCaptionStyle, color = palette.statusWarning)
+                    }
+                }
+                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(18.dp))
             }
             InstrumentDivider()
         }
@@ -345,13 +404,31 @@ fun PrevisionScreen(
                         MonthSummaryChangeKind.NEW, MonthSummaryChangeKind.UP -> palette.statusWarning
                         MonthSummaryChangeKind.GONE, MonthSummaryChangeKind.DOWN -> palette.statusPaid
                     }
+                    val tpl = templatesById[change.templateId]
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .then(
+                                if (tpl != null) {
+                                    Modifier.clickable {
+                                        InstrumentHaptics.select(view)
+                                        onOpenSeries(tpl)
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(tag, style = MonoCaptionStyle, color = tagColor, modifier = Modifier.width(52.dp))
                         Text(change.name, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary, modifier = Modifier.weight(1f))
                         Text(MoneyMath.formatEur(change.delta, signed = true), style = MonoCaptionStyle, color = tagColor)
+                        if (tpl != null) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }
@@ -387,7 +464,7 @@ fun PrevisionScreen(
                             Text(
                                 if (next != null) {
                                     val monthsTxt = if (next.monthsUntil == 1) "En 1 mes" else "En ${next.monthsUntil} meses"
-                                    "$monthsTxt (${formatShortDate(next.dueDate)}) · ${MoneyMath.formatEur(item.annual)}/año"
+                                    "$monthsTxt (${formatSmartDate(next.dueDate, today)}) · ${MoneyMath.formatEur(item.annual)}/año"
                                 } else {
                                     "${MoneyMath.formatEur(item.annual)}/año"
                                 },
@@ -419,10 +496,25 @@ fun PrevisionScreen(
                 )
             }
             itemsIndexed(largeBills.items, key = { _, it -> "large-${it.occurrenceId}" }) { idx, bill ->
-                Column(modifier = Modifier.fillMaxWidth()) {
+                val canOpen = bill.templateId.isNotEmpty() && bill.occurrenceDate.isNotEmpty()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (canOpen) {
+                                Modifier.clickable {
+                                    InstrumentHaptics.select(view)
+                                    onOpenOccurrenceKey("${bill.templateId}|${bill.occurrenceDate}")
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .padding(horizontal = 20.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
@@ -430,12 +522,16 @@ fun PrevisionScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(bill.name, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                             Text(
-                                "${formatShortDate(bill.dueDate)} · ${if (bill.daysUntil == 1) "en 1 día" else "en ${bill.daysUntil} días"}",
+                                "${formatSmartDate(bill.dueDate, today)} · ${if (bill.daysUntil == 1) "en 1 día" else "en ${bill.daysUntil} días"}",
                                 style = MonoCaptionStyle,
                                 color = if (bill.daysUntil <= 14) palette.statusWarning else palette.textMuted,
                             )
                         }
                         Text(MoneyMath.formatEur(bill.amount), style = MonoBodyStyle, color = palette.textPrimary)
+                        if (canOpen) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(18.dp))
+                        }
                     }
                     if (idx < largeBills.items.lastIndex) {
                         InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
@@ -457,10 +553,18 @@ fun PrevisionScreen(
             itemsIndexed(costs.categories, key = { _, it -> "cat-${it.categoryId}" }) { idx, cat ->
                 val tone = cat.category?.tone ?: CategoryTone.SLATE
                 val displayName = Categories.label(cat.category?.name ?: "General", AppLanguage.ES)
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            InstrumentHaptics.select(view)
+                            onOpenCatalog(cat.categoryId)
+                        },
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .padding(horizontal = 20.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -488,70 +592,12 @@ fun PrevisionScreen(
                             )
                         }
                         Text(MoneyMath.formatEur(cat.annual), style = MonoBodyStyle, color = palette.textPrimary)
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(18.dp))
                     }
                     if (idx < costs.categories.lastIndex) {
                         InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                     }
-                }
-            }
-        }
-
-        // Catálogo completo «Todos los gastos».
-        item("catalog-hdr") {
-            Text(
-                "Todos los gastos (${store.templates.size})",
-                style = MaterialTheme.typography.labelLarge,
-                color = palette.textMuted,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp),
-            )
-        }
-        val annualById = costs.categories.flatMap { it.expenses }.associateBy { it.templateId }
-        val categoriesById = store.categories.associateBy { it.id }
-        val sortedTemplates = store.templates.sortedBy { it.name.lowercase() }
-        itemsIndexed(sortedTemplates, key = { _, it -> it.id }) { idx, tpl ->
-            val annual = annualById[tpl.id]?.annual
-            val cat = categoriesById[tpl.categoryId]
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenSeries(tpl) },
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = CategoryIcons.resolve(cat?.icon, cat?.name),
-                        contentDescription = null,
-                        tint = palette.categoryToneColor(cat?.tone ?: CategoryTone.SLATE),
-                        modifier = Modifier.size(17.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(tpl.name, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                        Text(
-                            buildString {
-                                append("Día ${tpl.dueDay} · ${Recurrence.recurrenceLabel(tpl.recurrence)}")
-                                if (Recurrence.isPausedOn(tpl.pauses, today)) append(" · pausado")
-                                if (!tpl.endDate.isNullOrBlank()) append(" · fin ${formatShortDate(tpl.endDate!!)}")
-                            },
-                            style = MonoCaptionStyle,
-                            color = palette.textMuted,
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 4.dp)) {
-                        Text(MoneyMath.formatEur(tpl.amount), style = MonoBodyStyle, color = palette.textPrimary)
-                        if (annual != null) {
-                            Text("${MoneyMath.formatEur(annual)}/año", style = MonoCaptionStyle, color = palette.textMuted)
-                        }
-                    }
-                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(18.dp))
-                }
-                if (idx < sortedTemplates.lastIndex) {
-                    InstrumentDivider(subtle = true, modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
         }

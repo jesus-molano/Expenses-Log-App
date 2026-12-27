@@ -368,6 +368,20 @@ fun formatShortDate(dateOnly: String): String {
     return "$day ${SPANISH_MONTHS[month]}"
 }
 
+fun formatDateWithYear(dateOnly: String): String {
+    val parts = dateOnly.split("-")
+    if (parts.size != 3) return dateOnly
+    val month = parts[1].toIntOrNull()?.minus(1)?.takeIf { it in 0..11 } ?: return dateOnly
+    val day = parts[2].toIntOrNull() ?: return dateOnly
+    return "$day ${SPANISH_MONTHS[month]} ${parts[0]}"
+}
+
+fun formatSmartDate(dateOnly: String, today: String): String = if (dateOnly.length >= 4 && today.length >= 4 && dateOnly.take(4) == today.take(4)) {
+    formatShortDate(dateOnly)
+} else {
+    formatDateWithYear(dateOnly)
+}
+
 fun formatMonthTitle(monthId: String): String {
     val parts = monthId.split("-")
     if (parts.size != 2) return monthId
