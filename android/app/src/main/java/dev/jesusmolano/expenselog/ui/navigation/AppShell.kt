@@ -86,7 +86,8 @@ fun AppShell(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = palette.bg,
-        contentWindowInsets = WindowInsets.safeDrawing,
+        // `topBar` y `bottomBar` ya aplican sus propios insets: evita el doble espaciado.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Column(
                 modifier = Modifier
@@ -193,7 +194,7 @@ fun AppShell(
             }
         },
         floatingActionButton = {
-            if (activeTab == AppTab.MES || activeTab == AppTab.AHORRO) {
+            if (activeTab == AppTab.MES) {
                 FloatingActionButton(
                     onClick = {
                         InstrumentHaptics.select(view)
@@ -206,7 +207,7 @@ fun AppShell(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Add,
-                        contentDescription = if (activeTab == AppTab.MES) "Nuevo gasto" else "Apuntar ahorro",
+                        contentDescription = "Nuevo gasto",
                     )
                 }
             }

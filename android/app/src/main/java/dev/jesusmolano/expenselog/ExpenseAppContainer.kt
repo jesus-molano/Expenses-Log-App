@@ -1,7 +1,10 @@
 package dev.jesusmolano.expenselog
 
 import android.content.Context
-import dev.jesusmolano.expenselog.core.model.ExpenseStore
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import dev.jesusmolano.expenselog.data.AuthRepository
 import dev.jesusmolano.expenselog.data.BackupTransferManager
 import dev.jesusmolano.expenselog.data.DevicePrefs
@@ -10,6 +13,8 @@ import dev.jesusmolano.expenselog.data.LocalSnapshotStore
 import dev.jesusmolano.expenselog.data.StoreLocalStorage
 import dev.jesusmolano.expenselog.data.SupabaseCloudStoreClient
 import dev.jesusmolano.expenselog.data.SyncEngine
+import dev.jesusmolano.expenselog.reminders.ReminderAlarmScheduler
+import dev.jesusmolano.expenselog.widget.ExpenseGlanceWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,11 +23,10 @@ import java.io.File
 
 /**
  * Contenedor de dependencias de aplicación en proceso (evita fugas de Activity y permite que
- * receivers y workers en segundo plano accedan al mismo almacén atómico).
+ * receivers y workers en segundo plano actualicen avisos y widget aunque no haya UI abierta).
  */
 class ExpenseAppContainer(
     private val appContext: Context,
-    var onDataChangedHook: (ExpenseStore) -> Unit = {},
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -31,15 +35,14 @@ class ExpenseAppContainer(
     val snapshotStore = LocalSnapshotStore(File(appContext.filesDir, "snapshots"))
     val backupTransfer = BackupTransferManager(appContext.contentResolver)
 
-    lateinit var authRepository: AuthRepository
-        private set
-    lateinit var syncEngine: SyncEngine
-        private set
-    lateinit var expenseRepository: ExpenseRepository
-        private set
+    val authRepository: AuthRepository
+    val syncEngine: SyncEngine
+    val expenseRepository: ExpenseRepository
 
     init {
-        val cloudClient = SupabaseCloudStoreClient { authRepository.supabaseClient }
+        lateinit var authRef: AuthRepository
+        lateinit var repoRef: ExpenseRepository
+        val cloudClient = SupabaseCloudStoreClient { authRef.supabaseClient }
         syncEngine =
             SyncEngine(
                 localStorage = localStorage,
@@ -47,7 +50,7 @@ class ExpenseAppContainer(
                 cloudClient = cloudClient,
                 scope = scope,
                 onStoreUpdated = { envelope ->
-                    expenseRepository.applySyncedEnvelope(envelope)
+                    repoRef.applySyncedEnvelope(envelope)
                 },
                 rawBackupAlreadyDone = { devicePrefs.current().rawCloudBackedUp || snapshotStore.hasRawCloudBackup() },
                 markRawBackupDone = { devicePrefs.setRawCloudBackedUp(true) },
@@ -59,17 +62,41 @@ class ExpenseAppContainer(
                     scope.launch { syncEngine.syncNow(userId, forcePull = true) }
                 },
                 onSignedOut = { wipeLocal ->
-                    if (wipeLocal) expenseRepository.wipeLocalData()
+                    if (wipeLocal) repoRef.wipeLocalData()
                 },
-            )
+            ).also { authRef = it }
         expenseRepository =
             ExpenseRepository(
                 localStorage = localStorage,
                 snapshotStore = snapshotStore,
                 syncEngine = syncEngine,
-                currentUserIdProvider = { authRepository.currentUserId },
-                onDataChanged = { store -> onDataChangedHook(store) },
+                currentUserIdProvider = { authRef.currentUserId },
+                onDataChanged = { store ->
+                    scope.launch {
+                        val prefs = devicePrefs.current()
+                        ReminderAlarmScheduler.reconcile(appContext, store, prefs.deliveredReminders, devicePrefs)
+                        ExpenseGlanceWidget.refreshAll(appContext)
+                    }
+                },
+            ).also { repoRef = it }
+
+        // Reintenta sincronización pendiente al recuperar conexión real.
+        runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val request =
+                NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    .build()
+            cm.registerNetworkCallback(
+                request,
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        syncEngine.onNetworkAvailable(authRepository.currentUserId)
+                    }
+                },
             )
+        }
     }
 
     companion object {

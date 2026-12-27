@@ -51,10 +51,12 @@ import dev.jesusmolano.expenselog.core.domain.Finance
 import dev.jesusmolano.expenselog.core.model.ExpenseOccurrence
 import dev.jesusmolano.expenselog.core.model.ExpenseStore
 import dev.jesusmolano.expenselog.core.model.OccurrenceStatus
+import dev.jesusmolano.expenselog.core.model.RecurrenceFrequency
 import dev.jesusmolano.expenselog.core.util.MoneyMath
 import dev.jesusmolano.expenselog.ui.components.InstrumentPanel
 import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.MoneyField
+import dev.jesusmolano.expenselog.ui.components.SegmentedControl
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
 import dev.jesusmolano.expenselog.ui.components.formatShortDate
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
@@ -81,6 +83,7 @@ fun OccurrenceSheet(
     onTogglePaid: () -> Unit,
     onSavePaidDetails: (amountPaid: Double, paidAt: String?) -> Unit,
     onEditOccurrence: (OccurrenceEditPatch) -> Unit,
+    onMoveOccurrenceSeries: (String) -> Unit,
     onSkipOrRestore: () -> Unit,
     onDismissReminder: () -> Unit,
     onOpenSeries: (String) -> Unit,
@@ -107,12 +110,20 @@ fun OccurrenceSheet(
     }
 
     var editingAmount by remember(occurrence.id) { mutableStateOf(false) }
+    var editingPlanned by remember(occurrence.id) { mutableStateOf(false) }
     var amountText by remember(occurrence.id, paidAmount, plannedAmount) {
         mutableStateOf(MoneyMath.formatInput(if (isPaid) paidAmount else plannedAmount))
     }
+    var plannedText by remember(occurrence.id, plannedAmount) {
+        mutableStateOf(MoneyMath.formatInput(plannedAmount))
+    }
+    var amountError by remember(occurrence.id) { mutableStateOf<String?>(null) }
+    var plannedError by remember(occurrence.id) { mutableStateOf<String?>(null) }
     var showMovePicker by remember { mutableStateOf(false) }
+    var moveSeriesScope by remember { mutableStateOf(false) }
     var showPaidDatePicker by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    val isRecurringActive = hasActiveSeries && occurrence.template.recurrence.frequency != RecurrenceFrequency.ONCE
 
     InstrumentSheet(
         onDismiss = onDismiss,
@@ -223,8 +234,13 @@ fun OccurrenceSheet(
                         ) {
                             MoneyField(
                                 value = amountText,
-                                onValueChange = { amountText = it },
+                                onValueChange = {
+                                    amountText = it
+                                    amountError = null
+                                },
                                 label = "Importe real pagado",
+                                isError = amountError != null,
+                                supportingText = amountError,
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -245,6 +261,8 @@ fun OccurrenceSheet(
                                             InstrumentHaptics.done(view)
                                             onSavePaidDetails(parsed, null)
                                             onDismiss()
+                                        } else {
+                                            amountError = "Introduce un importe mayor que 0"
                                         }
                                     },
                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -255,6 +273,56 @@ fun OccurrenceSheet(
                                     ),
                                 ) {
                                     Text("Guardar pago")
+                                }
+                            }
+                        }
+                    }
+                    // M12: permite ajustar el importe previsto solo de este cobro sin marcarlo pagado.
+                    if (!isPaid) {
+                        HorizontalDivider(color = palette.borderHairline)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { editingPlanned = !editingPlanned }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Cambiar previsto (solo este cobro)", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                            Text(MoneyMath.formatEur(plannedAmount), style = MonoBodyStyle, color = palette.textSecondary)
+                        }
+                        if (editingPlanned) {
+                            Column(
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                MoneyField(
+                                    value = plannedText,
+                                    onValueChange = {
+                                        plannedText = it
+                                        plannedError = null
+                                    },
+                                    label = "Nuevo importe previsto",
+                                    isError = plannedError != null,
+                                    supportingText = plannedError,
+                                )
+                                Button(
+                                    onClick = {
+                                        val parsed = MoneyMath.parseMoneyInput(plannedText)
+                                        if (parsed != null && parsed > 0.0) {
+                                            InstrumentHaptics.done(view)
+                                            onEditOccurrence(OccurrenceEditPatch(amount = parsed))
+                                            onDismiss()
+                                        } else {
+                                            plannedError = "Introduce un importe mayor que 0"
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    shape = RoundedCornerShape(palette.radiusBase),
+                                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
+                                ) {
+                                    Text("Guardar importe previsto")
                                 }
                             }
                         }
@@ -405,8 +473,11 @@ fun OccurrenceSheet(
                     onClick = {
                         pickerState.selectedDateMillis?.let { millis ->
                             val targetDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
-                            // Parche parcial: mantiene vínculo con la serie.
-                            onEditOccurrence(OccurrenceEditPatch(dueDate = targetDate))
+                            if (moveSeriesScope && isRecurringActive) {
+                                onMoveOccurrenceSeries(targetDate)
+                            } else {
+                                onEditOccurrence(OccurrenceEditPatch(dueDate = targetDate))
+                            }
                             showMovePicker = false
                             onDismiss()
                         }
@@ -419,7 +490,17 @@ fun OccurrenceSheet(
                 TextButton(onClick = { showMovePicker = false }) { Text("Cancelar", color = palette.textSecondary) }
             },
         ) {
-            DatePicker(state = pickerState)
+            Column {
+                if (isRecurringActive) {
+                    SegmentedControl(
+                        options = listOf(false to "Solo este cobro", true to "Este y siguientes"),
+                        selected = moveSeriesScope,
+                        onSelect = { moveSeriesScope = it },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
+                DatePicker(state = pickerState)
+            }
         }
     }
 

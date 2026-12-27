@@ -115,7 +115,7 @@ fun rememberVoiceDictation(
                             }
 
                             override fun onResults(results: Bundle?) {
-                                if (token != sessionToken[0] || !state.listening) return
+                                if (token != sessionToken[0]) return
                                 state.listening = false
                                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                                 if (!spoken.isNullOrBlank()) currentOnResult(spoken, true)
@@ -141,8 +141,8 @@ fun rememberVoiceDictation(
                 }
             },
             stopListening = {
-                sessionToken[0]++
-                recognizerHolder[0]?.cancel()
+                // `stopListening()` entrega el resultado final en `onResults` en lugar de descartarlo con `cancel()` (M7).
+                recognizerHolder[0]?.stopListening()
             },
         )
     }

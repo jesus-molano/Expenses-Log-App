@@ -34,6 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.capture.LocalParser
+import dev.jesusmolano.expenselog.core.domain.Calendar
+import dev.jesusmolano.expenselog.core.domain.Categories
+import dev.jesusmolano.expenselog.core.model.AppLanguage
 import dev.jesusmolano.expenselog.core.model.DraftExpense
 import dev.jesusmolano.expenselog.core.model.ExpenseCategory
 import dev.jesusmolano.expenselog.core.model.ExpenseReminderSettings
@@ -48,11 +51,12 @@ import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
+import java.time.LocalDate
+
+private val MONTH_SHORT = listOf("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
 
 /**
- * Alta unificada con el orden ergonómico pedido en la auditoría:
- * Importe → Nombre → Día y frecuencia → Categoría → Más opciones.
- * Conserva el borrador si se cierra accidentalmente e integra captura rápida/voz.
+ * Alta unificada: Importe → Nombre → Día/frecuencia/mes anual (H5) → Categoría real de `PRESETS` (H8) → Más opciones.
  */
 @Composable
 fun AddExpenseSheet(
@@ -71,21 +75,37 @@ fun AddExpenseSheet(
     var showMore by remember { mutableStateOf(draft.notes.isNotBlank() || draft.reminderEnabled) }
     var parseFeedback by remember { mutableStateOf<String?>(null) }
 
+    val applyParsedDraft: (DraftExpense, String?) -> Unit = { parsedDraft, rawText ->
+        val resolvedStart = parsedDraft.startDate ?: today
+        val resolvedAnnualMonth =
+            parsedDraft.recurrence.annualMonth
+                ?: if (parsedDraft.recurrence.frequency == RecurrenceFrequency.YEARLY) {
+                    Calendar.parseDate(resolvedStart).monthValue
+                } else {
+                    null
+                }
+        onDraftChange {
+            it.copy(
+                amountText = MoneyMath.formatInput(parsedDraft.amount),
+                name = parsedDraft.name,
+                dueDay = parsedDraft.dueDay,
+                startDate = resolvedStart,
+                categoryName = parsedDraft.categoryName,
+                frequency = parsedDraft.recurrence.frequency,
+                annualMonth = resolvedAnnualMonth,
+                interval = parsedDraft.recurrence.interval,
+                unit = parsedDraft.recurrence.unit,
+                rrule = parsedDraft.recurrence.rrule,
+                quickCaptureText = rawText ?: it.quickCaptureText,
+            )
+        }
+    }
+
     val applyQuickText: (String) -> Unit = { raw ->
         val parsed = LocalParser.parse(raw, today)
         val first = parsed.drafts.firstOrNull()?.draft
         if (first != null) {
-            onDraftChange {
-                it.copy(
-                    amountText = MoneyMath.formatInput(first.amount),
-                    name = first.name,
-                    dueDay = first.dueDay,
-                    startDate = first.startDate ?: today,
-                    categoryName = first.categoryName,
-                    frequency = first.recurrence.frequency,
-                    quickCaptureText = raw,
-                )
-            }
+            applyParsedDraft(first, raw)
             parseFeedback = "Detectado: ${first.name} · ${MoneyMath.formatEur(first.amount)}"
             InstrumentHaptics.select(view)
         } else {
@@ -113,14 +133,14 @@ fun AddExpenseSheet(
         },
     ) {
         Column(
-            modifier = Modifier
+            modifier =
+            Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Captura rápida por texto / voz / Gemini Nano (accesorio opcional).
             InstrumentPanel(elevated = true) {
                 Column(
                     modifier = Modifier.padding(12.dp),
@@ -169,22 +189,13 @@ fun AddExpenseSheet(
                     }
                     if (aiSlot != null && draft.quickCaptureText.isNotBlank()) {
                         aiSlot(draft.quickCaptureText) { aiDraft ->
-                            onDraftChange {
-                                it.copy(
-                                    amountText = MoneyMath.formatInput(aiDraft.amount),
-                                    name = aiDraft.name,
-                                    dueDay = aiDraft.dueDay,
-                                    categoryName = aiDraft.categoryName,
-                                    frequency = aiDraft.recurrence.frequency,
-                                )
-                            }
+                            applyParsedDraft(aiDraft, null)
                             parseFeedback = "Sugerido por IA local: ${aiDraft.name}"
                         }
                     }
                 }
             }
 
-            // 1. Importe
             MoneyField(
                 value = draft.amountText,
                 onValueChange = { v -> onDraftChange { it.copy(amountText = v) } },
@@ -192,7 +203,6 @@ fun AddExpenseSheet(
                 large = true,
             )
 
-            // 2. Nombre
             OutlinedTextField(
                 value = draft.name,
                 onValueChange = { v -> onDraftChange { it.copy(name = v) } },
@@ -202,7 +212,6 @@ fun AddExpenseSheet(
                 shape = RoundedCornerShape(palette.radiusBase),
             )
 
-            // 3. Día y frecuencia
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -224,18 +233,31 @@ fun AddExpenseSheet(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        val freqs = listOf(
-                            RecurrenceFrequency.MONTHLY to "Mensual",
-                            RecurrenceFrequency.QUARTERLY to "Trimestral",
-                            RecurrenceFrequency.YEARLY to "Anual",
-                            RecurrenceFrequency.ONCE to "Puntual",
-                        )
+                        val freqs =
+                            listOf(
+                                RecurrenceFrequency.MONTHLY to "Mensual",
+                                RecurrenceFrequency.QUARTERLY to "Trimestral",
+                                RecurrenceFrequency.YEARLY to "Anual",
+                                RecurrenceFrequency.CUSTOM to "Personalizada",
+                                RecurrenceFrequency.ONCE to "Puntual",
+                            )
                         freqs.forEach { (freq, label) ->
                             FilterChip(
                                 selected = draft.frequency == freq,
-                                onClick = { onDraftChange { it.copy(frequency = freq) } },
+                                onClick = {
+                                    onDraftChange {
+                                        val monthVal =
+                                            if (freq == RecurrenceFrequency.YEARLY) {
+                                                it.annualMonth ?: Calendar.parseDate(it.startDate).monthValue
+                                            } else {
+                                                it.annualMonth
+                                            }
+                                        it.copy(frequency = freq, annualMonth = monthVal)
+                                    }
+                                },
                                 label = { Text(label) },
-                                colors = FilterChipDefaults.filterChipColors(
+                                colors =
+                                FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = palette.surfaceVariant,
                                     selectedLabelColor = palette.accentText,
                                 ),
@@ -245,12 +267,39 @@ fun AddExpenseSheet(
                 }
             }
 
-            // 4. Categoría
+            // H5: selector de mes cuando la frecuencia es anual.
+            if (draft.frequency == RecurrenceFrequency.YEARLY) {
+                val activeMonth = draft.annualMonth ?: Calendar.parseDate(draft.startDate).monthValue
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Mes del cobro anual", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        MONTH_SHORT.forEachIndexed { idx, label ->
+                            val monthNum = idx + 1
+                            FilterChip(
+                                selected = activeMonth == monthNum,
+                                onClick = { onDraftChange { it.copy(annualMonth = monthNum) } },
+                                label = { Text(label) },
+                                colors =
+                                FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = palette.surfaceVariant,
+                                    selectedLabelColor = palette.accentText,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // H8: usa exactamente `Categories.PRESETS` + personalizadas para evitar caer en «General».
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Categoría", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
-                val catNames = remember(categories) {
-                    (categories.map { it.name } + listOf("Vivienda", "Hogar", "Transporte", "Salud", "Ocio", "General")).distinct()
-                }
+                val catNames =
+                    remember(categories) {
+                        (categories.map { it.name } + Categories.PRESETS.map { it.name }).distinct()
+                    }
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -259,8 +308,9 @@ fun AddExpenseSheet(
                         FilterChip(
                             selected = draft.categoryName == catName,
                             onClick = { onDraftChange { it.copy(categoryName = catName) } },
-                            label = { Text(catName) },
-                            colors = FilterChipDefaults.filterChipColors(
+                            label = { Text(Categories.label(catName, AppLanguage.ES)) },
+                            colors =
+                            FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = palette.surfaceVariant,
                                 selectedLabelColor = palette.accentText,
                             ),
@@ -269,10 +319,10 @@ fun AddExpenseSheet(
                 }
             }
 
-            // 5. Más opciones
             InstrumentPanel {
                 Row(
-                    modifier = Modifier
+                    modifier =
+                    Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .clickable { showMore = !showMore }
@@ -339,18 +389,42 @@ fun AddExpenseSheet(
                         val amt = amountValue ?: return@Button
                         val cleanName = draft.name.trim()
                         if (cleanName.isEmpty()) return@Button
-                        val startDate = "${today.take(7)}-${draft.dueDay.toString().padStart(2, '0')}"
-                        val built = DraftExpense(
-                            name = cleanName,
-                            description = draft.description,
-                            amount = amt,
-                            categoryName = draft.categoryName,
-                            dueDay = draft.dueDay,
-                            startDate = startDate,
-                            recurrence = RecurrenceRule(draft.frequency),
-                            reminder = if (draft.reminderEnabled) ExpenseReminderSettings(true, draft.reminderDaysBefore) else null,
-                            notes = draft.notes.takeIf { it.isNotBlank() },
-                        )
+                        val baseDate = Calendar.parseDate(draft.startDate.ifBlank { today })
+                        val targetMonth =
+                            if (draft.frequency == RecurrenceFrequency.YEARLY) {
+                                (draft.annualMonth ?: baseDate.monthValue).coerceIn(1, 12)
+                            } else {
+                                baseDate.monthValue
+                            }
+                        val todayDate = LocalDate.parse(today)
+                        val resolvedYear =
+                            if (draft.frequency == RecurrenceFrequency.YEARLY && targetMonth < todayDate.monthValue) {
+                                todayDate.year + 1
+                            } else {
+                                baseDate.year
+                            }
+                        val clampedDay = draft.dueDay.coerceIn(1, LocalDate.of(resolvedYear, targetMonth, 1).lengthOfMonth())
+                        val resolvedStartDate = LocalDate.of(resolvedYear, targetMonth, clampedDay).toString()
+                        val rule =
+                            RecurrenceRule(
+                                frequency = draft.frequency,
+                                interval = draft.interval,
+                                unit = draft.unit,
+                                rrule = draft.rrule,
+                                annualMonth = if (draft.frequency == RecurrenceFrequency.YEARLY) targetMonth else null,
+                            )
+                        val built =
+                            DraftExpense(
+                                name = cleanName,
+                                description = draft.description,
+                                amount = amt,
+                                categoryName = draft.categoryName,
+                                dueDay = draft.dueDay,
+                                startDate = resolvedStartDate,
+                                recurrence = rule,
+                                reminder = if (draft.reminderEnabled) ExpenseReminderSettings(true, draft.reminderDaysBefore) else null,
+                                notes = draft.notes.takeIf { it.isNotBlank() },
+                            )
                         InstrumentHaptics.done(view)
                         onSave(built, if (draft.markInitialPaid) OccurrenceStatus.PAID else OccurrenceStatus.DUE)
                         onClearDraft()
@@ -359,7 +433,8 @@ fun AddExpenseSheet(
                     enabled = canSave,
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     shape = RoundedCornerShape(palette.radiusBase),
-                    colors = ButtonDefaults.buttonColors(
+                    colors =
+                    ButtonDefaults.buttonColors(
                         containerColor = palette.accent,
                         contentColor = palette.onAccent,
                     ),

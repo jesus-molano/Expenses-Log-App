@@ -2,6 +2,7 @@ package dev.jesusmolano.expenselog.data
 
 import dev.jesusmolano.expenselog.core.model.ExpenseStore
 import dev.jesusmolano.expenselog.core.store.StoreCodec
+import dev.jesusmolano.expenselog.core.store.StoreMerge
 import dev.jesusmolano.expenselog.core.store.StoreNormalization
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -51,8 +52,15 @@ class StoreLocalStorage(
 ) {
     private val storeFile = File(storeDir, FILE_NAME)
     private val lock = Any()
+    private var generation: Long = 0L
 
-    fun read(today: LocalDate = LocalDate.now()): LocalStoreReadResult = synchronized(lock) {
+    fun read(today: LocalDate = LocalDate.now()): LocalStoreReadResult = readWithGeneration(today).first
+
+    fun readWithGeneration(today: LocalDate = LocalDate.now()): Pair<LocalStoreReadResult, Long> = synchronized(lock) {
+        readLocked(today) to generation
+    }
+
+    private fun readLocked(today: LocalDate): LocalStoreReadResult {
         if (!storeFile.exists()) return LocalStoreReadResult.Empty
         return try {
             val raw = storeFile.readText(Charsets.UTF_8)
@@ -88,22 +96,70 @@ class StoreLocalStorage(
     }
 
     fun write(envelope: LocalStoreEnvelope) = synchronized(lock) {
+        writeLocked(envelope)
+        generation++
+    }
+
+    private fun writeLocked(envelope: LocalStoreEnvelope) {
         storeDir.mkdirs()
         val payload =
             buildJsonObject {
                 put("store", StoreCodec.toJsonObject(envelope.store))
-                envelope.ownerId?.let { put("ownerId", it) } ?: put("ownerId", JsonNull)
+                if (envelope.ownerId != null) put("ownerId", envelope.ownerId) else put("ownerId", JsonNull)
                 put("dirty", envelope.dirty)
-                envelope.revision?.let { put("revision", it) } ?: put("revision", JsonNull)
+                if (envelope.revision != null) put("revision", envelope.revision) else put("revision", JsonNull)
             }
         val bytes = StoreCodec.encodeJsonObject(payload)
         writeAtomically(storeDir, storeFile, bytes)
+    }
+
+    /**
+     * Aplica un resultado de red sin pisar ediciones ni borrados ocurridos mientras duraba la petición.
+     */
+    fun applySyncResult(
+        expectedGeneration: Long,
+        synced: LocalStoreEnvelope,
+        today: LocalDate = LocalDate.now(),
+        onNeedRepush: () -> Unit = {},
+    ): LocalStoreEnvelope? = synchronized(lock) {
+        if (generation == expectedGeneration) {
+            writeLocked(synced)
+            generation++
+            return@synchronized synced
+        }
+        if (!storeFile.exists()) {
+            // El usuario borró los datos locales durante la sincronización: no resucitarlos.
+            return@synchronized null
+        }
+        val latest = (readLocked(today) as? LocalStoreReadResult.Loaded)?.envelope ?: return@synchronized null
+        val mergedStore =
+            StoreNormalization.assignOwner(
+                StoreMerge.merge(
+                    localStore = latest.store,
+                    cloudStore = synced.store,
+                    today = today,
+                    migrateSavingsToEntries = true,
+                ),
+                synced.ownerId,
+            )
+        val mergedEnvelope =
+            LocalStoreEnvelope(
+                store = mergedStore,
+                ownerId = synced.ownerId,
+                dirty = true,
+                revision = synced.revision,
+            )
+        writeLocked(mergedEnvelope)
+        generation++
+        onNeedRepush()
+        mergedEnvelope
     }
 
     fun clear() = synchronized(lock) {
         if (storeFile.exists()) {
             storeFile.delete()
         }
+        generation++
     }
 
     private fun quarantine(): LocalStoreReadResult.RecoveredFromCorrupt {

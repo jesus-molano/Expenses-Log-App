@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -40,9 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.jesusmolano.expenselog.BuildConfig
 import dev.jesusmolano.expenselog.core.domain.BalanceAccounts
 import dev.jesusmolano.expenselog.core.domain.BudgetCycles
 import dev.jesusmolano.expenselog.core.domain.BudgetMonth
+import dev.jesusmolano.expenselog.core.domain.Calendar
 import dev.jesusmolano.expenselog.core.domain.Finance
 import dev.jesusmolano.expenselog.core.domain.Pending
 import dev.jesusmolano.expenselog.core.model.AppLanguage
@@ -223,19 +226,24 @@ fun MesScreen(
                     )
                 }
 
-                // Cobertura opcional de la cuenta principal (solo si existe un saldo manual reciente).
-                latestBalance?.let { (_, checkin) ->
-                    val diff = MoneyMath.roundCents(checkin.amount - pendingSummary.total)
-                    val covers = diff >= 0.0
-                    Text(
-                        text = if (covers) {
-                            "Saldo ${MoneyMath.formatEur(checkin.amount)} cubre pendientes (+${MoneyMath.formatEur(diff)})"
-                        } else {
-                            "Saldo ${MoneyMath.formatEur(checkin.amount)} · faltan ${MoneyMath.formatEur(-diff)}"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (covers) palette.statusPaid else palette.statusError,
-                    )
+                // M16: muestra cobertura solo en el mes activo y con saldo de los últimos 14 días.
+                if (viewMonthId == activeMonthId) {
+                    latestBalance?.let { (balDate, checkin) ->
+                        val ageDays = Calendar.daysBetween(balDate, today)
+                        if (ageDays in 0..14) {
+                            val diff = MoneyMath.roundCents(checkin.amount - pendingSummary.total)
+                            val covers = diff >= 0.0
+                            Text(
+                                text = if (covers) {
+                                    "Saldo del ${formatShortDate(balDate)} (${MoneyMath.formatEur(checkin.amount)}) cubre pendientes (+${MoneyMath.formatEur(diff)})"
+                                } else {
+                                    "Saldo del ${formatShortDate(balDate)} (${MoneyMath.formatEur(checkin.amount)}) · faltan ${MoneyMath.formatEur(-diff)}"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (covers) palette.statusPaid else palette.statusError,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -265,16 +273,29 @@ fun MesScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
+                    val upcomingNext = remember(monthOccs, today) {
+                        monthOccs.filter { it.status == OccurrenceStatus.DUE && it.dueDate >= today }.minByOrNull { it.dueDate }
+                    }
+                    val overdueNext = remember(carryOver, monthOccs, today) {
+                        (carryOver + monthOccs).filter { it.status == OccurrenceStatus.DUE && it.dueDate < today }.minByOrNull { it.dueDate }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
                         Text("Libre según el plan", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                        plan.nextPending?.let { next ->
-                            Text(
-                                "Próximo: ${next.name} (${formatShortDate(next.dueDate)})",
+                        when {
+                            upcomingNext != null -> Text(
+                                "Próximo: ${upcomingNext.template.name} (${formatShortDate(upcomingNext.dueDate)})",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.textMuted,
                             )
+
+                            overdueNext != null -> Text(
+                                "Atrasado: ${overdueNext.template.name} (${formatShortDate(overdueNext.dueDate)})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.statusWarning,
+                            )
                         }
                     }
+                    Spacer(Modifier.width(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = MoneyMath.formatEur(plan.rawFreeAccordingToPlan, signed = isDeficit),
@@ -396,7 +417,11 @@ fun MesScreen(
                 ) {
                     Text("Aún no hay gastos registrados", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
                     Text(
-                        "Añade tu primer recibo o carga los datos de ejemplo desde Ajustes → Datos.",
+                        text = if (BuildConfig.DEBUG) {
+                            "Añade tu primer recibo o carga los datos de ejemplo desde Ajustes → Datos."
+                        } else {
+                            "Añade tu primer recibo o importa una copia desde Ajustes → Datos."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted,
                     )

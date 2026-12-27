@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.domain.BudgetCycles
 import dev.jesusmolano.expenselog.core.domain.BudgetMonth
 import dev.jesusmolano.expenselog.core.domain.PlanInsights
+import dev.jesusmolano.expenselog.core.domain.Recurrence
 import dev.jesusmolano.expenselog.core.model.AppLanguage
 import dev.jesusmolano.expenselog.core.model.ExpenseStore
 import dev.jesusmolano.expenselog.core.model.ExpenseTemplate
@@ -306,7 +307,7 @@ fun PrevisionScreen(
                         Text(
                             buildString {
                                 append("Día ${tpl.dueDay} · ${tpl.recurrence.frequency.wire}")
-                                if (!tpl.pauses.isNullOrEmpty()) append(" · pausado")
+                                if (Recurrence.isPausedOn(tpl.pauses, today)) append(" · pausado")
                                 if (!tpl.endDate.isNullOrBlank()) append(" · fin ${formatShortDate(tpl.endDate!!)}")
                             },
                             style = MonoCaptionStyle,

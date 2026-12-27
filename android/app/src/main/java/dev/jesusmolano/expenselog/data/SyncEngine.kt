@@ -1,6 +1,7 @@
 package dev.jesusmolano.expenselog.data
 
 import dev.jesusmolano.expenselog.core.model.ExpenseStore
+import dev.jesusmolano.expenselog.core.store.StoreCodec
 import dev.jesusmolano.expenselog.core.store.StoreMerge
 import dev.jesusmolano.expenselog.core.store.StoreNormalization
 import dev.jesusmolano.expenselog.core.util.IsoTimestamps
@@ -82,13 +83,39 @@ class SyncEngine(
         scope.launch { syncNow(userId, forcePull = true) }
     }
 
+    fun onNetworkAvailable(userId: String?) {
+        if (userId.isNullOrBlank()) return
+        val read = localStorage.read(todayProvider())
+        val isDirty = (read as? LocalStoreReadResult.Loaded)?.envelope?.dirty == true
+        if (statusFlow.value is SyncStatus.Offline || isDirty) {
+            scope.launch { syncNow(userId, forcePull = false) }
+        }
+    }
+
     suspend fun syncNow(
         userId: String,
         forcePull: Boolean = true,
         allowForeignOverwrite: Boolean = false,
     ): SyncStatus = mutex.withLock {
         val today = todayProvider()
-        val envelope = readCurrentEnvelope(today)
+        val (readResult, genBefore) = localStorage.readWithGeneration(today)
+        val envelope =
+            when (readResult) {
+                is LocalStoreReadResult.Loaded -> {
+                    readResult.envelope
+                }
+
+                is LocalStoreReadResult.Empty,
+                is LocalStoreReadResult.RecoveredFromCorrupt,
+                -> {
+                    LocalStoreEnvelope(
+                        store = ExpenseStore(schemaVersion = 3),
+                        ownerId = null,
+                        dirty = false,
+                        revision = null,
+                    )
+                }
+            }
         if (!allowForeignOverwrite &&
             StoreLocalStorage.localIsForeign(envelope.ownerId, envelope.store, userId)
         ) {
@@ -109,24 +136,34 @@ class SyncEngine(
                 markRawBackupDone()
             }
 
-            if (!envelope.dirty && forcePull && cloudInitial.store != null) {
-                val merged =
-                    StoreMerge.merge(
-                        localStore = envelope.store,
-                        cloudStore = cloudInitial.store,
-                        today = today,
-                        migrateSavingsToEntries = true,
+            val mergedWithCloud =
+                if (cloudInitial.store != null) {
+                    StoreNormalization.assignOwner(
+                        StoreMerge.merge(
+                            localStore = envelope.store,
+                            cloudStore = cloudInitial.store,
+                            today = today,
+                            migrateSavingsToEntries = true,
+                        ),
+                        userId,
                     )
-                val owned = StoreNormalization.assignOwner(merged, userId)
+                } else {
+                    StoreNormalization.assignOwner(envelope.store, userId)
+                }
+
+            val cloudMatchesMerged =
+                cloudInitial.store != null &&
+                    StoreCodec.encodeStore(mergedWithCloud) == StoreCodec.encodeStore(cloudInitial.store)
+
+            if (!envelope.dirty && cloudInitial.store != null && cloudMatchesMerged) {
                 val updated =
                     LocalStoreEnvelope(
-                        store = owned,
+                        store = mergedWithCloud,
                         ownerId = userId,
                         dirty = false,
                         revision = cloudInitial.revision,
                     )
-                localStorage.write(updated)
-                onStoreUpdated(updated)
+                localStorage.applySyncResult(genBefore, updated, today) { schedulePush(userId) }?.let(onStoreUpdated)
                 failureStreak = 0
                 val ok = SyncStatus.Synced(IsoTimestamps.format(nowInstant()))
                 statusFlow.value = ok
@@ -140,20 +177,7 @@ class SyncEngine(
                 return@withLock ok
             }
 
-            var workingStore =
-                StoreNormalization.assignOwner(
-                    if (cloudInitial.store != null) {
-                        StoreMerge.merge(
-                            localStore = envelope.store,
-                            cloudStore = cloudInitial.store,
-                            today = today,
-                            migrateSavingsToEntries = true,
-                        )
-                    } else {
-                        envelope.store
-                    },
-                    userId,
-                )
+            var workingStore = mergedWithCloud
             var expectedRevision = cloudInitial.revision
 
             // Hasta 3 intentos merge-and-retry sobre CAS; nunca cae a upsert ciego.
@@ -167,8 +191,8 @@ class SyncEngine(
                                 dirty = false,
                                 revision = save.revision,
                             )
-                        localStorage.write(savedEnvelope)
-                        onStoreUpdated(savedEnvelope)
+                        val applied = localStorage.applySyncResult(genBefore, savedEnvelope, today) { schedulePush(userId) }
+                        applied?.let(onStoreUpdated)
                         failureStreak = 0
                         val ok = SyncStatus.Synced(IsoTimestamps.format(nowInstant()))
                         statusFlow.value = ok
@@ -184,8 +208,7 @@ class SyncEngine(
                                     dirty = true,
                                     revision = save.revision,
                                 )
-                            localStorage.write(pendingEnvelope)
-                            onStoreUpdated(pendingEnvelope)
+                            localStorage.applySyncResult(genBefore, pendingEnvelope, today) { schedulePush(userId) }?.let(onStoreUpdated)
                             statusFlow.value = SyncStatus.Conflict
                             return@withLock SyncStatus.Conflict
                         }
@@ -225,23 +248,6 @@ class SyncEngine(
         if (failureStreak <= 0) return 0L
         val exp = (1L shl minOf(failureStreak - 1, 5))
         return minOf(BASE_BACKOFF_MS * exp, MAX_BACKOFF_MS)
-    }
-
-    private fun readCurrentEnvelope(today: LocalDate): LocalStoreEnvelope = when (val read = localStorage.read(today)) {
-        is LocalStoreReadResult.Loaded -> {
-            read.envelope
-        }
-
-        is LocalStoreReadResult.Empty,
-        is LocalStoreReadResult.RecoveredFromCorrupt,
-        -> {
-            LocalStoreEnvelope(
-                store = ExpenseStore(schemaVersion = 3),
-                ownerId = null,
-                dirty = false,
-                revision = null,
-            )
-        }
     }
 
     private fun hasData(store: ExpenseStore): Boolean = dev.jesusmolano.expenselog.core.domain.Finance

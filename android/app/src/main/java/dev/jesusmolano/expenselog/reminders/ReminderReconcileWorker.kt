@@ -16,7 +16,12 @@ class ReminderReconcileWorker(
     override suspend fun doWork(): Result {
         val container = ExpenseAppContainer.get(applicationContext)
         val prefs = container.devicePrefs.current()
-        ReminderAlarmScheduler.reconcile(applicationContext, container.expenseRepository.store.value, prefs.deliveredReminders)
+        ReminderAlarmScheduler.reconcile(
+            applicationContext,
+            container.expenseRepository.store.value,
+            prefs.deliveredReminders,
+            container.devicePrefs,
+        )
         ExpenseGlanceWidget.refreshAll(applicationContext)
         return Result.success()
     }

@@ -124,13 +124,20 @@ class AuthRepository(
         }
     }
 
+    private var lastConsumedCallbackUri: String? = null
+
     fun handleAuthCallback(intent: Intent?) {
         if (intent == null || !isConfigured) return
         val data = intent.data ?: return
         if (data.scheme != authScheme || data.host != "auth") return
+        val rawUri = data.toString()
+        if (rawUri == lastConsumedCallbackUri) return
+        lastConsumedCallbackUri = rawUri
+        val callbackIntent = Intent(intent)
+        intent.data = null
         val client = supabaseClient ?: return
         client.handleDeeplinks(
-            intent = intent,
+            intent = callbackIntent,
             onSessionSuccess = { session ->
                 val user = session.user
                 val id = user?.id

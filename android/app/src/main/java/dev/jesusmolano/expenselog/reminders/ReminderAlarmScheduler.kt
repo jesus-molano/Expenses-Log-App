@@ -17,6 +17,8 @@ import androidx.work.WorkManager
 import dev.jesusmolano.expenselog.MainActivity
 import dev.jesusmolano.expenselog.R
 import dev.jesusmolano.expenselog.core.model.ExpenseStore
+import dev.jesusmolano.expenselog.data.DevicePrefs
+import kotlinx.coroutines.runBlocking
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
@@ -37,20 +39,22 @@ object ReminderAlarmScheduler {
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val charges = NotificationChannel(
-            ReminderChannelKind.CHARGES_DUE.channelId,
-            "Cobros próximos",
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply {
-            description = "Avisos antes de un recibo y el día de cargo previsto"
-        }
-        val month = NotificationChannel(
-            ReminderChannelKind.MONTH_REMINDERS.channelId,
-            "Nómina y cierre de mes",
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply {
-            description = "Recordatorios del día de cobro y cierre mensual"
-        }
+        val charges =
+            NotificationChannel(
+                ReminderChannelKind.CHARGES_DUE.channelId,
+                "Cobros próximos",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "Avisos antes de un recibo y el día de cargo previsto"
+            }
+        val month =
+            NotificationChannel(
+                ReminderChannelKind.MONTH_REMINDERS.channelId,
+                "Nómina y cierre de mes",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "Recordatorios del día de cobro y cierre mensual"
+            }
         manager.createNotificationChannel(charges)
         manager.createNotificationChannel(month)
     }
@@ -68,30 +72,61 @@ object ReminderAlarmScheduler {
         context: Context,
         store: ExpenseStore,
         deliveredKeys: Set<String>,
+        devicePrefs: DevicePrefs? = null,
         now: Instant = Instant.now(),
     ) {
         ensureChannels(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val planned = ReminderPlanner.plan(store, now, deliveredKeys)
-        for (item in planned) {
-            val intent = Intent(context, ReminderActionReceiver::class.java).apply {
-                action = ACTION_FIRE
-                putExtra(EXTRA_KEY, item.dedupeKey)
-                putExtra(EXTRA_ID, item.notificationId)
-                putExtra(EXTRA_TITLE, item.title)
-                putExtra(EXTRA_BODY, item.body)
-                putExtra(EXTRA_CHANNEL, item.channel.channelId)
-                item.templateId?.let { putExtra(EXTRA_TEMPLATE_ID, it) }
-                item.occurrenceDate?.let { putExtra(EXTRA_OCCURRENCE_DATE, it) }
+        val nextIds = planned.map { it.notificationId }.toSet()
+
+        // Cancela alarmas obsoletas (pagadas, saltadas, borradas o silenciadas) — H7.
+        val previousIds =
+            devicePrefs?.let {
+                runCatching { runBlocking { it.current().scheduledReminderIds.mapNotNull(String::toIntOrNull) } }
+                    .getOrDefault(emptyList())
+            }.orEmpty()
+        for (oldId in previousIds) {
+            if (oldId !in nextIds) {
+                val cancelIntent = Intent(context, ReminderActionReceiver::class.java).apply { action = ACTION_FIRE }
+                val existing =
+                    PendingIntent.getBroadcast(
+                        context,
+                        oldId,
+                        cancelIntent,
+                        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                if (existing != null) {
+                    alarmManager.cancel(existing)
+                    existing.cancel()
+                }
             }
-            val pi = PendingIntent.getBroadcast(
-                context,
-                item.notificationId,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            // AlarmManager inexacto: no requiere SCHEDULE_EXACT_ALARM.
+        }
+
+        for (item in planned) {
+            val intent =
+                Intent(context, ReminderActionReceiver::class.java).apply {
+                    action = ACTION_FIRE
+                    putExtra(EXTRA_KEY, item.dedupeKey)
+                    putExtra(EXTRA_ID, item.notificationId)
+                    putExtra(EXTRA_TITLE, item.title)
+                    putExtra(EXTRA_BODY, item.body)
+                    putExtra(EXTRA_CHANNEL, item.channel.channelId)
+                    item.templateId?.let { putExtra(EXTRA_TEMPLATE_ID, it) }
+                    item.occurrenceDate?.let { putExtra(EXTRA_OCCURRENCE_DATE, it) }
+                }
+            val pi =
+                PendingIntent.getBroadcast(
+                    context,
+                    item.notificationId,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMillis, pi)
+        }
+
+        devicePrefs?.let {
+            runCatching { runBlocking { it.setScheduledReminderIds(nextIds) } }
         }
     }
 
@@ -107,25 +142,30 @@ object ReminderAlarmScheduler {
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val triggerAt = System.currentTimeMillis() + TimeUnit.HOURS.toMillis(24)
-        val intent = Intent(context, ReminderActionReceiver::class.java).apply {
-            action = ACTION_FIRE
-            putExtra(EXTRA_KEY, "$key:snooze")
-            putExtra(EXTRA_ID, notificationId)
-            putExtra(EXTRA_TITLE, title)
-            putExtra(EXTRA_BODY, body)
-            putExtra(EXTRA_CHANNEL, channelId)
-            templateId?.let { putExtra(EXTRA_TEMPLATE_ID, it) }
-            occurrenceDate?.let { putExtra(EXTRA_OCCURRENCE_DATE, it) }
-        }
-        val pi = PendingIntent.getBroadcast(
-            context,
-            notificationId + 1,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val intent =
+            Intent(context, ReminderActionReceiver::class.java).apply {
+                action = ACTION_FIRE
+                putExtra(EXTRA_KEY, "$key:snooze")
+                putExtra(EXTRA_ID, notificationId)
+                putExtra(EXTRA_TITLE, title)
+                putExtra(EXTRA_BODY, body)
+                putExtra(EXTRA_CHANNEL, channelId)
+                templateId?.let { putExtra(EXTRA_TEMPLATE_ID, it) }
+                occurrenceDate?.let { putExtra(EXTRA_OCCURRENCE_DATE, it) }
+            }
+        val pi =
+            PendingIntent.getBroadcast(
+                context,
+                notificationId + 1,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
     }
 
+    /**
+     * Devuelve `true` solo si la notificación se entregó realmente (M6: evita marcar entregada sin permiso).
+     */
     fun showNotification(
         context: Context,
         key: String,
@@ -135,76 +175,83 @@ object ReminderAlarmScheduler {
         channelId: String,
         templateId: String? = null,
         occurrenceDate: String? = null,
-    ) {
+    ): Boolean {
         ensureChannels(context)
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            return
+            return false
         }
 
-        val openAppIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        val openPi = PendingIntent.getActivity(
-            context,
-            notificationId,
-            openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val openAppIntent =
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+        val openPi =
+            PendingIntent.getActivity(
+                context,
+                notificationId,
+                openAppIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
 
-        val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setAutoCancel(true)
-            .setContentIntent(openPi)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        val builder =
+            NotificationCompat
+                .Builder(context, channelId)
+                .setSmallIcon(R.drawable.ic_stat_expenselog)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setAutoCancel(true)
+                .setContentIntent(openPi)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
 
         if (!templateId.isNullOrBlank() && !occurrenceDate.isNullOrBlank()) {
-            val paidIntent = Intent(context, ReminderActionReceiver::class.java).apply {
-                action = ACTION_MARK_PAID
-                putExtra(EXTRA_ID, notificationId)
-                putExtra(EXTRA_TEMPLATE_ID, templateId)
-                putExtra(EXTRA_OCCURRENCE_DATE, occurrenceDate)
-            }
-            val paidPi = PendingIntent.getBroadcast(
-                context,
-                notificationId + 2,
-                paidIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            val snoozeIntent = Intent(context, ReminderActionReceiver::class.java).apply {
-                action = ACTION_SNOOZE
-                putExtra(EXTRA_KEY, key)
-                putExtra(EXTRA_ID, notificationId)
-                putExtra(EXTRA_TITLE, title)
-                putExtra(EXTRA_BODY, body)
-                putExtra(EXTRA_CHANNEL, channelId)
-                putExtra(EXTRA_TEMPLATE_ID, templateId)
-                putExtra(EXTRA_OCCURRENCE_DATE, occurrenceDate)
-            }
-            val snoozePi = PendingIntent.getBroadcast(
-                context,
-                notificationId + 3,
-                snoozeIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            val paidIntent =
+                Intent(context, ReminderActionReceiver::class.java).apply {
+                    action = ACTION_MARK_PAID
+                    putExtra(EXTRA_ID, notificationId)
+                    putExtra(EXTRA_TEMPLATE_ID, templateId)
+                    putExtra(EXTRA_OCCURRENCE_DATE, occurrenceDate)
+                }
+            val paidPi =
+                PendingIntent.getBroadcast(
+                    context,
+                    notificationId + 2,
+                    paidIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            val snoozeIntent =
+                Intent(context, ReminderActionReceiver::class.java).apply {
+                    action = ACTION_SNOOZE
+                    putExtra(EXTRA_KEY, key)
+                    putExtra(EXTRA_ID, notificationId)
+                    putExtra(EXTRA_TITLE, title)
+                    putExtra(EXTRA_BODY, body)
+                    putExtra(EXTRA_CHANNEL, channelId)
+                    putExtra(EXTRA_TEMPLATE_ID, templateId)
+                    putExtra(EXTRA_OCCURRENCE_DATE, occurrenceDate)
+                }
+            val snoozePi =
+                PendingIntent.getBroadcast(
+                    context,
+                    notificationId + 3,
+                    snoozeIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
             builder.addAction(0, "Pagado", paidPi)
             builder.addAction(0, "Mañana", snoozePi)
         }
 
         NotificationManagerCompat.from(context).notify(notificationId, builder.build())
+        return true
     }
 
-    fun sendTestNotification(context: Context) {
-        showNotification(
-            context = context,
-            key = "test:${System.currentTimeMillis()}",
-            notificationId = 9001,
-            title = "Expense Log · Prueba de aviso",
-            body = "Los avisos locales offline están activos en este dispositivo.",
-            channelId = ReminderChannelKind.CHARGES_DUE.channelId,
-        )
-    }
+    fun sendTestNotification(context: Context): Boolean = showNotification(
+        context = context,
+        key = "test:${System.currentTimeMillis()}",
+        notificationId = 9001,
+        title = "Expense Log · Prueba de aviso",
+        body = "Los avisos locales offline están activos en este dispositivo.",
+        channelId = ReminderChannelKind.CHARGES_DUE.channelId,
+    )
 }

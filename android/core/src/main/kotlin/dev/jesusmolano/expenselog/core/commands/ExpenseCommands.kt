@@ -244,28 +244,50 @@ object ExpenseCommands {
         now: Instant = Instant.now(),
     ): ExpenseStore {
         var result = store
-        val stamp = IsoTimestamps.format(now)
+        var templateIdRemap: Pair<String, String>? = null
         snapshot.template?.let { previousTemplate ->
             val currentTemplate = result.templates.firstOrNull { it.id == previousTemplate.id }
             val nextStamp = IsoTimestamps.after(currentTemplate?.updatedAt, now)
-            result =
-                result.copy(
-                    templates =
-                    if (currentTemplate != null) {
-                        result.templates.map { if (it.id == previousTemplate.id) previousTemplate.copy(updatedAt = nextStamp) else it }
-                    } else {
-                        result.templates + previousTemplate.copy(updatedAt = nextStamp)
-                    },
-                    deleted = result.deleted.copy(templates = result.deleted.templates.filter { it != previousTemplate.id }),
+            if (currentTemplate == null && previousTemplate.id in result.deleted.templates) {
+                // La lápida antigua pudo subirse ya a la nube: restaurar con ID nuevo evita re-borrado en StoreMerge.
+                val freshId = "exp-${UUID.randomUUID()}"
+                templateIdRemap = previousTemplate.id to freshId
+                result = result.copy(
+                    templates = result.templates + previousTemplate.copy(id = freshId, updatedAt = nextStamp),
                 )
+            } else {
+                result =
+                    result.copy(
+                        templates =
+                        if (currentTemplate != null) {
+                            result.templates.map {
+                                if (it.id == previousTemplate.id) previousTemplate.copy(updatedAt = nextStamp) else it
+                            }
+                        } else {
+                            result.templates + previousTemplate.copy(updatedAt = nextStamp)
+                        },
+                        deleted = result.deleted.copy(templates = result.deleted.templates.filter { it != previousTemplate.id }),
+                    )
+            }
         }
         for (previousOvr in snapshot.overrides) {
-            val key = OccurrenceKey(previousOvr.templateId, previousOvr.occurrenceDate)
+            val targetTplId =
+                if (templateIdRemap != null && previousOvr.templateId == templateIdRemap!!.first) {
+                    templateIdRemap!!.second
+                } else {
+                    previousOvr.templateId
+                }
+            val key = OccurrenceKey(targetTplId, previousOvr.occurrenceDate)
             val current = result.overrides.firstOrNull { Overrides.occurrenceKeyOf(it) == Overrides.occurrenceKeyOf(key) }
             val nextUpdated = IsoTimestamps.after(current?.updatedAt, now)
             val nextStatusUpdated = IsoTimestamps.after(current?.statusUpdatedAt ?: current?.updatedAt, now)
-            val restored = previousOvr.copy(updatedAt = nextUpdated, statusUpdatedAt = nextStatusUpdated)
             val overrideId = Overrides.overrideIdFor(key)
+            val restored = previousOvr.copy(
+                id = overrideId,
+                templateId = targetTplId,
+                updatedAt = nextUpdated,
+                statusUpdatedAt = nextStatusUpdated,
+            )
             result =
                 result.copy(
                     overrides = result.overrides.filter { Overrides.occurrenceKeyOf(it) != Overrides.occurrenceKeyOf(key) } + restored,

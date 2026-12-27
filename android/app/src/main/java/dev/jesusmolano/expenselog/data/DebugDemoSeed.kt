@@ -50,7 +50,7 @@ object DebugDemoSeed {
                 DraftExpense(
                     name = "Alquiler",
                     amount = 850.0,
-                    categoryName = "Vivienda",
+                    categoryName = "Casa",
                     dueDay = 1,
                     startDate = twoMonthsAgo.toString(),
                     recurrence = RecurrenceRule(RecurrenceFrequency.MONTHLY),
@@ -59,7 +59,7 @@ object DebugDemoSeed {
                 DraftExpense(
                     name = "Luz Endesa",
                     amount = 62.40,
-                    categoryName = "Hogar",
+                    categoryName = "Servicios",
                     dueDay = 14,
                     startDate = twoMonthsAgo.toString(),
                     recurrence = RecurrenceRule(RecurrenceFrequency.MONTHLY),
@@ -68,7 +68,7 @@ object DebugDemoSeed {
                 DraftExpense(
                     name = "Fibra y móvil",
                     amount = 49.00,
-                    categoryName = "Hogar",
+                    categoryName = "Servicios",
                     dueDay = 8,
                     startDate = twoMonthsAgo.toString(),
                     recurrence = RecurrenceRule(RecurrenceFrequency.MONTHLY),
@@ -76,7 +76,7 @@ object DebugDemoSeed {
                 DraftExpense(
                     name = "Gimnasio",
                     amount = 34.90,
-                    categoryName = "Salud",
+                    categoryName = "Deporte",
                     dueDay = 5,
                     startDate = twoMonthsAgo.toString(),
                     recurrence = RecurrenceRule(RecurrenceFrequency.MONTHLY),
@@ -84,7 +84,7 @@ object DebugDemoSeed {
                 DraftExpense(
                     name = "Spotify Duo",
                     amount = 14.99,
-                    categoryName = "Ocio",
+                    categoryName = "Suscripciones",
                     dueDay = 21,
                     startDate = twoMonthsAgo.toString(),
                     recurrence = RecurrenceRule(RecurrenceFrequency.MONTHLY),
@@ -92,7 +92,7 @@ object DebugDemoSeed {
                 DraftExpense(
                     name = "Seguro coche",
                     amount = 420.00,
-                    categoryName = "Transporte",
+                    categoryName = "Vehiculo",
                     dueDay = 18,
                     startDate = month.plusMonths(2).withDayOfMonth(18).toString(),
                     recurrence = RecurrenceRule(RecurrenceFrequency.YEARLY, annualMonth = month.plusMonths(2).monthValue),
@@ -101,7 +101,7 @@ object DebugDemoSeed {
                 DraftExpense(
                     name = "IBI",
                     amount = 280.00,
-                    categoryName = "Vivienda",
+                    categoryName = "Casa",
                     dueDay = 10,
                     startDate = month.plusMonths(4).withDayOfMonth(10).toString(),
                     recurrence = RecurrenceRule(RecurrenceFrequency.YEARLY, annualMonth = month.plusMonths(4).monthValue),

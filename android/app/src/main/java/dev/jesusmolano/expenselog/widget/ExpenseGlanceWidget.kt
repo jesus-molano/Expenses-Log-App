@@ -2,6 +2,8 @@ package dev.jesusmolano.expenselog.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -31,6 +33,7 @@ import dev.jesusmolano.expenselog.core.domain.Finance
 import dev.jesusmolano.expenselog.core.domain.Pending
 import dev.jesusmolano.expenselog.core.model.AppLanguage
 import dev.jesusmolano.expenselog.core.util.MoneyMath
+import dev.jesusmolano.expenselog.data.DeviceSettings
 import dev.jesusmolano.expenselog.ui.components.formatMonthTitle
 import dev.jesusmolano.expenselog.ui.components.formatShortDate
 import dev.jesusmolano.expenselog.ui.theme.InstrumentPalette
@@ -38,30 +41,42 @@ import dev.jesusmolano.expenselog.ui.theme.NoctaliaPalettes
 import java.time.LocalDate
 
 /**
- * Widget Glance 1.2.0 sincronizado con la paleta Noctalia activa:
- * muestra «Por pagar · <mes>», total pendiente (con atrasos) y próximo cobro.
+ * Widget Glance 1.2.0 reactivo (M5): recolecta el store y las preferencias dentro de `provideContent`
+ * y distingue próximos cobros frente a atrasados (L3).
  */
 class ExpenseGlanceWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
+    override suspend fun provideGlance(
+        context: Context,
+        id: GlanceId,
+    ) {
         val container = ExpenseAppContainer.get(context)
-        val store = container.expenseRepository.store.value
-        val device = container.devicePrefs.current()
-        val palette = NoctaliaPalettes.of(device.theme)
-        val today = LocalDate.now().toString()
-        val cycle = BudgetCycles.resolve(store.finance)
-        val activeMonthId = BudgetMonth.resolveActiveMonth(today, store.finance.monthClosures, cycle)
-        val range = BudgetCycles.periodRange(activeMonthId, cycle)
-        val monthOccs = Finance.occurrencesDueBetween(store, range.start, range.end, AppLanguage.ES)
-        val carryOver = BudgetMonth.selectCarryOverOccurrences(store, today, AppLanguage.ES, activeMonthId, cycle, allOpenMonths = true)
-        val summary = Pending.monthPendingSummary(carryOver + monthOccs, activeMonthId, range, includeCarryOver = true)
-        val next = summary.items.minByOrNull { it.dueDate }
+        val initialDevice = container.devicePrefs.current()
 
         provideContent {
+            val store by container.expenseRepository.store.collectAsState()
+            val device by container.devicePrefs.settingsFlow.collectAsState(initial = initialDevice)
+            val palette = NoctaliaPalettes.of(device.theme)
+            val today = LocalDate.now().toString()
+            val cycle = BudgetCycles.resolve(store.finance)
+            val activeMonthId = BudgetMonth.resolveActiveMonth(today, store.finance.monthClosures, cycle)
+            val range = BudgetCycles.periodRange(activeMonthId, cycle)
+            val monthOccs = Finance.occurrencesDueBetween(store, range.start, range.end, AppLanguage.ES)
+            val carryOver =
+                BudgetMonth.selectCarryOverOccurrences(store, today, AppLanguage.ES, activeMonthId, cycle, allOpenMonths = true)
+            val summary = Pending.monthPendingSummary(carryOver + monthOccs, activeMonthId, range, includeCarryOver = true)
+            val upcoming = summary.items.filter { it.dueDate >= today }.minByOrNull { it.dueDate }
+            val overdue = summary.items.filter { it.dueDate < today }.minByOrNull { it.dueDate }
+            val nextLine =
+                when {
+                    upcoming != null -> "${upcoming.template.name} · ${formatShortDate(upcoming.dueDate)}"
+                    overdue != null -> "Atrasado: ${overdue.template.name} (${formatShortDate(overdue.dueDate)})"
+                    else -> "Todo al día"
+                }
             WidgetContent(
                 palette = palette,
                 monthLabel = formatMonthTitle(activeMonthId),
                 remaining = MoneyMath.formatEur(summary.total),
-                nextLine = next?.let { "${it.template.name} · ${formatShortDate(it.dueDate)}" } ?: "Todo al día",
+                nextLine = nextLine,
             )
         }
     }
@@ -74,7 +89,8 @@ class ExpenseGlanceWidget : GlanceAppWidget() {
         nextLine: String,
     ) {
         Column(
-            modifier = GlanceModifier
+            modifier =
+            GlanceModifier
                 .fillMaxSize()
                 .background(ColorProvider(day = palette.surface, night = palette.surface))
                 .padding(14.dp)
@@ -83,7 +99,8 @@ class ExpenseGlanceWidget : GlanceAppWidget() {
         ) {
             Text(
                 text = "Por pagar · $monthLabel",
-                style = TextStyle(
+                style =
+                TextStyle(
                     color = ColorProvider(day = palette.textMuted, night = palette.textMuted),
                     fontSize = 11.sp,
                 ),
@@ -92,7 +109,8 @@ class ExpenseGlanceWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.height(4.dp))
             Text(
                 text = remaining,
-                style = TextStyle(
+                style =
+                TextStyle(
                     color = ColorProvider(day = palette.textPrimary, night = palette.textPrimary),
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Medium,
@@ -102,7 +120,8 @@ class ExpenseGlanceWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.height(6.dp))
             Text(
                 text = nextLine,
-                style = TextStyle(
+                style =
+                TextStyle(
                     color = ColorProvider(day = palette.accentText, night = palette.accentText),
                     fontSize = 12.sp,
                 ),

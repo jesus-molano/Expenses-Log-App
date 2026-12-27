@@ -24,7 +24,12 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
             try {
                 ReminderAlarmScheduler.scheduleDailyReconcile(context)
                 val prefs = container.devicePrefs.current()
-                ReminderAlarmScheduler.reconcile(context, container.expenseRepository.store.value, prefs.deliveredReminders)
+                ReminderAlarmScheduler.reconcile(
+                    context,
+                    container.expenseRepository.store.value,
+                    prefs.deliveredReminders,
+                    container.devicePrefs,
+                )
             } finally {
                 pending.finish()
             }

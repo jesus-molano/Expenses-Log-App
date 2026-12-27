@@ -13,6 +13,7 @@ import dev.jesusmolano.expenselog.core.store.StoreCodec
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -76,6 +77,7 @@ class SyncEngineTest {
 
         var loadCalls = 0
         var saveCalls = 0
+        val expectedRevisionsSent = mutableListOf<Long?>()
         val engine =
             MockEngine { request ->
                 val path = request.url.encodedPath
@@ -93,6 +95,10 @@ class SyncEngineTest {
 
                     path.endsWith("/rest/v1/rpc/save_app_store") -> {
                         saveCalls++
+                        val bodyText = String(request.body.toByteArray(), Charsets.UTF_8)
+                        val bodyJson = StoreCodec.decodeJsonObject(bodyText)
+                        val sentRev = bodyJson["p_expected_revision"]?.jsonPrimitive?.content?.toLongOrNull()
+                        expectedRevisionsSent.add(sentRev)
                         val content =
                             if (saveCalls == 1) {
                                 """{"status":"conflict","revision":3}"""
@@ -127,11 +133,16 @@ class SyncEngineTest {
         val status = sync.syncNow("user-a")
         assertTrue(status is SyncStatus.Synced)
         assertEquals(2, saveCalls)
+        assertEquals(listOf(2L, 3L), expectedRevisionsSent)
         assertEquals(2, loadCalls)
         assertEquals(4L, lastEnvelope?.revision)
         assertFalse(lastEnvelope!!.dirty)
         assertTrue(snapStore.hasRawCloudBackup())
-        assertEquals(3, lastEnvelope!!.store.templates.size)
+        assertEquals(3, lastEnvelope.store.templates.size)
+        val persisted = (localStorage.read(today) as LocalStoreReadResult.Loaded).envelope
+        assertEquals("user-a", persisted.ownerId)
+        assertEquals(4L, persisted.revision)
+        assertFalse(persisted.dirty)
     }
 
     @Test
@@ -304,5 +315,120 @@ class SyncEngineTest {
                 .jsonObject
         assertEquals("bbva", accJson["bankSource"]!!.jsonPrimitive.content)
         assertEquals("4321", accJson["cardLast4"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun editDuringInFlightSyncIsMergedAndKeptDirtyAndWipeIsNotResurrected() = runTest {
+        val storeDir = tempFolder.newFolder("store-h1")
+        val snapDir = tempFolder.newFolder("snaps-h1")
+        val storage = StoreLocalStorage(storeDir)
+        val snaps = LocalSnapshotStore(snapDir)
+        val initial = sampleStore("Inicial", owner = "user-a", amount = 50.0)
+        storage.write(LocalStoreEnvelope(initial, "user-a", dirty = false, revision = 1L))
+
+        var repushScheduled = false
+        val client = object : CloudStoreClient {
+            override suspend fun load(userId: String, today: LocalDate): CloudStoreLoadResult {
+                // Simula una edición concurrente hecha en local mientras la red responde.
+                val concurrent = sampleStore("EditadoDuranteSync", owner = "user-a", amount = 99.0)
+                storage.write(LocalStoreEnvelope(concurrent, "user-a", dirty = true, revision = 1L))
+                return CloudStoreLoadResult(initial, StoreCodec.encodeStore(initial), 1L)
+            }
+
+            override suspend fun save(userId: String, store: ExpenseStore, expectedRevision: Long?): CloudStoreSaveResult = CloudStoreSaveResult.Saved(2L)
+        }
+        var appliedEnvelope: LocalStoreEnvelope? = null
+        val (read, gen) = storage.readWithGeneration(today)
+        assertTrue(read is LocalStoreReadResult.Loaded)
+        val cloud = client.load("user-a", today)
+        appliedEnvelope = storage.applySyncResult(
+            expectedGeneration = gen,
+            synced = LocalStoreEnvelope(cloud.store!!, "user-a", dirty = false, revision = 2L),
+            today = today,
+            onNeedRepush = { repushScheduled = true },
+        )
+        assertTrue("must trigger repush when local changed mid-sync", repushScheduled)
+        assertTrue("merged envelope must remain dirty", appliedEnvelope!!.dirty)
+        assertTrue(
+            "concurrent edit must survive sync",
+            appliedEnvelope.store.templates.any { it.name == "EditadoDuranteSync" },
+        )
+
+        // Borrar datos locales durante sync no debe resucitar el almacén.
+        val (_, wipeGen) = storage.readWithGeneration(today)
+        storage.clear()
+        val afterWipe = storage.applySyncResult(
+            expectedGeneration = wipeGen,
+            synced = LocalStoreEnvelope(initial, "user-a", dirty = false, revision = 3L),
+            today = today,
+        )
+        assertEquals(null, afterWipe)
+        assertEquals(LocalStoreReadResult.Empty, storage.read(today))
+    }
+
+    @Test
+    fun preLoginLocalEditsWithNullOwnerPushOnFirstSync() = runTest {
+        val storeDir = tempFolder.newFolder("store-h2")
+        val snapDir = tempFolder.newFolder("snaps-h2")
+        val storage = StoreLocalStorage(storeDir)
+        val snaps = LocalSnapshotStore(snapDir)
+        val offlineEdit = sampleStore("CreadoSinSesion", owner = "demo", amount = 30.0)
+        // Simula dirty=false de un estado previo o edición sin userId.
+        storage.write(LocalStoreEnvelope(offlineEdit, ownerId = null, dirty = false, revision = null))
+
+        var saveCalls = 0
+        val cloudStore = sampleStore("EnLaNube", owner = "user-a", amount = 45.0)
+        val client = object : CloudStoreClient {
+            override suspend fun load(userId: String, today: LocalDate): CloudStoreLoadResult = CloudStoreLoadResult(cloudStore, StoreCodec.encodeStore(cloudStore), 1L)
+
+            override suspend fun save(userId: String, store: ExpenseStore, expectedRevision: Long?): CloudStoreSaveResult {
+                saveCalls++
+                assertTrue(store.templates.any { it.name == "CreadoSinSesion" })
+                assertTrue(store.templates.any { it.name == "EnLaNube" })
+                return CloudStoreSaveResult.Saved(2L)
+            }
+        }
+        val sync = SyncEngine(storage, snaps, client, this, {}, nowInstant = { now }, todayProvider = { today })
+        val status = sync.syncNow("user-a", forcePull = true)
+        assertTrue(status is SyncStatus.Synced)
+        assertEquals("must push when merged differs from cloud even if dirty was false", 1, saveCalls)
+    }
+
+    @Test
+    fun localForeignGuardBlocksCrossAccountOwnerHijackInRepository() = runTest {
+        val storeDir = tempFolder.newFolder("store-h4")
+        val snapDir = tempFolder.newFolder("snaps-h4")
+        val storage = StoreLocalStorage(storeDir)
+        val snaps = LocalSnapshotStore(snapDir)
+        val ownedByA = sampleStore("DeCuentaA", owner = "user-a", amount = 70.0)
+        storage.write(LocalStoreEnvelope(ownedByA, ownerId = "user-a", dirty = false, revision = 5L))
+
+        val client = object : CloudStoreClient {
+            override suspend fun load(userId: String, today: LocalDate): CloudStoreLoadResult = error("must not call cloud for foreign store")
+
+            override suspend fun save(userId: String, store: ExpenseStore, expectedRevision: Long?): CloudStoreSaveResult = error("must not save foreign store to account B")
+        }
+        val sync = SyncEngine(storage, snaps, client, this, {}, nowInstant = { now }, todayProvider = { today })
+        val repo = ExpenseRepository(
+            localStorage = storage,
+            snapshotStore = snaps,
+            syncEngine = sync,
+            currentUserIdProvider = { "user-b" },
+            todayProvider = { today },
+            nowProvider = { now },
+        )
+        repo.addExpense(
+            DraftExpense(
+                name = "NuevoEnB",
+                amount = 15.0,
+                categoryName = "General",
+                dueDay = 12,
+                startDate = "2026-10-01",
+                recurrence = RecurrenceRule(RecurrenceFrequency.MONTHLY),
+            ),
+        )
+        val loaded = (storage.read(today) as LocalStoreReadResult.Loaded).envelope
+        assertEquals("ownerId must stay user-a", "user-a", loaded.ownerId)
+        assertTrue(StoreLocalStorage.localIsForeign(loaded.ownerId, loaded.store, "user-b"))
     }
 }

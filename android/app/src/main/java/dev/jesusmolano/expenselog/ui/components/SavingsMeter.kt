@@ -18,8 +18,8 @@ import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import kotlin.math.abs
 
 /**
- * Pieza firma de Ahorro (`DESIGN.md`): barra segmentada con un segmento por cada apunte del mes
- * frente al objetivo. Las retiradas se trazan vacías en color de error.
+ * Barra segmentada de Ahorro (M15): el relleno verde representa exactamente el ahorro NETO
+ * (`aportaciones - retiradas`) frente al objetivo, y la zona retirada se traza aparte a la derecha.
  */
 @Composable
 fun SavingsMeter(
@@ -29,19 +29,25 @@ fun SavingsMeter(
 ) {
     val palette = LocalInstrumentPalette.current
     val active = entries.filter { it.deletedAt == null }.sortedBy { it.date }
-    val total = MoneyMath.roundCents(active.sumOf { it.amount })
-    val scaleMax = maxOf(target, active.filter { it.amount > 0 }.sumOf { it.amount }, 1.0)
-    val desc = "Medidor de ahorro: ${MoneyMath.formatEur(total)} de objetivo ${MoneyMath.formatEur(target)}"
+    val depositsList = active.filter { it.amount > 0.0 }
+    val depositsTotal = depositsList.sumOf { it.amount }
+    val withdrawalsTotal = active.filter { it.amount < 0.0 }.sumOf { abs(it.amount) }
+    val netTotal = (depositsTotal - withdrawalsTotal).coerceAtLeast(0.0)
+    val scaleMax = maxOf(target, depositsTotal, 1.0)
+    val desc = "Medidor de ahorro: ${MoneyMath.formatEur(MoneyMath.roundCents(depositsTotal - withdrawalsTotal))} de objetivo ${MoneyMath.formatEur(target)}"
 
     Canvas(
-        modifier = modifier
+        modifier =
+        modifier
             .fillMaxWidth()
             .height(22.dp)
             .semantics { contentDescription = desc },
     ) {
         val trackRadius = CornerRadius(palette.radiusSmall.toPx(), palette.radiusSmall.toPx())
-        val gap = 3.dp.toPx()
+        val pad = 2.dp.toPx()
+        val gap = 2.dp.toPx()
         val height = size.height
+        val usableW = (size.width - pad * 2).coerceAtLeast(1f)
 
         drawRoundRect(
             color = palette.surfaceVariant,
@@ -57,38 +63,45 @@ fun SavingsMeter(
             style = Stroke(width = 1.dp.toPx()),
         )
 
-        var cursorX = 2.dp.toPx()
-        val usableW = (size.width - 4.dp.toPx()).coerceAtLeast(1f)
-        for (entry in active) {
-            val fraction = (abs(entry.amount) / scaleMax).toFloat().coerceIn(0f, 1f)
-            val segW = (usableW * fraction - gap).coerceAtLeast(4.dp.toPx())
-            if (entry.amount >= 0) {
-                val clampedW = segW.coerceAtMost((size.width - cursorX - 2.dp.toPx()).coerceAtLeast(0f))
-                if (clampedW > 0f) {
+        // Segmentos de aportación escalados para que el total verde sea exactamente `netTotal / scaleMax`.
+        val netWidth = ((netTotal / scaleMax).toFloat().coerceIn(0f, 1f) * usableW)
+        var cursorX = pad
+        if (depositsTotal > 0.0 && netWidth > 0f) {
+            depositsList.forEach { entry ->
+                val share = (entry.amount / depositsTotal).toFloat()
+                val segW = (netWidth * share - gap).coerceAtLeast(2.dp.toPx())
+                    .coerceAtMost((pad + netWidth - cursorX).coerceAtLeast(0f))
+                if (segW > 0f) {
                     drawRoundRect(
                         color = palette.statusPaid,
-                        topLeft = Offset(cursorX, 2.dp.toPx()),
-                        size = Size(clampedW, height - 4.dp.toPx()),
+                        topLeft = Offset(cursorX, pad),
+                        size = Size(segW, height - pad * 2),
                         cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
                     )
-                    cursorX += clampedW + gap
+                    cursorX += segW + gap
                 }
-            } else {
-                // Retirada: marca hueca en el borde derecho de lo acumulado.
-                val startX = (cursorX - segW).coerceAtLeast(2.dp.toPx())
+            }
+        }
+
+        // Zona retirada dibujada hueca inmediatamente después del neto.
+        if (withdrawalsTotal > 0.0 && depositsTotal > 0.0) {
+            val withdrawnStart = pad + netWidth
+            val grossWidth = ((depositsTotal / scaleMax).toFloat().coerceIn(0f, 1f) * usableW)
+            val withdrawnWidth = (grossWidth - netWidth - gap).coerceAtLeast(3.dp.toPx())
+                .coerceAtMost((size.width - withdrawnStart - pad).coerceAtLeast(0f))
+            if (withdrawnWidth > 0f) {
                 drawRoundRect(
                     color = palette.statusError,
-                    topLeft = Offset(startX, 3.dp.toPx()),
-                    size = Size(segW.coerceAtMost(usableW), height - 6.dp.toPx()),
+                    topLeft = Offset(withdrawnStart + 1.dp.toPx(), pad + 1.dp.toPx()),
+                    size = Size(withdrawnWidth, height - pad * 2 - 2.dp.toPx()),
                     cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
-                    style = Stroke(width = 1.5.dp.toPx()),
+                    style = Stroke(width = 1.3.dp.toPx()),
                 )
             }
         }
 
-        // Marca del objetivo si existe.
         if (target > 0.0) {
-            val targetX = ((target / scaleMax).toFloat().coerceIn(0f, 1f) * usableW) + 2.dp.toPx()
+            val targetX = ((target / scaleMax).toFloat().coerceIn(0f, 1f) * usableW) + pad
             drawLine(
                 color = palette.textPrimary,
                 start = Offset(targetX, 0f),

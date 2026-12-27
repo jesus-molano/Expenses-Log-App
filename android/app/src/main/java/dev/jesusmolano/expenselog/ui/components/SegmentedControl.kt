@@ -70,14 +70,15 @@ fun <T> SegmentedControl(
                 animationSpec = if (animationsOn) InstrumentMotion.move() else InstrumentMotion.fast(),
                 label = "segmentIndicator",
             )
-            Box(
+            Surface(
                 modifier = Modifier
                     .offset(x = if (animationsOn) animatedOffset else targetOffset)
                     .width(segmentWidth)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(palette.radiusSmall))
-                    .background(palette.surface),
-            )
+                    .fillMaxHeight(),
+                shape = RoundedCornerShape(palette.radiusSmall),
+                color = if (palette.isLight) palette.surface else palette.surfaceHover,
+                border = BorderStroke(1.dp, palette.borderControl),
+            ) {}
             Row(modifier = Modifier.fillMaxSize()) {
                 options.forEach { (value, label) ->
                     val isSelected = value == selected

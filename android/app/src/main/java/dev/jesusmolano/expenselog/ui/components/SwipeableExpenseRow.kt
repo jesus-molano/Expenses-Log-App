@@ -92,8 +92,9 @@ fun SwipeableExpenseRow(
         )
     }
 
-    LaunchedEffect(dragState.currentValue) {
-        if (dragState.currentValue == RowDragAnchor.ARMED) {
+    // M9: dispara solo cuando el gesto se asienta al soltar (`settledValue`), permitiendo rectificar.
+    LaunchedEffect(dragState.settledValue) {
+        if (dragState.settledValue == RowDragAnchor.ARMED) {
             InstrumentHaptics.done(view)
             onTogglePaid()
             dragState.snapTo(RowDragAnchor.SETTLED)

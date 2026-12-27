@@ -434,4 +434,21 @@ class Phase2LogicTest {
         assertEquals(200.0, merged.finance.monthlySavingsContributions["2026-10"]!!.amount, 0.001)
         assertEquals("2026-10-06T10:00:00.000Z", merged.finance.monthlySavingsContributions["2026-10"]!!.updatedAt)
     }
+
+    @Test
+    fun undoDeletedSeriesAllocatesFreshIdSoCloudTombstoneNeverReDeletesIt() {
+        val base = baseStore()
+        val snap = ExpenseCommands.captureUndoSnapshot(base, templateId = "exp-rent")
+        val deleted = ExpenseCommands.deleteExpense(base, "exp-rent")
+        // Simula que la lápida ya subió a Supabase antes de pulsar Deshacer.
+        val cloudWithTombstone = deleted
+        val undone = ExpenseCommands.applyUndoSnapshot(deleted, snap, Instant.parse("2026-10-15T10:00:04.000Z"))
+        val restoredTpl = undone.templates.firstOrNull { it.name == "Alquiler" }
+        assertNotNull("Alquiler must survive undo", restoredTpl)
+        assertTrue("new ID must avoid cloud tombstone", restoredTpl!!.id != "exp-rent")
+        assertTrue("old ID remains tombstoned", "exp-rent" in undone.deleted.templates)
+
+        val merged = StoreMerge.merge(undone, cloudWithTombstone, LocalDate.parse("2026-10-15"))
+        assertTrue("undone series must survive sync merge", merged.templates.any { it.id == restoredTpl.id })
+    }
 }

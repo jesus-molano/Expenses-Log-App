@@ -118,7 +118,7 @@ class SupabaseCloudStoreClient(
         val params =
             buildJsonObject {
                 put("p_store", StoreCodec.toJsonObject(owned))
-                expectedRevision?.let { put("p_expected_revision", it) } ?: put("p_expected_revision", JsonNull)
+                if (expectedRevision != null) put("p_expected_revision", expectedRevision) else put("p_expected_revision", JsonNull)
             }
         val response = supabase.postgrest.rpc("save_app_store", params)
         return parseSaveRpcResponse(response.data)
@@ -156,7 +156,7 @@ class PostgrestHttpCloudStoreClient(
         val body =
             buildJsonObject {
                 put("p_store", StoreCodec.toJsonObject(owned))
-                expectedRevision?.let { put("p_expected_revision", it) } ?: put("p_expected_revision", JsonNull)
+                if (expectedRevision != null) put("p_expected_revision", expectedRevision) else put("p_expected_revision", JsonNull)
             }
         val response =
             httpClient.post("$baseUrl/rest/v1/rpc/save_app_store") {

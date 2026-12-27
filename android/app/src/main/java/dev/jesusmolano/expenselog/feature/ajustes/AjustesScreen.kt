@@ -60,6 +60,7 @@ import dev.jesusmolano.expenselog.ui.components.InstrumentSheet
 import dev.jesusmolano.expenselog.ui.components.MoneyField
 import dev.jesusmolano.expenselog.ui.components.SegmentedControl
 import dev.jesusmolano.expenselog.ui.components.SheetTitle
+import dev.jesusmolano.expenselog.ui.components.formatMonthTitle
 import dev.jesusmolano.expenselog.ui.theme.InstrumentHaptics
 import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 import dev.jesusmolano.expenselog.ui.theme.MonoCaptionStyle
@@ -95,6 +96,7 @@ fun AjustesSheet(
     onLoadDebugDemo: () -> Unit,
     onSignInGoogle: () -> Unit,
     onSyncNow: () -> Unit,
+    onResolveForeignAccount: () -> Unit,
     onSignOut: (wipeLocal: Boolean) -> Unit,
     onWipeLocal: () -> Unit,
 ) {
@@ -108,6 +110,7 @@ fun AjustesSheet(
 
     var showSalaryDialog by remember { mutableStateOf(false) }
     var showTargetDialog by remember { mutableStateOf(false) }
+    var pendingRestoreSnapshot by remember { mutableStateOf<SnapshotMeta?>(null) }
     var confirmWipe by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
 
@@ -338,7 +341,7 @@ fun AjustesSheet(
                                     Text("${snap.reason.wire} · ${snap.createdAt.take(10)}", style = MonoCaptionStyle, color = palette.textPrimary)
                                     Text("${snap.summary.expenses} gastos · ${snap.summary.payments} pagos", style = MonoCaptionStyle, color = palette.textMuted)
                                 }
-                                TextButton(onClick = { onRestoreSnapshot(snap.id) }) {
+                                TextButton(onClick = { pendingRestoreSnapshot = snap }) {
                                     Text("Restaurar", color = palette.accentText)
                                 }
                             }
@@ -385,6 +388,17 @@ fun AjustesSheet(
                             is SyncStatus.Error -> "Error: ${syncStatus.message}"
                         }
                         Text(syncLabel, style = MonoCaptionStyle, color = palette.textMuted)
+
+                        if (syncStatus is SyncStatus.ForeignAccount) {
+                            OutlinedButton(
+                                onClick = onResolveForeignAccount,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(palette.radiusBase),
+                                border = BorderStroke(1.dp, palette.statusWarning),
+                            ) {
+                                Text("Usar datos de la nube (limpiar móvil)", color = palette.statusWarning)
+                            }
+                        }
 
                         when (authState) {
                             is AuthState.SignedIn -> {
@@ -441,6 +455,7 @@ fun AjustesSheet(
             title = { Text("Sueldo mensual", color = palette.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Se aplica desde ${formatMonthTitle(viewMonthId)}", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
                     MoneyField(value = amountText, onValueChange = { amountText = it }, label = "Importe neto")
                     OutlinedTextField(
                         value = dayText,
@@ -474,7 +489,10 @@ fun AjustesSheet(
             containerColor = palette.surfaceVariant,
             title = { Text("Objetivo mensual de ahorro", color = palette.textPrimary) },
             text = {
-                MoneyField(value = amountText, onValueChange = { amountText = it }, label = "Objetivo")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Se aplica desde ${formatMonthTitle(viewMonthId)}", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                    MoneyField(value = amountText, onValueChange = { amountText = it }, label = "Objetivo")
+                }
             },
             confirmButton = {
                 TextButton(
@@ -487,6 +505,31 @@ fun AjustesSheet(
             },
             dismissButton = {
                 TextButton(onClick = { showTargetDialog = false }) { Text("Cancelar", color = palette.textMuted) }
+            },
+        )
+    }
+
+    pendingRestoreSnapshot?.let { snap ->
+        AlertDialog(
+            onDismissRequest = { pendingRestoreSnapshot = null },
+            containerColor = palette.surfaceVariant,
+            title = { Text("¿Restaurar instantánea?", color = palette.textPrimary) },
+            text = {
+                Text(
+                    "Se reemplazarán los datos actuales con la copia del ${snap.createdAt.take(10)} (${snap.summary.expenses} gastos, ${snap.summary.payments} pagos). Antes se guardará una instantánea de seguridad.",
+                    color = palette.textSecondary,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRestoreSnapshot(snap.id)
+                        pendingRestoreSnapshot = null
+                    },
+                ) { Text("Restaurar", color = palette.statusWarning) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestoreSnapshot = null }) { Text("Cancelar", color = palette.textPrimary) }
             },
         )
     }

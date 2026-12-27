@@ -56,6 +56,10 @@ data class AddExpenseDraftState(
     val categoryName: String = "General",
     val frequency: dev.jesusmolano.expenselog.core.model.RecurrenceFrequency =
         dev.jesusmolano.expenselog.core.model.RecurrenceFrequency.MONTHLY,
+    val annualMonth: Int? = null,
+    val interval: Int? = null,
+    val unit: dev.jesusmolano.expenselog.core.model.CustomRecurrenceUnit? = null,
+    val rrule: String? = null,
     val description: String = "",
     val reminderEnabled: Boolean = false,
     val reminderDaysBefore: Int = 3,
@@ -581,11 +585,20 @@ class ExpenseRepository(
         val today = todayProvider()
         val normalized = StoreNormalization.normalize(nextStore, today, migrateSavingsToEntries = true)
         val userId = currentUserIdProvider()
-        val owned = if (!userId.isNullOrBlank()) StoreNormalization.assignOwner(normalized, userId) else normalized
-        if (!userId.isNullOrBlank()) {
+        val isForeign =
+            !userId.isNullOrBlank() &&
+                StoreLocalStorage.localIsForeign(currentOwnerId, storeFlow.value, userId)
+        val owned =
+            if (!userId.isNullOrBlank() && !isForeign) {
+                StoreNormalization.assignOwner(normalized, userId)
+            } else {
+                normalized
+            }
+        if (!userId.isNullOrBlank() && !isForeign) {
             currentOwnerId = userId
-            currentDirty = true
         }
+        // Siempre marca dirty (H2): cambios antes del login o desde notificaciones se subirán al sincronizar.
+        currentDirty = true
         storeFlow.value = owned
         localStorage.write(
             LocalStoreEnvelope(
@@ -597,7 +610,7 @@ class ExpenseRepository(
         )
         snapshotStore.saveIfNeeded(owned, SnapshotReason.DAILY, nowProvider(), today)
         onDataChanged(owned)
-        if (!userId.isNullOrBlank()) {
+        if (!userId.isNullOrBlank() && !isForeign) {
             syncEngine.schedulePush(userId)
         }
     }

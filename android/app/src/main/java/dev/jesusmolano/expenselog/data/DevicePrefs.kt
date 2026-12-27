@@ -17,7 +17,7 @@ enum class HapticLevel(
     val id: String,
     val label: String,
 ) {
-    OFF("off", "Desactivada"),
+    OFF("off", "No"),
     SOFT("soft", "Suave"),
     NORMAL("normal", "Normal"),
     STRONG("strong", "Firme"),
@@ -63,6 +63,7 @@ data class DeviceSettings(
     val dismissedCloseMonth: String? = null,
     val dismissedSalaryPrompt: String? = null,
     val deliveredReminders: Set<String> = emptySet(),
+    val scheduledReminderIds: Set<String> = emptySet(),
     val rawCloudBackedUp: Boolean = false,
 )
 
@@ -81,6 +82,7 @@ class DevicePrefs(
     private val dismissedCloseKey = stringPreferencesKey("dismissed_close_month")
     private val dismissedSalaryKey = stringPreferencesKey("dismissed_salary_prompt")
     private val deliveredRemindersKey = stringSetPreferencesKey("delivered_reminders")
+    private val scheduledReminderIdsKey = stringSetPreferencesKey("scheduled_reminder_ids")
     private val rawCloudBackedUpKey = booleanPreferencesKey("raw_cloud_backed_up")
 
     val settingsFlow: Flow<DeviceSettings> =
@@ -92,6 +94,7 @@ class DevicePrefs(
                 dismissedCloseMonth = prefs[dismissedCloseKey],
                 dismissedSalaryPrompt = prefs[dismissedSalaryKey],
                 deliveredReminders = prefs[deliveredRemindersKey] ?: emptySet(),
+                scheduledReminderIds = prefs[scheduledReminderIdsKey] ?: emptySet(),
                 rawCloudBackedUp = prefs[rawCloudBackedUpKey] ?: false,
             )
         }
@@ -123,6 +126,12 @@ class DevicePrefs(
             val updated = (prefs[deliveredRemindersKey] ?: emptySet()) + key
             // Limita el tamaño histórico conservando las claves más recientes.
             prefs[deliveredRemindersKey] = updated.toList().takeLast(250).toSet()
+        }
+    }
+
+    suspend fun setScheduledReminderIds(ids: Set<Int>) {
+        context.devicePrefsDataStore.edit { prefs ->
+            prefs[scheduledReminderIdsKey] = ids.map { it.toString() }.toSet()
         }
     }
 

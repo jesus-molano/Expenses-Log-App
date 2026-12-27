@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -91,6 +92,7 @@ fun InstrumentSheet(
             }
         },
     ) {
+        val undo = LocalUndo.current
         FollowingBackHandler(back, layer = { SheetLayer }) {
             val step = onBack
             if (step != null) {
@@ -100,14 +102,30 @@ fun InstrumentSheet(
                 scope.launch { state.hide() }.invokeOnCompletion { currentOnDismiss() }
             }
         }
-        header?.invoke(this)
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = false)
-                .sheetScrollBarrier(policy),
-            content = content,
-        )
+                .navigationBarsPadding(),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                header?.invoke(this)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .sheetScrollBarrier(policy),
+                    content = content,
+                )
+            }
+            // M8: muestra UndoBar dentro de la ventana de la hoja para que nunca quede oculto detrás.
+            UndoBar(
+                state = undo,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp),
+            )
+        }
     }
 }
 

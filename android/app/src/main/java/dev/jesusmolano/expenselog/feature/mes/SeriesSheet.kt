@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.jesusmolano.expenselog.core.commands.SeriesAmountScope
+import dev.jesusmolano.expenselog.core.domain.Recurrence
 import dev.jesusmolano.expenselog.core.model.ExpenseCategory
 import dev.jesusmolano.expenselog.core.model.ExpenseReminderSettings
 import dev.jesusmolano.expenselog.core.model.ExpenseTemplate
@@ -54,6 +55,7 @@ import dev.jesusmolano.expenselog.ui.theme.LocalInstrumentPalette
 fun SeriesSheet(
     template: ExpenseTemplate,
     categories: List<ExpenseCategory>,
+    globalReminderDefault: Boolean,
     today: String,
     onDismiss: () -> Unit,
     onSave: (
@@ -73,14 +75,17 @@ fun SeriesSheet(
     var dueDayText by remember(template.id) { mutableStateOf(template.dueDay.toString()) }
     var frequency by remember(template.id) { mutableStateOf(template.recurrence.frequency) }
     var categoryId by remember(template.id) { mutableStateOf(template.categoryId) }
-    var reminderEnabled by remember(template.id) { mutableStateOf(template.reminder?.enabled == true) }
+    var reminderEnabled by remember(template.id, globalReminderDefault) {
+        mutableStateOf(template.reminder?.enabled ?: globalReminderDefault)
+    }
     var reminderDaysText by remember(template.id) { mutableStateOf((template.reminder?.daysBeforeCharge ?: 3).toString()) }
     var notes by remember(template.id) { mutableStateOf(template.notes.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     val parsedAmount = MoneyMath.parseMoneyInput(amountText)
     val amountChanged = parsedAmount != null && parsedAmount > 0.0 && parsedAmount != template.amount
-    val isPaused = !template.pauses.isNullOrEmpty()
+    // M10: solo considera pausa activa si cubre `today` (no pausas ya terminadas).
+    val isPaused = remember(template.pauses, today) { Recurrence.isPausedOn(template.pauses, today) }
     val hasEndDate = !template.endDate.isNullOrBlank()
 
     InstrumentSheet(
@@ -246,7 +251,8 @@ fun SeriesSheet(
                             dueDay = safeDay,
                             categoryId = categoryId,
                             recurrence = prev.recurrence.copy(frequency = frequency),
-                            reminder = if (reminderEnabled) ExpenseReminderSettings(true, remDays) else null,
+                            // M11: guarda siempre el ajuste explícito para que desactivar una serie anule el global.
+                            reminder = ExpenseReminderSettings(enabled = reminderEnabled, daysBeforeCharge = remDays),
                             notes = notes.trim().takeIf { it.isNotEmpty() },
                         )
                     }

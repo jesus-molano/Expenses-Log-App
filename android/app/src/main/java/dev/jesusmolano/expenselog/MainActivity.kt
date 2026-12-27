@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -26,14 +27,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.jesusmolano.expenselog.ai.GeminiNanoCapture
 import dev.jesusmolano.expenselog.core.domain.BudgetCycles
 import dev.jesusmolano.expenselog.core.domain.BudgetMonth
@@ -84,13 +89,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         container = ExpenseAppContainer.get(this)
-        container.onDataChangedHook = { store ->
-            container.scope.launch {
-                val prefs = container.devicePrefs.current()
-                ReminderAlarmScheduler.reconcile(applicationContext, store, prefs.deliveredReminders)
-                ExpenseGlanceWidget.refreshAll(applicationContext)
-            }
-        }
         ReminderAlarmScheduler.ensureChannels(this)
         ReminderAlarmScheduler.scheduleDailyReconcile(this)
         container.authRepository.handleAuthCallback(intent)
@@ -141,16 +139,30 @@ private fun ExpenseLogApp(
 
     val scope = rememberCoroutineScope()
     val undoState = rememberUndoState()
-    val today = remember { LocalDate.now().toString() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // M3: refresca `today` al volver de segundo plano si ha pasado medianoche.
+    var today by remember { mutableStateOf(LocalDate.now().toString()) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                today = LocalDate.now().toString()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
-    var activeTab by remember { mutableStateOf(AppTab.MES) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showAddExpense by remember { mutableStateOf(false) }
-    var selectedOccurrence by remember { mutableStateOf<ExpenseOccurrence?>(null) }
-    var selectedSeries by remember { mutableStateOf<ExpenseTemplate?>(null) }
-    var showBalanceSheet by remember { mutableStateOf(false) }
-    var showCloseSheet by remember { mutableStateOf(false) }
-    var editingSavings by remember { mutableStateOf<Pair<Boolean, SavingsEntry?>>(false to null) }
+    // M4: preserva pestaña y hojas abiertas ante rotación o recreación de Activity.
+    var activeTabName by rememberSaveable { mutableStateOf(AppTab.MES.name) }
+    val activeTab = remember(activeTabName) { AppTab.entries.firstOrNull { it.name == activeTabName } ?: AppTab.MES }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showAddExpense by rememberSaveable { mutableStateOf(false) }
+    var selectedOccurrenceKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedSeriesId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showBalanceSheet by rememberSaveable { mutableStateOf(false) }
+    var showCloseSheet by rememberSaveable { mutableStateOf(false) }
+    var showSavingsSheet by rememberSaveable { mutableStateOf(false) }
+    var editingSavingsId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingImportPreview by remember { mutableStateOf<BackupImportPreview?>(null) }
     var snapshotRefreshTick by remember { mutableStateOf(0) }
 
@@ -255,11 +267,12 @@ private fun ExpenseLogApp(
                 compactHeaderVisible = compactVisible,
                 compactHeaderValue = compactValue,
                 undoState = undoState,
-                onSelectTab = { activeTab = it },
+                onSelectTab = { activeTabName = it.name },
                 onOpenSettings = { showSettings = true },
                 onFabClick = {
                     if (activeTab == AppTab.AHORRO) {
-                        editingSavings = true to null
+                        editingSavingsId = null
+                        showSavingsSheet = true
                     } else {
                         showAddExpense = true
                     }
@@ -274,7 +287,7 @@ private fun ExpenseLogApp(
                         dismissedCloseMonth = deviceSettings.dismissedCloseMonth,
                         dismissedSalaryPrompt = deviceSettings.dismissedSalaryPrompt,
                         onStepMonth = { container.expenseRepository.stepViewMonth(it) },
-                        onOpenOccurrence = { selectedOccurrence = it },
+                        onOpenOccurrence = { selectedOccurrenceKey = "${it.template.id}|${it.occurrenceDate}" },
                         onTogglePaid = { occ -> undoState.show(container.expenseRepository.togglePaid(occ)) },
                         onRestoreSkipped = { occ -> undoState.show(container.expenseRepository.restoreOccurrence(occ)) },
                         onOpenBalanceSheet = { showBalanceSheet = true },
@@ -293,8 +306,14 @@ private fun ExpenseLogApp(
                         today = today,
                         listState = ahorroListState,
                         onStepMonth = { container.expenseRepository.stepViewMonth(it) },
-                        onOpenAddEntry = { editingSavings = true to null },
-                        onEditEntry = { entry -> editingSavings = true to entry },
+                        onOpenAddEntry = {
+                            editingSavingsId = null
+                            showSavingsSheet = true
+                        },
+                        onEditEntry = { entry ->
+                            editingSavingsId = entry.id
+                            showSavingsSheet = true
+                        },
                         onRecordPrimaryBalance = { date, amt -> container.expenseRepository.recordPrimaryBalance(date, amt) },
                         onRecordAccountBalance = { accId, date, amt ->
                             container.expenseRepository.recordAccountBalance(accId, date, amt)
@@ -307,24 +326,38 @@ private fun ExpenseLogApp(
                         viewMonthId = viewMonthId,
                         today = today,
                         listState = previsionListState,
-                        onOpenSeries = { selectedSeries = it },
+                        onOpenSeries = { selectedSeriesId = it.id },
                     )
                 }
             }
 
-            // Hoja unificada de cobro.
+            // Resuelve la ocurrencia viva desde el store actual (evita referencias obsoletas al rotar).
+            val selectedOccurrence = remember(selectedOccurrenceKey, mesCarry, mesOccs, store) {
+                val key = selectedOccurrenceKey ?: return@remember null
+                val parts = key.split("|")
+                if (parts.size != 2) return@remember null
+                val tplId = parts[0]
+                val occDate = parts[1]
+                (mesCarry + mesOccs).firstOrNull { it.template.id == tplId && it.occurrenceDate == occDate }
+                    ?: Finance.generateStoreOccurrences(store, occDate, occDate, AppLanguage.ES)
+                        .firstOrNull { it.template.id == tplId && it.occurrenceDate == occDate }
+            }
+
             selectedOccurrence?.let { occ ->
                 OccurrenceSheet(
                     occurrence = occ,
                     store = store,
                     today = today,
-                    onDismiss = { selectedOccurrence = null },
+                    onDismiss = { selectedOccurrenceKey = null },
                     onTogglePaid = { undoState.show(container.expenseRepository.togglePaid(occ)) },
                     onSavePaidDetails = { amt, paidAt ->
                         undoState.show(container.expenseRepository.payOccurrence(occ, amt, paidAt))
                     },
                     onEditOccurrence = { patch ->
                         undoState.show(container.expenseRepository.editOccurrence(occ, patch))
+                    },
+                    onMoveOccurrenceSeries = { targetDate ->
+                        undoState.show(container.expenseRepository.moveOccurrenceSeries(occ, targetDate))
                     },
                     onSkipOrRestore = {
                         val ticket = if (occ.status == OccurrenceStatus.SKIPPED) {
@@ -338,18 +371,23 @@ private fun ExpenseLogApp(
                         undoState.show(container.expenseRepository.dismissOccurrenceReminder(occ))
                     },
                     onOpenSeries = { tplId ->
-                        selectedSeries = store.templates.firstOrNull { it.id == tplId }
+                        selectedSeriesId = tplId
                     },
                 )
             }
 
             // Hoja de serie / gasto.
+            val selectedSeries = remember(selectedSeriesId, store.templates) {
+                selectedSeriesId?.let { id -> store.templates.firstOrNull { it.id == id } }
+            }
             selectedSeries?.let { tpl ->
+                val globalDefaultReminder = store.preferences.reminders?.defaultEnabled ?: false
                 SeriesSheet(
                     template = tpl,
                     categories = store.categories,
+                    globalReminderDefault = globalDefaultReminder,
                     today = today,
-                    onDismiss = { selectedSeries = null },
+                    onDismiss = { selectedSeriesId = null },
                     onSave = { scopeChoice, nextAmount, transform ->
                         undoState.show(container.expenseRepository.updateTemplate(tpl.id, scopeChoice, nextAmount, transform))
                     },
@@ -418,21 +456,25 @@ private fun ExpenseLogApp(
                     onPayLeftover = { occ -> undoState.show(container.expenseRepository.togglePaid(occ)) },
                     onSkipLeftover = { occ -> undoState.show(container.expenseRepository.skipOccurrence(occ)) },
                     onLogSavings = {
-                        activeTab = AppTab.AHORRO
-                        editingSavings = true to null
+                        activeTabName = AppTab.AHORRO.name
+                        editingSavingsId = null
+                        showSavingsSheet = true
                     },
                     onCloseMonth = { undoState.show(container.expenseRepository.closeMonth(viewMonthId)) },
                 )
             }
 
             // Hoja de apunte de ahorro (aportación / retirada).
-            if (editingSavings.first) {
-                val existing = editingSavings.second
+            if (showSavingsSheet) {
+                val existing = editingSavingsId?.let { id -> store.finance.savingsEntries[id] }
                 val defaultDate = BudgetMonth.defaultDateInMonth(viewMonthId, today, cycle)
                 SavingsEntrySheet(
                     existing = existing,
                     defaultDate = defaultDate,
-                    onDismiss = { editingSavings = false to null },
+                    onDismiss = {
+                        showSavingsSheet = false
+                        editingSavingsId = null
+                    },
                     onSave = { date, signed, note ->
                         val ticket = if (existing == null) {
                             container.expenseRepository.addSavingsEntry(viewMonthId, date, signed, note)
@@ -447,23 +489,23 @@ private fun ExpenseLogApp(
                 )
             }
 
-            // Hoja de Ajustes agrupados.
+            // Hoja de Ajustes agrupados (M13: sueldo y objetivo se aplican siempre al mes activo).
             if (showSettings) {
                 val snapshots = remember(snapshotRefreshTick, store) { container.expenseRepository.listSnapshots() }
                 AjustesSheet(
                     store = store,
-                    viewMonthId = viewMonthId,
+                    viewMonthId = activeMonthId,
                     deviceSettings = deviceSettings,
                     authState = authState,
                     syncStatus = syncStatus,
                     snapshots = snapshots,
                     onDismiss = { showSettings = false },
                     onUpdateSalary = { amt, day ->
-                        container.expenseRepository.updateMonthlySalary(viewMonthId, amt, day)
+                        container.expenseRepository.updateMonthlySalary(activeMonthId, amt, day)
                         undoState.inform("Sueldo actualizado")
                     },
                     onUpdateSavingsTarget = { target ->
-                        container.expenseRepository.updateSavingsTarget(viewMonthId, target)
+                        container.expenseRepository.updateSavingsTarget(activeMonthId, target)
                         undoState.inform("Objetivo guardado")
                     },
                     onUpdateCycle = { anchor -> container.expenseRepository.updateBudgetCycle(anchor) },
@@ -509,6 +551,13 @@ private fun ExpenseLogApp(
                     onSyncNow = {
                         container.authRepository.currentUserId?.let { uid ->
                             scope.launch { container.syncEngine.syncNow(uid, forcePull = true) }
+                        }
+                    },
+                    onResolveForeignAccount = {
+                        container.authRepository.currentUserId?.let { uid ->
+                            container.expenseRepository.wipeLocalData()
+                            scope.launch { container.syncEngine.syncNow(uid, forcePull = true, allowForeignOverwrite = true) }
+                            undoState.inform("Datos locales sustituidos por la cuenta activa")
                         }
                     },
                     onSignOut = { wipe ->
