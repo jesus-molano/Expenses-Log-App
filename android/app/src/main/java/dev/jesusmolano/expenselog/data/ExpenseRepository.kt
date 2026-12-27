@@ -12,10 +12,12 @@ import dev.jesusmolano.expenselog.core.commands.OccurrenceEditPatch
 import dev.jesusmolano.expenselog.core.commands.SalaryScope
 import dev.jesusmolano.expenselog.core.commands.SeriesAmountScope
 import dev.jesusmolano.expenselog.core.commands.SeriesCommands
+import dev.jesusmolano.expenselog.core.domain.BalanceAccounts
 import dev.jesusmolano.expenselog.core.domain.BudgetCycles
 import dev.jesusmolano.expenselog.core.domain.BudgetMonth
 import dev.jesusmolano.expenselog.core.domain.Calendar
 import dev.jesusmolano.expenselog.core.domain.CategoryInput
+import dev.jesusmolano.expenselog.core.domain.Finance
 import dev.jesusmolano.expenselog.core.model.BalanceAccountRole
 import dev.jesusmolano.expenselog.core.model.BudgetCycleAnchor
 import dev.jesusmolano.expenselog.core.model.CategoryTone
@@ -426,11 +428,20 @@ class ExpenseRepository(
         amount: Double,
         note: String?,
     ): UndoTicket {
-        val previous = storeFlow.value.finance.savingsEntries[entryId]
-        val next = FinanceCommands.updateSavingsEntry(storeFlow.value, entryId, date, amount, note, nowProvider())
+        val current = storeFlow.value
+        val previous = current.finance.savingsEntries[entryId]
+        val next = FinanceCommands.updateSavingsEntry(current, entryId, date, amount, note, nowProvider())
+        val createdId = next.finance.savingsEntries.keys.firstOrNull { it !in current.finance.savingsEntries.keys }
         commit(next)
-        return UndoTicket("Apunte actualizado") {
-            previous?.let { commit(FinanceCommands.restoreSavingsEntry(storeFlow.value, it, nowProvider())) }
+        return UndoTicket(if (createdId != null) "Apunte movido de mes" else "Apunte actualizado") {
+            previous?.let { prev ->
+                val undoNow = nowProvider()
+                var after = FinanceCommands.restoreSavingsEntry(storeFlow.value, prev, undoNow)
+                if (createdId != null) {
+                    after = FinanceCommands.deleteSavingsEntry(after, createdId, undoNow)
+                }
+                commit(after)
+            }
         }
     }
 
@@ -455,8 +466,16 @@ class ExpenseRepository(
     fun updateSavingsTarget(
         monthId: String,
         target: Double,
-    ) {
-        commit(FinanceCommands.updateSavingsTarget(storeFlow.value, monthId, target, nowProvider()))
+    ): UndoTicket {
+        val current = storeFlow.value
+        val normalized = Finance.toMonthId(monthId)
+        val previous = Finance.getMonthlySavingsTarget(current.finance, normalized)
+        val stampNow = nowProvider()
+        commit(FinanceCommands.updateSavingsTarget(current, normalized, target, stampNow))
+        return UndoTicket("Objetivo guardado") {
+            val undoNow = nowProvider().let { if (!it.isAfter(stampNow)) stampNow.plusMillis(1) else it }
+            commit(FinanceCommands.updateSavingsTarget(storeFlow.value, normalized, previous, undoNow))
+        }
     }
 
     fun updateSalaryExtraPay(
@@ -493,6 +512,33 @@ class ExpenseRepository(
         }
     }
 
+    fun closeMonthWithSavings(
+        monthId: String,
+        savingsDate: String? = null,
+        savingsAmount: Double? = null,
+        savingsNote: String? = "Cierre de mes",
+    ): UndoTicket {
+        if (savingsDate == null || savingsAmount == null || savingsAmount <= 0.0) {
+            return closeMonth(monthId)
+        }
+        val current = storeFlow.value
+        val now = nowProvider()
+        val withSavings = FinanceCommands.addSavingsEntry(current, monthId, savingsDate, savingsAmount, savingsNote, now = now)
+        val createdId = withSavings.finance.savingsEntries.keys.firstOrNull { it !in current.finance.savingsEntries.keys }
+        val next = FinanceCommands.closeMonth(withSavings, monthId, now)
+        commit(next)
+        syncViewMonthToActive(next, todayProvider())
+        return UndoTicket("Mes cerrado y ahorro apuntado") {
+            val undoNow = nowProvider()
+            var reverted = FinanceCommands.reopenMonth(storeFlow.value, monthId, undoNow)
+            if (createdId != null) {
+                reverted = FinanceCommands.deleteSavingsEntry(reverted, createdId, undoNow)
+            }
+            commit(reverted)
+            viewMonthFlow.value = monthId
+        }
+    }
+
     fun reopenMonth(monthId: String) {
         commit(FinanceCommands.reopenMonth(storeFlow.value, monthId, nowProvider()))
         viewMonthFlow.value = monthId
@@ -501,27 +547,70 @@ class ExpenseRepository(
     fun recordPrimaryBalance(
         date: String,
         amount: Double,
-    ) {
-        commit(FinanceCommands.recordBalance(storeFlow.value, date, amount, nowProvider()))
-    }
+    ): UndoTicket = recordAccountBalance(BalanceAccounts.PRIMARY_ACCOUNT_ID, date, amount)
 
-    fun deletePrimaryBalance(date: String) {
-        commit(FinanceCommands.deleteBalance(storeFlow.value, date, nowProvider()))
-    }
+    fun deletePrimaryBalance(date: String): UndoTicket = deleteAccountBalance(BalanceAccounts.PRIMARY_ACCOUNT_ID, date)
 
     fun addBalanceAccount(
         name: String,
         role: BalanceAccountRole,
-    ) {
-        commit(AccountCommands.addAccount(storeFlow.value, name, role, nowProvider()))
+    ): UndoTicket {
+        val current = storeFlow.value
+        val next = AccountCommands.addAccount(current, name, role, nowProvider())
+        val createdId = next.finance.balanceAccounts.keys.firstOrNull { it !in current.finance.balanceAccounts.keys }
+        commit(next)
+        return UndoTicket("Cuenta creada") {
+            createdId?.let { commit(AccountCommands.deleteAccount(storeFlow.value, it, nowProvider())) }
+        }
+    }
+
+    fun updateBalanceAccount(
+        accountId: String,
+        name: String? = null,
+        role: BalanceAccountRole? = null,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val previous = BalanceAccounts.storedBalanceAccount(current.finance, accountId)
+        val next = AccountCommands.updateAccount(current, accountId, name, role, nowProvider())
+        commit(next)
+        return UndoTicket("Cuenta actualizada") {
+            previous?.let {
+                commit(AccountCommands.updateAccount(storeFlow.value, accountId, it.name, it.role, nowProvider()))
+            }
+        }
     }
 
     fun recordAccountBalance(
         accountId: String,
         date: String,
         amount: Double,
-    ) {
-        commit(AccountCommands.recordBalance(storeFlow.value, accountId, date, amount, nowProvider()))
+    ): UndoTicket {
+        val current = storeFlow.value
+        val previous = BalanceAccounts.checkinsOf(current.finance, accountId)[date]?.takeIf { it.deletedAt == null }
+        val next = AccountCommands.recordBalance(current, accountId, date, amount, nowProvider())
+        commit(next)
+        return UndoTicket("Saldo actualizado") {
+            if (previous != null) {
+                commit(AccountCommands.recordBalance(storeFlow.value, accountId, date, previous.amount, nowProvider()))
+            } else {
+                commit(AccountCommands.deleteBalance(storeFlow.value, accountId, date, nowProvider()))
+            }
+        }
+    }
+
+    fun deleteAccountBalance(
+        accountId: String,
+        date: String,
+    ): UndoTicket {
+        val current = storeFlow.value
+        val previous = BalanceAccounts.checkinsOf(current.finance, accountId)[date]?.takeIf { it.deletedAt == null }
+        val next = AccountCommands.deleteBalance(current, accountId, date, nowProvider())
+        commit(next)
+        return UndoTicket("Saldo eliminado") {
+            previous?.let {
+                commit(AccountCommands.recordBalance(storeFlow.value, accountId, date, it.amount, nowProvider()))
+            }
+        }
     }
 
     fun deleteBalanceAccount(accountId: String) {

@@ -120,6 +120,23 @@ object ReminderPlanner {
                                 channel = ReminderChannelKind.MONTH_REMINDERS,
                             )
                     }
+                } else if (
+                    BudgetMonth.shouldSuggestAdvance(status, day.toString(), payday, cycle) &&
+                    Finance.getMonthlySavingsTarget(store.finance, activeMonthId) > 0.0 &&
+                    Finance.getMonthlySavingsAmount(store.finance, activeMonthId) <= 0.0
+                ) {
+                    val key = "month-close-savings:$activeMonthId"
+                    if (key !in deliveredKeys && key !in byKey) {
+                        byKey[key] =
+                            PlannedReminder(
+                                dedupeKey = key,
+                                notificationId = key.hashCode(),
+                                triggerAtMillis = triggerMillis,
+                                title = "Cierre de mes",
+                                body = "Todo al día. Buen momento para apartar el ahorro y cerrar el mes.",
+                                channel = ReminderChannelKind.MONTH_REMINDERS,
+                            )
+                    }
                 }
             }
         }

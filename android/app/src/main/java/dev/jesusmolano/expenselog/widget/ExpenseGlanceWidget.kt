@@ -8,10 +8,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
@@ -45,6 +47,8 @@ import java.time.LocalDate
  * y distingue próximos cobros frente a atrasados (L3).
  */
 class ExpenseGlanceWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(
         context: Context,
         id: GlanceId,
@@ -72,11 +76,22 @@ class ExpenseGlanceWidget : GlanceAppWidget() {
                     overdue != null -> "Atrasado: ${overdue.template.name} (${formatShortDate(overdue.dueDate)})"
                     else -> "Todo al día"
                 }
+            val savingsTarget = Finance.getMonthlySavingsTarget(store.finance, activeMonthId)
+            val savedMonth = Finance.getMonthlySavingsAmount(store.finance, activeMonthId)
+            val savingsLine =
+                if (savingsTarget > 0.0) {
+                    "Ahorro ${MoneyMath.formatEur(savedMonth)} / ${MoneyMath.formatEur(savingsTarget)}"
+                } else {
+                    null
+                }
+            val combineInNextLine = nextLine == "Todo al día" && savingsLine != null
+            val widgetHeight = LocalSize.current.height
             WidgetContent(
                 palette = palette,
                 monthLabel = formatMonthTitle(activeMonthId),
                 remaining = MoneyMath.formatEur(summary.total),
-                nextLine = nextLine,
+                nextLine = if (combineInNextLine) "Todo al día · $savingsLine" else nextLine,
+                savingsLine = if (!combineInNextLine && widgetHeight >= 104.dp) savingsLine else null,
             )
         }
     }
@@ -87,6 +102,7 @@ class ExpenseGlanceWidget : GlanceAppWidget() {
         monthLabel: String,
         remaining: String,
         nextLine: String,
+        savingsLine: String? = null,
     ) {
         Column(
             modifier =
@@ -127,6 +143,18 @@ class ExpenseGlanceWidget : GlanceAppWidget() {
                 ),
                 maxLines = 1,
             )
+            if (savingsLine != null) {
+                Spacer(GlanceModifier.height(2.dp))
+                Text(
+                    text = savingsLine,
+                    style =
+                    TextStyle(
+                        color = ColorProvider(day = palette.textMuted, night = palette.textMuted),
+                        fontSize = 11.sp,
+                    ),
+                    maxLines = 1,
+                )
+            }
         }
     }
 

@@ -214,7 +214,7 @@ fun AppShell(
             }
         },
         floatingActionButton = {
-            if (activeTab == AppTab.MES) {
+            if (activeTab == AppTab.MES || activeTab == AppTab.AHORRO) {
                 FloatingActionButton(
                     onClick = {
                         InstrumentHaptics.select(view)
@@ -227,7 +227,7 @@ fun AppShell(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Add,
-                        contentDescription = "Nuevo gasto",
+                        contentDescription = if (activeTab == AppTab.AHORRO) "Apuntar ahorro" else "Nuevo gasto",
                     )
                 }
             }
