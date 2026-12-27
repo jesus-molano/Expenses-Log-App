@@ -248,16 +248,21 @@ object ExpenseCommands {
             val nextUpdated = IsoTimestamps.after(current?.updatedAt, now)
             val nextStatusUpdated = IsoTimestamps.after(current?.statusUpdatedAt ?: current?.updatedAt, now)
             val restored = previousOvr.copy(updatedAt = nextUpdated, statusUpdatedAt = nextStatusUpdated)
+            val overrideId = Overrides.overrideIdFor(key)
             result = result.copy(
                 overrides = result.overrides.filter { Overrides.occurrenceKeyOf(it) != Overrides.occurrenceKeyOf(key) } + restored,
+                deleted = result.deleted.copy(
+                    overrides = result.deleted.overrides.filter { it != previousOvr.id && it != overrideId },
+                ),
             )
         }
         for (key in snapshot.overrideKeysToNeutralize) {
             val current = result.overrides.firstOrNull { Overrides.occurrenceKeyOf(it) == Overrides.occurrenceKeyOf(key) }
             val nextUpdated = IsoTimestamps.after(current?.updatedAt, now)
             val nextStatusUpdated = IsoTimestamps.after(current?.statusUpdatedAt ?: current?.updatedAt, now)
+            val overrideId = Overrides.overrideIdFor(key)
             val neutral = ExpenseOccurrenceOverride(
-                id = Overrides.overrideIdFor(key),
+                id = overrideId,
                 userId = current?.userId ?: "demo",
                 templateId = key.templateId,
                 occurrenceDate = key.occurrenceDate,
@@ -267,6 +272,9 @@ object ExpenseCommands {
             )
             result = result.copy(
                 overrides = result.overrides.filter { Overrides.occurrenceKeyOf(it) != Overrides.occurrenceKeyOf(key) } + neutral,
+                deleted = result.deleted.copy(
+                    overrides = result.deleted.overrides.filter { it != overrideId && it != current?.id },
+                ),
             )
         }
         return result

@@ -291,14 +291,17 @@ object BudgetMonth {
                                         !isMonthClosed(
                                             store.finance.monthClosures,
                                             BudgetCycles.periodIdOf(occurrence.dueDate, cycle),
-                                        ) ||
-                                        occurrence.dueDate >= previousMonth.start
+                                        )
                                     )
                             ) ||
                             (occurrence.status == OccurrenceStatus.PAID && paidOn(occurrence) == today)
                         )
             }
     }
+
+    /** Ofrece apuntar ahorro al cerrar un mes aunque ya esté saldado sin recibos pendientes. */
+    fun shouldPromptSavingsOnClose(store: ExpenseStore, monthId: String): Boolean =
+        Finance.getMonthlySavingsAmount(store.finance, monthId) <= 0.0
 
     /** Cobros saltados del mes (para el bloque plegable «Saltados (n)» de Fase 2). */
     fun selectSkippedOccurrences(
