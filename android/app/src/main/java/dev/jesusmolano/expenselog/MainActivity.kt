@@ -47,7 +47,6 @@ import dev.jesusmolano.expenselog.core.domain.BudgetMonth
 import dev.jesusmolano.expenselog.core.domain.CatalogSegment
 import dev.jesusmolano.expenselog.core.domain.ExpenseCatalogBuilder
 import dev.jesusmolano.expenselog.core.domain.Finance
-import dev.jesusmolano.expenselog.core.domain.Pending
 import dev.jesusmolano.expenselog.core.domain.SeriesAmountPrompt
 import dev.jesusmolano.expenselog.core.domain.SeriesLifecycle
 import dev.jesusmolano.expenselog.core.model.AppLanguage
@@ -190,7 +189,7 @@ private fun ExpenseLogApp(
     val compactVisible by remember {
         derivedStateOf {
             when (activeTab) {
-                AppTab.MES -> mesListState.firstVisibleItemIndex > 1
+                AppTab.MES -> false
                 AppTab.AHORRO -> ahorroListState.firstVisibleItemIndex > 1
                 AppTab.PREVISION -> previsionListState.firstVisibleItemIndex > 0
             }
@@ -210,9 +209,6 @@ private fun ExpenseLogApp(
             emptyList()
         }
     }
-    val pendingTotal = remember(mesCarry, mesOccs, viewMonthId, mesRange) {
-        Pending.monthPendingSummary(mesCarry + mesOccs, viewMonthId, mesRange, includeCarryOver = true).total
-    }
     val savedMonthTotal = remember(store.finance, viewMonthId) { Finance.getMonthlySavingsAmount(store.finance, viewMonthId) }
     val previsionCatalog =
         remember(store, activeMonthId, today, cycle, activeTab, showCatalog) {
@@ -223,7 +219,7 @@ private fun ExpenseLogApp(
             }
         }
     val compactValue = when (activeTab) {
-        AppTab.MES -> MoneyMath.formatEur(pendingTotal)
+        AppTab.MES -> ""
         AppTab.AHORRO -> MoneyMath.formatEur(savedMonthTotal, signed = savedMonthTotal < 0.0)
         AppTab.PREVISION -> activeMonthId.take(4)
     }
@@ -294,6 +290,7 @@ private fun ExpenseLogApp(
                 undoState = undoState,
                 onSelectTab = { activeTabName = it.name },
                 onOpenSettings = { showSettings = true },
+                showDefaultTopBar = activeTab != AppTab.MES,
                 onFabClick = {
                     if (activeTab == AppTab.AHORRO) {
                         editingSavingsId = null
@@ -327,6 +324,7 @@ private fun ExpenseLogApp(
                             undoState.show(container.expenseRepository.recordSalaryReceipt(m, amt, on))
                         },
                         onDismissSalaryPrompt = { m -> scope.launch { container.devicePrefs.dismissSalaryPrompt(m) } },
+                        onOpenSettings = { showSettings = true },
                         onAddFirstExpense = { showAddExpense = true },
                     )
 

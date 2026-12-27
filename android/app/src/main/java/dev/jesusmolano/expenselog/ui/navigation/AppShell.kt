@@ -2,9 +2,13 @@ package dev.jesusmolano.expenselog.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,7 +70,8 @@ enum class AppTab(val label: String, val icon: ImageVector) {
 
 /**
  * Contenedor principal con 3 pestañas (`Mes`, `Ahorro`, `Previsión`), cabecera compactable al
- * desplazar (la cifra principal nunca desaparece), botón de Ajustes y barra global `UndoBar`.
+ * desplazar en `Ahorro` y `Previsión` (`Mes` usa cabecera flotante propia con `showDefaultTopBar = false`),
+ * botón de Ajustes y barra global `UndoBar`.
  */
 @Composable
 fun AppShell(
@@ -77,6 +82,7 @@ fun AppShell(
     onSelectTab: (AppTab) -> Unit,
     onOpenSettings: () -> Unit,
     onFabClick: () -> Unit,
+    showDefaultTopBar: Boolean = true,
     content: @Composable (AppTab) -> Unit,
 ) {
     val palette = LocalInstrumentPalette.current
@@ -89,49 +95,63 @@ fun AppShell(
         // `topBar` y `bottomBar` ya aplican sus propios insets: evita el doble espaciado.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.bg)
-                    .statusBarsPadding(),
+            AnimatedVisibility(
+                visible = showDefaultTopBar,
+                enter = if (animationsOn) {
+                    fadeIn(InstrumentMotion.fast()) + expandVertically(InstrumentMotion.fast())
+                } else {
+                    EnterTransition.None
+                },
+                exit = if (animationsOn) {
+                    fadeOut(InstrumentMotion.exit()) + shrinkVertically(InstrumentMotion.exit())
+                } else {
+                    ExitTransition.None
+                },
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
-                        .padding(start = 20.dp, end = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                        .background(palette.bg)
+                        .statusBarsPadding(),
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .padding(start = 20.dp, end = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = activeTab.label,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = palette.textPrimary,
-                        )
-                        AnimatedVisibility(visible = compactHeaderVisible) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = compactHeaderValue,
-                                style = MonoBodyStyle,
-                                color = palette.accentText,
+                                text = activeTab.label,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = palette.textPrimary,
+                            )
+                            AnimatedVisibility(visible = compactHeaderVisible) {
+                                Text(
+                                    text = compactHeaderValue,
+                                    style = MonoBodyStyle,
+                                    color = palette.accentText,
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Settings,
+                                contentDescription = "Ajustes",
+                                tint = palette.textSecondary,
                             )
                         }
                     }
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Settings,
-                            contentDescription = "Ajustes",
-                            tint = palette.textSecondary,
-                        )
-                    }
+                    InstrumentDivider()
                 }
-                InstrumentDivider()
             }
         },
         bottomBar = {
